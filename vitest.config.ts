@@ -6,5 +6,13 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 30_000,
     hookTimeout: 60_000,
+    coverage: {
+      provider: 'v8',
+      // Código de dinero: cobertura total obligatoria (falla el CI si baja).
+      include: ['src/lib/precios/**', 'src/lib/catalogo/consultas.ts', 'src/lib/markdown.ts', 'src/lib/formato/**'],
+      thresholds: {
+        'src/lib/precios/**': { statements: 100, branches: 100, functions: 100, lines: 100 },
+      },
+    },
   },
 });

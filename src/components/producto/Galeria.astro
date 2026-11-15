@@ -1,0 +1,121 @@
+---
+/**
+ * Galería: swipe con scroll-snap en mobile, miniaturas, zoom en <dialog>.
+ * Cada imagen lleva data-color; el selector de variante oculta las de otros colores.
+ */
+import ImagenProducto from './ImagenProducto.astro';
+import Icono from '../ui/Icono.astro';
+import type { Imagen } from '../../lib/catalogo/tipos';
+
+interface Props {
+  imagenes: Imagen[];
+  nombre: string;
+  colorInicial: string | null;
+}
+const { imagenes, nombre, colorInicial } = Astro.props;
+const visible = (i: Imagen) => !colorInicial || !imagenes.some((x) => x.color === colorInicial) || i.color === colorInicial;
+---
+<div class="lg:sticky lg:top-24" data-galeria>
+  <div class="relative">
+    <ul
+      class="relative flex snap-x snap-mandatory overflow-x-auto rounded-lg bg-cream-claro [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      aria-label={`Fotos de ${nombre}`}
+      data-pista-galeria
+      tabindex="0"
+    >
+      {imagenes.map((img, i) => (
+        <li class="w-full shrink-0 snap-center" data-color={img.color ?? ''} hidden={!visible(img)}>
+          <button type="button" class="block w-full cursor-zoom-in" data-zoom={i}>
+            <ImagenProducto
+              path={img.path}
+              alt={img.alt || nombre}
+              ancho={img.ancho}
+              alto={img.alto}
+              prioridad={i === 0}
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              class="aspect-4/5 w-full object-cover"
+            />
+            <span class="solo-lectores">Ampliar foto</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+    <p class="pointer-events-none absolute bottom-3 right-3 rounded-full bg-blanco/90 px-2.5 py-1 text-xs font-semibold lg:hidden" aria-hidden="true" data-indicador></p>
+  </div>
+  {imagenes.length > 1 && (
+    <ul class="mt-3 hidden grid-cols-5 gap-2 lg:grid" aria-label="Miniaturas">
+      {imagenes.map((img, i) => (
+        <li data-color={img.color ?? ''} hidden={!visible(img)}>
+          <button type="button" class="block w-full overflow-hidden rounded-md border-2 border-transparent aria-current:border-chocolate" data-miniatura={i} aria-label={`Ver foto ${i + 1}`}>
+            <ImagenProducto path={img.path} alt="" ancho={img.ancho} alto={img.alto} sizes="10vw" class="aspect-4/5 w-full object-cover" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )}
+</div>
+
+<dialog class="m-auto max-h-none max-w-none bg-chocolate/95 p-0 backdrop:bg-chocolate/80" aria-label="Foto ampliada" data-dialogo-zoom>
+  <button type="button" class="fixed right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-blanco text-chocolate" data-cerrar-zoom>
+    <Icono nombre="cerrar" /><span class="solo-lectores">Cerrar</span>
+  </button>
+  <img src="" alt="" class="max-h-[100dvh] max-w-[100vw] object-contain" data-imagen-zoom />
+</dialog>
+
+<script>
+  const galeria = document.querySelector<HTMLElement>('[data-galeria]');
+  const pista = galeria?.querySelector<HTMLElement>('[data-pista-galeria]');
+  const indicador = galeria?.querySelector<HTMLElement>('[data-indicador]');
+  const dialogo = document.querySelector<HTMLDialogElement>('[data-dialogo-zoom]');
+  const imagenZoom = dialogo?.querySelector<HTMLImageElement>('[data-imagen-zoom]');
+
+  if (galeria && pista) {
+    const slides = () => [...pista.querySelectorAll<HTMLElement>(':scope > li')].filter((li) => !li.hidden);
+    const actual = () => Math.round(pista.scrollLeft / Math.max(pista.clientWidth, 1));
+    const actualizar = () => {
+      const visibles = slides();
+      const i = Math.min(actual(), visibles.length - 1);
+      if (indicador) indicador.textContent = visibles.length > 1 ? `${i + 1} / ${visibles.length}` : '';
+      const indiceReal = [...pista.children].indexOf(visibles[i]!);
+      for (const m of galeria.querySelectorAll<HTMLElement>('[data-miniatura]')) {
+        m.toggleAttribute('aria-current', Number(m.dataset['miniatura']) === indiceReal);
+      }
+    };
+    pista.addEventListener('scroll', actualizar, { passive: true });
+
+    for (const m of galeria.querySelectorAll<HTMLButtonElement>('[data-miniatura]')) {
+      m.addEventListener('click', () => {
+        const objetivo = pista.children[Number(m.dataset['miniatura'])] as HTMLElement | undefined;
+        if (objetivo) pista.scrollTo({ left: objetivo.offsetLeft - pista.offsetLeft, behavior: 'smooth' });
+      });
+    }
+
+    // Filtrar por color (lo dispara el selector de variante)
+    document.addEventListener('sheglam:color', (e) => {
+      const color = (e as CustomEvent<string>).detail;
+      const items = [...galeria.querySelectorAll<HTMLElement>('li[data-color]')];
+      const hayDelColor = items.some((li) => li.dataset['color'] === color);
+      for (const li of items) li.hidden = hayDelColor && li.dataset['color'] !== color;
+      pista.scrollTo({ left: 0 });
+      actualizar();
+    });
+
+    // Zoom
+    if (dialogo && imagenZoom) {
+      for (const b of pista.querySelectorAll<HTMLButtonElement>('[data-zoom]')) {
+        b.addEventListener('click', () => {
+          const img = b.querySelector('img');
+          if (!img) return;
+          imagenZoom.src = img.currentSrc || img.src;
+          imagenZoom.alt = img.alt;
+          dialogo.showModal();
+        });
+      }
+      dialogo.querySelector('[data-cerrar-zoom]')?.addEventListener('click', () => dialogo.close());
+      dialogo.addEventListener('click', (e) => {
+        if (e.target === dialogo || e.target === imagenZoom) dialogo.close();
+      });
+    }
+    actualizar();
+  }
+</script>

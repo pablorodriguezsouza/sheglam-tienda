@@ -2,12 +2,35 @@
 import Icono from '../ui/Icono.astro';
 import Logo from '../ui/Logo.astro';
 import BarraAnuncios from './BarraAnuncios.astro';
-import { anunciosPorDefecto, menuPrincipal } from '../../config/site';
+import { anunciosPorDefecto, menuPrincipal as menuFijo, type ItemMenu } from '../../config/site';
+import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { categoriasRaiz, hijasDe, productosEnPromo, urlCategoria } from '../../lib/catalogo/consultas';
+
+// Menú y anuncios salen del catálogo; si la base no responde, se usa el menú fijo.
+let menuPrincipal: readonly ItemMenu[] = menuFijo;
+let anuncios: readonly { texto: string; href?: string | undefined }[] = anunciosPorDefecto;
+try {
+  const catalogo = await obtenerCatalogo();
+  menuPrincipal = [
+    ...categoriasRaiz(catalogo).map((c) => {
+      const hijas = hijasDe(catalogo, c);
+      return {
+        nombre: c.nombre,
+        href: urlCategoria(catalogo, c),
+        ...(hijas.length > 0 ? { hijos: hijas.map((h) => ({ nombre: h.nombre, href: urlCategoria(catalogo, h) })) } : {}),
+      };
+    }),
+    ...(productosEnPromo(catalogo).length > 0 ? [{ nombre: 'Promo 💘', href: '/promo' }] : []),
+  ];
+  if (catalogo.anuncios.length > 0) anuncios = catalogo.anuncios.map((a) => ({ texto: a.texto, href: a.url ?? undefined }));
+} catch (error) {
+  console.error('Header: usando menú fijo', error);
+}
 
 const rutaActual = Astro.url.pathname;
 const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(`${href}/`);
 ---
-<BarraAnuncios anuncios={anunciosPorDefecto} />
+<BarraAnuncios anuncios={anuncios} />
 
 <header
   class="group/header sticky top-0 z-40 border-b border-sand/60 bg-blanco/95 backdrop-blur"

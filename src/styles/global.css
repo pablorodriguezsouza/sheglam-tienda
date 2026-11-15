@@ -53,17 +53,21 @@
     font-weight: 600;
     transition: background-color var(--duracion-normal), color var(--duracion-normal), transform var(--duracion-rapida);
   }
-  .btn:active { transform: scale(0.98); }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn-primario {
     background-color: var(--color-chocolate);
     color: var(--color-cream);
   }
-  .btn-primario:hover { background-color: var(--color-chocolate-claro); }
+  .btn-primario:hover:not(:disabled) { background-color: var(--color-chocolate-claro); }
   .btn-secundario {
     border: 1.5px solid var(--color-chocolate);
     color: var(--color-chocolate);
   }
   .btn-secundario:hover { background-color: var(--color-cream); }
+  .prosa p + p, .prosa p + ul, .prosa ul + p { margin-top: 0.75rem; }
+  .prosa ul { list-style: disc; padding-left: 1.25rem; }
+  .prosa a { text-decoration: underline; }
   .solo-lectores {
     position: absolute;
     width: 1px;

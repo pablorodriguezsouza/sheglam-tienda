@@ -1,0 +1,31 @@
+---
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import { fuenteImagen } from '../../lib/catalogo/imagenes';
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'img'>, 'src' | 'srcset' | 'alt' | 'width' | 'height'> {
+  path: string;
+  alt: string;
+  ancho?: number | null;
+  alto?: number | null;
+  /** Atributo sizes para srcset. */
+  sizes?: string | undefined;
+  prioridad?: boolean;
+}
+
+const { path, alt, ancho, alto, sizes: sizesProp, prioridad = false, ...resto } = Astro.props;
+const sizes = sizesProp ?? '(min-width: 1024px) 25vw, 50vw';
+const fuente = fuenteImagen(path, PUBLIC_SUPABASE_URL);
+---
+<img
+  src={fuente.src}
+  srcset={fuente.srcset}
+  sizes={fuente.srcset ? sizes : undefined}
+  alt={alt}
+  width={ancho ?? 800}
+  height={alto ?? 1000}
+  loading={prioridad ? 'eager' : 'lazy'}
+  fetchpriority={prioridad ? 'high' : undefined}
+  decoding="async"
+  {...resto}
+/>

@@ -2,7 +2,7 @@
 
 Tienda de ropa deportiva (Uruguay). Astro 7 (SSR en Cloudflare Workers) + islas React + Supabase + Mercado Pago.
 
-> **Estado:** Fase 1 de 8 (setup, marca, layout, base de datos y CI). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
+> **Estado:** Fase 2 de 8 (catálogo público: home, listados con filtros, búsqueda y ficha de producto). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
 > El README completo (deploy, Mercado Pago, backups) se termina en la fase 8.
 
 ## Requisitos
@@ -31,11 +31,26 @@ Crear la primera administradora:
 npm run create-admin -- admin@sheglam.uy
 ```
 
+### Sin Supabase (modo demo)
+
+Si no están `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY`, en desarrollo la tienda usa [`src/data/catalogo-demo.json`](src/data/catalogo-demo.json): el resultado de correr las migraciones + seed en Postgres en memoria y llamar a `catalogo_publico()` como anónimo. Si cambiás el seed o las migraciones:
+
+```bash
+npm run datos-demo     # regenera el JSON (un test avisa si quedó desactualizado)
+npm run placeholders   # regenera las imágenes de ejemplo de public/placeholders
+```
+
+En producción, sin esas variables el sitio falla a propósito (nunca muestra datos demo).
+
+### Cómo se arma el catálogo
+
+La función SQL `catalogo_publico()` devuelve el catálogo publicado entero en un JSON (respetando RLS). El Worker lo cachea 30 s y filtra, ordena y busca en TypeScript ([`src/lib/catalogo/consultas.ts`](src/lib/catalogo/consultas.ts)). Para una tienda de cientos de productos es más rápido y simple que una consulta por filtro.
+
 ## Tests
 
 | Comando | Qué corre |
 |---|---|
-| `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales) |
+| `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
 | `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
 

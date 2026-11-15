@@ -12,11 +12,13 @@ import { site } from '../config/site';
 interface Props {
   titulo?: string;
   descripcion?: string;
-  imagenOg?: string;
+  imagenOg?: string | undefined;
   noIndexar?: boolean;
+  /** Sube el botón de WhatsApp (páginas con barra fija abajo en mobile). */
+  whatsappArriba?: boolean;
 }
 
-const { titulo, descripcion = site.descripcion, imagenOg = '/og-default.jpg', noIndexar = false } = Astro.props;
+const { titulo, descripcion = site.descripcion, imagenOg = '/og-default.jpg', noIndexar = false, whatsappArriba = false } = Astro.props;
 const tituloCompleto = titulo ? `${titulo} | ${site.nombre}` : `${site.nombre} | Ropa deportiva`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const og = new URL(imagenOg, Astro.site);
@@ -52,6 +54,6 @@ const og = new URL(imagenOg, Astro.site);
       <slot />
     </main>
     <Footer />
-    <BotonWhatsApp />
+    <BotonWhatsApp arriba={whatsappArriba} />
   </body>
 </html>

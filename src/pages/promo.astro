@@ -1,0 +1,31 @@
+---
+import Tienda from '../layouts/Tienda.astro';
+import Listado from '../components/listado/Listado.astro';
+import Migas from '../components/ui/Migas.astro';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { productosEnPromo, textoPromo, urlCategoria } from '../lib/catalogo/consultas';
+
+const catalogo = await obtenerCatalogo();
+const promos = catalogo.promociones;
+---
+<Tienda titulo="Promo" descripcion="Promos de SHE GLAM: 2x en tops y shorts, precios especiales y más.">
+  <div class="contenedor py-6 md:py-10">
+    <Migas items={[{ nombre: 'Promo' }]} />
+    <h1 class="mb-4 mt-3 text-4xl">Promo 💘</h1>
+    {promos.length > 0 && (
+      <ul class="mb-8 grid gap-3 sm:grid-cols-2">
+        {promos.map((promo) => {
+          const categoria = catalogo.categorias.find((c) => promo.categorias.includes(c.id));
+          return (
+            <li class="rounded-lg bg-blush-ink p-5 text-blanco">
+              <p class="font-serif text-3xl font-bold italic">{textoPromo(promo)}</p>
+              <p class="mt-1">{promo.nombre}. Se aplica sola en el carrito.</p>
+              {categoria && <a href={urlCategoria(catalogo, categoria)} class="mt-3 inline-block font-semibold underline underline-offset-4">Ver {categoria.nombre.toLowerCase()}</a>}
+            </li>
+          );
+        })}
+      </ul>
+    )}
+    <Listado catalogo={catalogo} productos={productosEnPromo(catalogo)} />
+  </div>
+</Tienda>

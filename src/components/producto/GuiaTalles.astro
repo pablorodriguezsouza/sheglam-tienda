@@ -1,0 +1,53 @@
+---
+import Icono from '../ui/Icono.astro';
+import type { GuiaTalles } from '../../lib/catalogo/tipos';
+import { markdownAHtml } from '../../lib/markdown';
+
+interface Props {
+  guia: GuiaTalles;
+}
+const { guia } = Astro.props;
+---
+<button type="button" class="text-sm font-semibold underline underline-offset-4" data-abrir-guia aria-haspopup="dialog">
+  Guía de talles
+</button>
+<dialog
+  class="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-lg bg-blanco p-0 text-chocolate backdrop:bg-chocolate/40"
+  aria-labelledby="titulo-guia"
+  data-guia-talles
+>
+  <div class="flex items-center justify-between border-b border-sand/60 px-5 py-3">
+    <h2 id="titulo-guia" class="text-2xl">{guia.titulo}</h2>
+    <button type="button" class="grid size-11 place-items-center rounded-full hover:bg-cream" data-cerrar-guia>
+      <Icono nombre="cerrar" /><span class="solo-lectores">Cerrar guía de talles</span>
+    </button>
+  </div>
+  <div class="overflow-x-auto px-5 py-4">
+    <table class="w-full text-left text-sm">
+      <thead>
+        <tr class="border-b border-sand">
+          {guia.tabla.columnas.map((c) => <th scope="col" class="px-2 py-2 font-semibold">{c}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {guia.tabla.filas.map((fila) => (
+          <tr class="border-b border-sand/50 last:border-0">
+            {fila.map((celda, i) => (i === 0 ? <th scope="row" class="px-2 py-2 font-semibold">{celda}</th> : <td class="px-2 py-2">{celda}</td>))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {guia.notas_md && <div class="mt-4 text-sm text-gris" set:html={markdownAHtml(guia.notas_md)} />}
+  </div>
+</dialog>
+<script>
+  const dialogo = document.querySelector<HTMLDialogElement>('[data-guia-talles]');
+  const abrir = document.querySelector<HTMLButtonElement>('[data-abrir-guia]');
+  if (dialogo && abrir) {
+    abrir.addEventListener('click', () => dialogo.showModal());
+    dialogo.querySelector('[data-cerrar-guia]')?.addEventListener('click', () => dialogo.close());
+    dialogo.addEventListener('click', (e) => {
+      if (e.target === dialogo) dialogo.close();
+    });
+  }
+</script>

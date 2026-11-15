@@ -1,0 +1,61 @@
+---
+/** Cuenta regresiva hasta un lanzamiento. Se renderiza en el servidor y se actualiza cada segundo. */
+interface Props {
+  hasta: string;
+}
+const { hasta } = Astro.props;
+const restante = Math.max(0, Date.parse(hasta) - Date.now());
+const partes = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  return { dias: Math.floor(s / 86400), horas: Math.floor((s % 86400) / 3600), min: Math.floor((s % 3600) / 60), seg: s % 60 };
+};
+const p = partes(restante);
+const dos = (n: number) => String(n).padStart(2, '0');
+const unidades = [
+  ['dias', 'días', p.dias],
+  ['horas', 'horas', p.horas],
+  ['min', 'min', p.min],
+  ['seg', 'seg', p.seg],
+] as const;
+const fechaLegible = new Date(hasta).toLocaleString('es-UY', {
+  timeZone: 'America/Montevideo',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+---
+<div data-cuenta-regresiva data-hasta={hasta}>
+  <p class="solo-lectores">Lanzamiento: <time datetime={hasta}>{fechaLegible}</time></p>
+  <ol class="flex gap-2" aria-hidden="true">
+    {unidades.map(([clave, etiqueta, valor]) => (
+      <li class="grid min-w-16 place-items-center rounded-md bg-chocolate px-2 py-2 text-cream">
+        <span class="font-serif text-2xl font-bold italic tabular-nums" data-unidad={clave}>{dos(valor)}</span>
+        <span class="text-xs uppercase tracking-wide">{etiqueta}</span>
+      </li>
+    ))}
+  </ol>
+</div>
+<script>
+  for (const el of document.querySelectorAll<HTMLElement>('[data-cuenta-regresiva]')) {
+    const hasta = Date.parse(el.dataset['hasta'] ?? '');
+    if (Number.isNaN(hasta)) continue;
+    const campos = {
+      dias: el.querySelector('[data-unidad="dias"]'),
+      horas: el.querySelector('[data-unidad="horas"]'),
+      min: el.querySelector('[data-unidad="min"]'),
+      seg: el.querySelector('[data-unidad="seg"]'),
+    };
+    const dos = (n: number) => String(n).padStart(2, '0');
+    const tic = () => {
+      const s = Math.max(0, Math.floor((hasta - Date.now()) / 1000));
+      if (campos.dias) campos.dias.textContent = dos(Math.floor(s / 86400));
+      if (campos.horas) campos.horas.textContent = dos(Math.floor((s % 86400) / 3600));
+      if (campos.min) campos.min.textContent = dos(Math.floor((s % 3600) / 60));
+      if (campos.seg) campos.seg.textContent = dos(s % 60);
+      if (s === 0) clearInterval(id);
+    };
+    const id = setInterval(tic, 1000);
+  }
+</script>

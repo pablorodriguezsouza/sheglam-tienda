@@ -1,0 +1,43 @@
+---
+import Tienda from '../layouts/Tienda.astro';
+import Listado from '../components/listado/Listado.astro';
+import Icono from '../components/ui/Icono.astro';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { buscar, categoriasRaiz, filtrosDesdeUrl, urlCategoria } from '../lib/catalogo/consultas';
+
+const catalogo = await obtenerCatalogo();
+const { q } = filtrosDesdeUrl(Astro.url.searchParams);
+const resultados = q ? buscar(catalogo, q) : [];
+---
+<Tienda titulo={q ? `Resultados para “${q}”` : 'Buscar'} noIndexar>
+  <div class="contenedor py-6 md:py-10">
+    <h1 class="mb-6 text-4xl">{q ? <>Resultados para “{q}”</> : 'Buscá en la tienda'}</h1>
+    <form method="get" action="/buscar" role="search" class="mb-8 flex max-w-xl gap-2">
+      <label for="busqueda" class="solo-lectores">Buscar productos</label>
+      <input
+        id="busqueda"
+        type="search"
+        name="q"
+        value={q}
+        placeholder="Calza, top, bordó, sin frunce…"
+        maxlength="80"
+        autocomplete="off"
+        class="min-h-12 flex-1 rounded-md border border-sand px-4"
+        autofocus={!q}
+      />
+      <button type="submit" class="btn btn-primario"><Icono nombre="buscar" /><span class="solo-lectores sm:not-sr-only">Buscar</span></button>
+    </form>
+    {q ? (
+      <Listado catalogo={catalogo} productos={resultados} porRelevancia />
+    ) : (
+      <section aria-labelledby="titulo-sugerencias">
+        <h2 id="titulo-sugerencias" class="mb-4 text-2xl">Categorías</h2>
+        <ul class="flex flex-wrap gap-2">
+          {categoriasRaiz(catalogo).map((c) => (
+            <li><a href={urlCategoria(catalogo, c)} class="inline-flex min-h-10 items-center rounded-full border border-sand px-4 hover:border-chocolate">{c.nombre}</a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</Tienda>

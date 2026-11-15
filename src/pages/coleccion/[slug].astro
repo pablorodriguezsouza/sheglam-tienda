@@ -1,0 +1,26 @@
+---
+import Tienda from '../../layouts/Tienda.astro';
+import Listado from '../../components/listado/Listado.astro';
+import Migas from '../../components/ui/Migas.astro';
+import CuentaRegresiva from '../../components/ui/CuentaRegresiva.astro';
+import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { productosPorIds } from '../../lib/catalogo/consultas';
+
+const catalogo = await obtenerCatalogo();
+const coleccion = catalogo.colecciones.find((c) => c.slug === Astro.params.slug);
+if (!coleccion) return Astro.rewrite('/404');
+const proximo = coleccion.lanzamiento_at ? Date.parse(coleccion.lanzamiento_at) > Date.now() : false;
+---
+<Tienda titulo={coleccion.nombre} descripcion={coleccion.descripcion ?? `${coleccion.nombre} de SHE GLAM.`}>
+  <div class="contenedor py-6 md:py-10">
+    <Migas items={[{ nombre: coleccion.nombre }]} />
+    <div class="mb-6 mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div>
+        <h1 class="text-4xl">{coleccion.nombre}</h1>
+        {coleccion.descripcion && <p class="mt-2 max-w-2xl text-gris">{coleccion.descripcion}</p>}
+      </div>
+      {proximo && coleccion.mostrar_cuenta_regresiva && coleccion.lanzamiento_at && <CuentaRegresiva hasta={coleccion.lanzamiento_at} />}
+    </div>
+    <Listado catalogo={catalogo} productos={productosPorIds(catalogo, coleccion.productos)} />
+  </div>
+</Tienda>

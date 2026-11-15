@@ -1,55 +1,240 @@
 ---
-// Home provisoria de la fase 1: muestra el layout y los tokens de marca.
-// En la fase 2 se reemplaza por hero, drops, conjuntos, "Ustedes 🤎", etc. desde la base.
 import Tienda from '../layouts/Tienda.astro';
 import Icono from '../components/ui/Icono.astro';
+import Carrusel from '../components/ui/Carrusel.astro';
+import CuentaRegresiva from '../components/ui/CuentaRegresiva.astro';
+import TarjetaProducto from '../components/producto/TarjetaProducto.astro';
+import ImagenProducto from '../components/producto/ImagenProducto.astro';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import {
+  categoriasRaiz,
+  estaAgotado,
+  ordenar,
+  productosDeCategoria,
+  productosEnPromo,
+  productosPorIds,
+  textoPromo,
+  urlCategoria,
+} from '../lib/catalogo/consultas';
+import { calcularPrecios } from '../lib/precios/calcularPrecios';
+import { formatearPorcentaje, formatearPrecio } from '../lib/formato/moneda';
+import { site } from '../config/site';
 
-const categorias = [
-  { nombre: 'Conjuntos', href: '/categoria/conjuntos', fondo: 'bg-cream' },
-  { nombre: 'Tops', href: '/categoria/tops', fondo: 'bg-sand' },
-  { nombre: 'Calzas', href: '/categoria/calzas', fondo: 'bg-sand' },
-  { nombre: 'Shorts', href: '/categoria/shorts', fondo: 'bg-cream' },
-  { nombre: 'Chaquetas', href: '/categoria/chaquetas', fondo: 'bg-cream' },
-  { nombre: 'Promo 💘', href: '/promo', fondo: 'bg-sand' },
+const catalogo = await obtenerCatalogo();
+const { config } = catalogo;
+
+const hero = catalogo.banners.find((b) => b.ubicacion === 'hero');
+
+// Tiles: categorías raíz con la foto de su primer producto + Promo
+const tiles = [
+  ...categoriasRaiz(catalogo).map((c) => {
+    const primero = ordenar(productosDeCategoria(catalogo, c), 'destacados')[0];
+    return { nombre: c.nombre, href: urlCategoria(catalogo, c), imagen: c.imagen_path ?? primero?.imagenes[0]?.path ?? null };
+  }),
+  ...(productosEnPromo(catalogo).length > 0
+    ? [{ nombre: 'Promo 💘', href: '/promo', imagen: productosEnPromo(catalogo)[0]?.imagenes[0]?.path ?? null }]
+    : []),
 ];
 
+const drop = catalogo.colecciones.find((c) => c.lanzamiento_at) ?? null;
+const productosDrop = drop ? productosPorIds(catalogo, drop.productos) : [];
+const dropProximo = drop?.lanzamiento_at ? Date.parse(drop.lanzamiento_at) > Date.now() : false;
+
+const destacados = ordenar(
+  catalogo.productos.filter((p) => !estaAgotado(p)),
+  catalogo.productos.some((p) => p.ventas_count > 0) ? 'vendidos' : 'destacados',
+).slice(0, 8);
+
+const promos2x = catalogo.promociones.filter((p) => p.tipo === 'n_por_precio');
+const destinoPromo = (promo: (typeof promos2x)[number]) => {
+  const categoria = catalogo.categorias.find((c) => promo.categorias.includes(c.id));
+  return categoria ? urlCategoria(catalogo, categoria) : '/promo';
+};
+
+const conjuntos = catalogo.conjuntos
+  .map((c) => ({ ...c, items: productosPorIds(catalogo, c.productos) }))
+  .filter((c) => c.items.length >= 2);
+
+const look = catalogo.looks[0] ?? null;
+const productosLook = look ? productosPorIds(catalogo, look.hotspots.map((h) => h.product_id)) : [];
+
+const ejemplo = calcularPrecios(2490, config);
 const beneficios = [
   { icono: 'camion', titulo: 'Envíos a todo el país', texto: 'Retiro en Salinas y entregas en Montevideo' },
-  { icono: 'tarjeta', titulo: 'Cuotas sin interés', texto: 'Con Mercado Pago' },
-  { icono: 'banco', titulo: 'Descuento por transferencia', texto: 'También pagando en efectivo' },
-  { icono: 'cambio', titulo: 'Cambios fáciles', texto: 'Te ayudamos por WhatsApp' },
+  { icono: 'tarjeta', titulo: `Hasta ${config.cuotas_sin_interes_max} cuotas sin interés`, texto: 'Con Mercado Pago' },
+  {
+    icono: 'banco',
+    titulo: ejemplo.ahorroPct > 0 ? `${formatearPorcentaje(ejemplo.ahorroPct, 2)} off con transferencia` : 'Pagá con transferencia',
+    texto: 'También pagando en efectivo',
+  },
+  {
+    icono: 'cambio',
+    titulo: config.envio_gratis_umbral ? `Envío gratis desde ${formatearPrecio(config.envio_gratis_umbral)}` : 'Cambios fáciles',
+    texto: 'Te ayudamos por WhatsApp',
+  },
 ] as const;
 ---
 <Tienda>
+  <!-- Hero -->
   <section class="bg-cream">
-    <div class="contenedor grid min-h-[60svh] items-center gap-8 py-16 md:grid-cols-2">
-      <div class="space-y-6">
+    <div class="contenedor grid grid-cols-1 items-center gap-8 py-10 md:min-h-[70svh] md:grid-cols-2 md:py-16">
+      <div class="order-2 space-y-5 md:order-1">
         <p class="font-script text-2xl text-chocolate-claro">Nueva temporada</p>
-        <h1 class="text-4xl md:text-6xl">Tu ropa deportiva favorita</h1>
-        <p class="max-w-md text-lg">Conjuntos, tops y calzas pensados para moverte cómoda, con onda y sin vueltas 🤎</p>
+        <h1 class="text-4xl md:text-6xl">{hero?.titulo ?? 'Tu ropa deportiva favorita'}</h1>
+        {hero?.subtitulo && <p class="max-w-md text-lg">{hero.subtitulo}</p>}
         <div class="flex flex-wrap gap-3">
-          <a href="/categoria/conjuntos" class="btn btn-primario">Ver conjuntos</a>
-          <a href="/promo" class="btn btn-secundario">Promos 2x</a>
+          <a href={hero?.cta_url ?? '/categoria/conjuntos'} class="btn btn-primario">{hero?.cta_texto ?? 'Ver conjuntos'}</a>
+          {promos2x.length > 0 && <a href="/promo" class="btn btn-secundario">Promos 2x</a>}
         </div>
       </div>
-      <div class="aspect-4/5 w-full max-w-md justify-self-center rounded-lg bg-sand" role="img" aria-label="Foto de campaña (próximamente)"></div>
+      {hero?.imagen_desktop && (
+        <picture class="order-1 block overflow-hidden rounded-lg md:order-2">
+          {hero.imagen_mobile && <source media="(max-width: 767px)" srcset={hero.imagen_mobile} width="400" height="500" />}
+          <img
+            src={hero.imagen_desktop}
+            alt="Clientas de SHE GLAM con conjuntos deportivos"
+            width="1200"
+            height="600"
+            fetchpriority="high"
+            class="aspect-4/5 size-full object-cover md:aspect-auto"
+          />
+        </picture>
+      )}
     </div>
   </section>
 
-  <section class="contenedor py-14" aria-labelledby="titulo-categorias">
-    <h2 id="titulo-categorias" class="mb-8 text-3xl">Elegí tu categoría</h2>
-    <ul class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-      {categorias.map((c) => (
+  <!-- Categorías -->
+  <section class="contenedor py-12" aria-labelledby="titulo-categorias">
+    <h2 id="titulo-categorias" class="mb-6 text-3xl">Elegí tu categoría</h2>
+    <ul class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+      {tiles.map((t) => (
         <li>
-          <a href={c.href} class:list={['group flex aspect-square md:aspect-[3/2] items-end rounded-lg p-4 transition-shadow duration-200 hover:shadow-suave', c.fondo]}>
-            <span class="font-serif text-xl font-bold italic group-hover:underline md:text-2xl">{c.nombre}</span>
+          <a href={t.href} class="group relative block overflow-hidden rounded-lg bg-cream">
+            {t.imagen && (
+              <ImagenProducto path={t.imagen} alt="" class="aspect-square size-full object-cover transition-transform duration-250 group-hover:scale-[1.03]" />
+            )}
+            <span class="absolute inset-x-0 bottom-0 bg-linear-to-t from-chocolate/75 to-transparent p-3 pt-10 font-serif text-xl font-bold italic text-cream md:text-2xl">
+              {t.nombre}
+            </span>
           </a>
         </li>
       ))}
     </ul>
   </section>
 
-  <section class="border-y border-sand/60 bg-cream-claro" aria-label="Beneficios">
+  <!-- Promos 2x -->
+  {promos2x.length > 0 && (
+    <section class="bg-blush-ink text-blanco" aria-labelledby="titulo-promos">
+      <div class="contenedor flex flex-col items-center gap-4 py-8 text-center md:flex-row md:justify-between md:text-left">
+        <h2 id="titulo-promos" class="text-3xl">Promos que te encantan 💘</h2>
+        <ul class="flex flex-wrap justify-center gap-3">
+          {promos2x.map((promo) => (
+            <li>
+              <a href={destinoPromo(promo)} class="block rounded-md border-2 border-blanco/70 px-4 py-2 font-semibold hover:bg-blanco hover:text-blush-ink">
+                {promo.nombre.replace(/ x \$ .*/, '')} · {textoPromo(promo)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- Nuevo drop -->
+  {drop && productosDrop.length > 0 && (
+    <section class="contenedor py-12" aria-labelledby="titulo-drop">
+      <div class="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p class="font-script text-xl text-chocolate-claro">{dropProximo ? 'Se viene…' : 'Nuevo drop'}</p>
+          <h2 id="titulo-drop" class="text-3xl">{drop.nombre}</h2>
+          {drop.descripcion && <p class="mt-1 text-gris">{drop.descripcion}</p>}
+        </div>
+        {dropProximo && drop.mostrar_cuenta_regresiva && drop.lanzamiento_at && <CuentaRegresiva hasta={drop.lanzamiento_at} />}
+      </div>
+      <Carrusel etiqueta={`Productos de ${drop.nombre}`}>
+        {productosDrop.map((p) => (
+          <li class="w-[46%] sm:w-[31%] lg:w-[23%]"><TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 1024px) 23vw, 46vw" /></li>
+        ))}
+      </Carrusel>
+      <a href={`/coleccion/${drop.slug}`} class="mt-4 inline-block font-semibold underline underline-offset-4">Ver todo el drop</a>
+    </section>
+  )}
+
+  <!-- Más vendidos -->
+  <section class="bg-cream-claro py-12" aria-labelledby="titulo-destacados">
+    <div class="contenedor">
+      <h2 id="titulo-destacados" class="mb-6 text-3xl">Las más elegidas 🤎</h2>
+      <Carrusel etiqueta="Productos más elegidos">
+        {destacados.map((p, i) => (
+          <li class="w-[46%] sm:w-[31%] lg:w-[23%]"><TarjetaProducto producto={p} catalogo={catalogo} prioridad={i < 2 && !drop} sizes="(min-width: 1024px) 23vw, 46vw" /></li>
+        ))}
+      </Carrusel>
+    </div>
+  </section>
+
+  <!-- Conjuntos -->
+  {conjuntos.length > 0 && (
+    <section class="contenedor py-12" aria-labelledby="titulo-conjuntos">
+      <h2 id="titulo-conjuntos" class="mb-2 text-3xl">Conjuntos</h2>
+      <p class="mb-6 text-gris">Top + calza o short que combinan. Elegí el talle de cada prenda.</p>
+      <ul class="grid gap-6 md:grid-cols-2">
+        {conjuntos.map((c) => {
+          const total = c.items.reduce((s, p) => s + p.precio_lista, 0);
+          return (
+            <li class="rounded-lg bg-cream p-4">
+              <div class="grid grid-cols-2 gap-2">
+                {c.items.slice(0, 2).map((p) => p.imagenes[0] && (
+                  <a href={`/producto/${p.slug}`} class="overflow-hidden rounded-md">
+                    <ImagenProducto path={p.imagenes[0].path} alt={p.nombre} class="aspect-4/5 size-full object-cover" sizes="(min-width: 768px) 22vw, 45vw" />
+                  </a>
+                ))}
+              </div>
+              <h3 class="mt-3 text-xl">{c.nombre}</h3>
+              <ul class="mt-1 text-sm">
+                {c.items.map((p) => (
+                  <li><a href={`/producto/${p.slug}`} class="underline-offset-2 hover:underline">{p.nombre}</a> · {formatearPrecio(p.precio_lista)}</li>
+                ))}
+              </ul>
+              <p class="mt-2 font-semibold">Total del conjunto: {formatearPrecio(total)}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )}
+
+  <!-- Shop the look -->
+  {look && productosLook.length > 0 && (
+    <section class="bg-cream py-12" aria-labelledby="titulo-look">
+      <div class="contenedor grid items-center gap-8 md:grid-cols-2">
+        <div class="relative overflow-hidden rounded-lg">
+          <img src={look.imagen_path} alt={look.titulo ?? 'Look completo'} width="400" height="500" loading="lazy" class="aspect-4/5 w-full object-cover" />
+          {look.hotspots.map((h) => {
+            const p = productosLook.find((x) => x.id === h.product_id);
+            return p && (
+              <a
+                href={`/producto/${p.slug}`}
+                class="absolute grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-blanco/95 text-lg font-bold shadow-suave ring-4 ring-blanco/40 hover:bg-cream"
+                style={`left:${h.x_pct}%;top:${h.y_pct}%`}
+              >
+                +<span class="solo-lectores">Ver {p.nombre}</span>
+              </a>
+            );
+          })}
+        </div>
+        <div>
+          <p class="font-script text-xl text-chocolate-claro">Shop the look</p>
+          <h2 id="titulo-look" class="mb-6 text-3xl">{look.titulo ?? 'Armá el look'}</h2>
+          <ul class="grid grid-cols-2 gap-4">
+            {productosLook.map((p) => <li><TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 768px) 22vw, 45vw" /></li>)}
+          </ul>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Beneficios -->
+  <section class="border-y border-sand/60" aria-label="Beneficios">
     <ul class="contenedor grid grid-cols-2 gap-6 py-10 lg:grid-cols-4">
       {beneficios.map((b) => (
         <li class="flex items-start gap-3">
@@ -62,4 +247,42 @@ const beneficios = [
       ))}
     </ul>
   </section>
+
+  <!-- Ustedes 🤎 -->
+  {catalogo.fotos_clientas.length > 0 && (
+    <section class="contenedor py-12" aria-labelledby="titulo-ustedes">
+      <h2 id="titulo-ustedes" class="mb-2 text-3xl">Ustedes 🤎</h2>
+      <p class="mb-6 text-gris">Nada nos gusta más que verlas entrenar con SHE GLAM. Etiquetanos en <a href={site.instagram} class="underline" rel="noopener" target="_blank">@sheglam.uy</a>.</p>
+      <Carrusel etiqueta="Fotos de clientas">
+        {catalogo.fotos_clientas.map((f, i) => {
+          const p = f.product_id ? catalogo.productos.find((x) => x.id === f.product_id) : null;
+          return (
+            <li class="w-[60%] sm:w-[32%] lg:w-[19%]">
+              <figure>
+                <img src={f.imagen_path} alt={p ? `Clienta con ${p.nombre}` : `Clienta de SHE GLAM ${i + 1}`} width="400" height="500" loading="lazy" class="aspect-4/5 w-full rounded-lg object-cover" />
+                {p && <figcaption class="mt-2 text-sm"><a href={`/producto/${p.slug}`} class="underline-offset-2 hover:underline">{p.nombre}</a></figcaption>}
+              </figure>
+            </li>
+          );
+        })}
+      </Carrusel>
+    </section>
+  )}
+
+  <!-- Instagram -->
+  {catalogo.instagram.length > 0 && (
+    <section class="contenedor pb-4" aria-labelledby="titulo-instagram">
+      <h2 id="titulo-instagram" class="mb-6 text-center text-3xl">Seguinos en Instagram</h2>
+      <ul class="grid grid-cols-3 gap-1 md:grid-cols-6 md:gap-2">
+        {catalogo.instagram.map((post, i) => (
+          <li>
+            <a href={post.url ?? site.instagram} rel="noopener" target="_blank" class="block overflow-hidden rounded-sm">
+              <img src={post.imagen_path} alt={`Publicación ${i + 1} de @sheglam.uy (abre Instagram)`} width="400" height="400" loading="lazy" class="aspect-square w-full object-cover transition-transform duration-250 hover:scale-105" />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="mt-6 text-center"><a href={site.instagram} rel="noopener" target="_blank" class="btn btn-secundario">@sheglam.uy</a></p>
+    </section>
+  )}
 </Tienda>

@@ -1,0 +1,178 @@
+---
+/**
+ * Selector de color y talle + botón "Agregar al carrito" (sticky en mobile).
+ * Los talles sin stock se muestran tachados (no se ocultan) y se pueden elegir para consultar.
+ * Al agregar dispara `sheglam:agregar` con { varianteId, cantidad } (lo escucha el carrito).
+ */
+import type { Producto } from '../../lib/catalogo/tipos';
+import { coloresDe, tallesDe, UMBRAL_ULTIMAS_UNIDADES } from '../../lib/catalogo/consultas';
+import { urlWhatsApp } from '../../config/site';
+
+interface Props {
+  producto: Producto;
+  colorInicial: string | null;
+}
+const { producto: p, colorInicial } = Astro.props;
+const colores = coloresDe(p);
+const talles = tallesDe(p);
+const color = colorInicial ?? colores.find((c) => c.disponible)?.nombre ?? colores[0]?.nombre ?? '';
+const disponible = (talle: string, c: string) => p.variantes.find((v) => v.talle === talle && v.color === c)?.disponible ?? 0;
+const existe = (talle: string, c: string) => p.variantes.some((v) => v.talle === talle && v.color === c);
+const datos = {
+  nombre: p.nombre,
+  umbral: UMBRAL_ULTIMAS_UNIDADES,
+  variantes: p.variantes.map((v) => ({ id: v.id, talle: v.talle, color: v.color, disponible: v.disponible })),
+};
+const mensajeWhatsApp = `¡Hola! Quería consultar por ${p.nombre}`;
+---
+<div class="space-y-5" data-selector-variante>
+  <script type="application/json" data-variantes set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
+
+  {colores.length > 0 && (
+    <fieldset>
+      <legend class="mb-2 text-sm">Color: <span class="font-semibold" data-color-elegido>{color}</span></legend>
+      <div class="flex flex-wrap gap-2">
+        {colores.map((c) => (
+          <label class="cursor-pointer" title={c.nombre}>
+            <input type="radio" name="color" value={c.nombre} checked={c.nombre === color} class="peer sr-only" />
+            <span class="block size-10 rounded-full border border-sand p-1 peer-checked:border-2 peer-checked:border-chocolate peer-focus-visible:outline-3 peer-focus-visible:outline-blush-ink">
+              <span class:list={['block size-full rounded-full', !c.disponible && 'opacity-40']} style={`background:${c.hex ?? '#ccc'}`}></span>
+            </span>
+            <span class="solo-lectores">{c.nombre}{!c.disponible && ' (sin stock)'}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )}
+
+  <fieldset>
+    <div class="mb-2 flex items-center justify-between">
+      <legend class="text-sm">Talle: <span class="font-semibold" data-talle-elegido>Elegí tu talle</span></legend>
+      <slot name="guia" />
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {talles.map((t) => {
+        const sinStock = disponible(t, color) === 0;
+        return (
+          <label class="cursor-pointer" data-opcion-talle={t} hidden={!existe(t, color)}>
+            <input type="radio" name="talle" value={t} class="peer sr-only" />
+            <span
+              class:list={[
+                'grid min-h-12 min-w-14 place-items-center rounded-md border px-3 font-medium transition-colors duration-150',
+                'border-sand hover:border-chocolate peer-checked:border-chocolate peer-checked:bg-chocolate peer-checked:text-cream',
+                'peer-focus-visible:outline-3 peer-focus-visible:outline-blush-ink',
+                'data-[sin-stock=true]:text-gris data-[sin-stock=true]:line-through',
+                'peer-checked:data-[sin-stock=true]:border-chocolate peer-checked:data-[sin-stock=true]:bg-sand peer-checked:data-[sin-stock=true]:text-chocolate',
+              ]}
+              data-sin-stock={String(sinStock)}
+            >{t}</span>
+            <span class="solo-lectores" data-texto-sin-stock>{sinStock ? '(sin stock)' : ''}</span>
+          </label>
+        );
+      })}
+    </div>
+  </fieldset>
+
+  <p class="min-h-6 text-sm" aria-live="polite" data-estado-stock></p>
+
+  <div class="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:border-sand/60 max-lg:bg-blanco max-lg:p-3 max-lg:shadow-suave">
+    <button type="button" class="btn btn-primario w-full text-base" data-agregar disabled aria-describedby="ayuda-agregar">
+      Elegí tu talle
+    </button>
+    <p id="ayuda-agregar" class="solo-lectores" data-ayuda-agregar>Primero elegí un talle con stock.</p>
+  </div>
+
+  <a
+    href={urlWhatsApp(mensajeWhatsApp)}
+    class="btn btn-secundario w-full"
+    rel="noopener"
+    target="_blank"
+    data-whatsapp-producto
+  >
+    Consultar por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+  </a>
+</div>
+
+<script>
+  import { urlWhatsApp } from '../../config/site';
+
+  interface DatosSelector {
+    nombre: string;
+    umbral: number;
+    variantes: { id: string; talle: string; color: string; disponible: number }[];
+  }
+
+  const raiz = document.querySelector<HTMLElement>('[data-selector-variante]');
+  const json = raiz?.querySelector('[data-variantes]')?.textContent;
+  if (raiz && json) {
+    const datos = JSON.parse(json) as DatosSelector;
+    const boton = raiz.querySelector<HTMLButtonElement>('[data-agregar]')!;
+    const ayuda = raiz.querySelector<HTMLElement>('[data-ayuda-agregar]')!;
+    const estado = raiz.querySelector<HTMLElement>('[data-estado-stock]')!;
+    const whatsapp = raiz.querySelector<HTMLAnchorElement>('[data-whatsapp-producto]')!;
+    const colorElegido = raiz.querySelector<HTMLElement>('[data-color-elegido]');
+    const talleElegido = raiz.querySelector<HTMLElement>('[data-talle-elegido]')!;
+
+    const valor = (nombre: string) => raiz.querySelector<HTMLInputElement>(`input[name="${nombre}"]:checked`)?.value ?? null;
+    const variante = (talle: string | null, color: string | null) =>
+      datos.variantes.find((v) => v.talle === talle && (color === null || v.color === color)) ?? null;
+
+    const actualizar = () => {
+      const color = valor('color');
+      const talle = valor('talle');
+      if (colorElegido && color) colorElegido.textContent = color;
+
+      // Talles: mostrar los que existen en el color y tachar los sin stock
+      for (const opcion of raiz.querySelectorAll<HTMLElement>('[data-opcion-talle]')) {
+        const t = opcion.dataset['opcionTalle']!;
+        const v = variante(t, color);
+        opcion.hidden = !v;
+        const sinStock = !v || v.disponible === 0;
+        opcion.querySelector<HTMLElement>('[data-sin-stock]')!.dataset['sinStock'] = String(sinStock);
+        opcion.querySelector<HTMLElement>('[data-texto-sin-stock]')!.textContent = sinStock ? '(sin stock)' : '';
+        if (!v) opcion.querySelector('input')!.checked = false;
+      }
+
+      const v = variante(valor('talle'), color);
+      talleElegido.textContent = v ? v.talle : 'Elegí tu talle';
+      if (!talle || !v) {
+        boton.disabled = true;
+        boton.textContent = 'Elegí tu talle';
+        ayuda.textContent = 'Primero elegí un talle con stock.';
+        estado.textContent = '';
+      } else if (v.disponible === 0) {
+        boton.disabled = true;
+        boton.textContent = 'Sin stock en este talle';
+        ayuda.textContent = 'Este talle está agotado en este color.';
+        estado.textContent = 'Este talle está agotado. Escribinos por WhatsApp y te avisamos cuando vuelva 🤎';
+      } else {
+        boton.disabled = false;
+        boton.textContent = 'Agregar al carrito';
+        ayuda.textContent = '';
+        estado.textContent = v.disponible <= datos.umbral ? `¡Últimas ${v.disponible === 1 ? 'unidad' : `${v.disponible} unidades`}!` : '';
+      }
+
+      const detalle = [v ? `talle ${v.talle}` : null, color ? `color ${color.toLowerCase()}` : null].filter(Boolean).join(', ');
+      whatsapp.href = urlWhatsApp(`¡Hola! Quería consultar por ${datos.nombre}${detalle ? ` (${detalle})` : ''}`);
+    };
+
+    raiz.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.name === 'color') {
+        document.dispatchEvent(new CustomEvent('sheglam:color', { detail: input.value }));
+        const url = new URL(window.location.href);
+        url.searchParams.set('color', input.value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-'));
+        history.replaceState(null, '', url);
+      }
+      actualizar();
+    });
+
+    boton.addEventListener('click', () => {
+      const v = variante(valor('talle'), valor('color'));
+      if (!v || v.disponible === 0) return;
+      document.dispatchEvent(new CustomEvent('sheglam:agregar', { detail: { varianteId: v.id, cantidad: 1 } }));
+    });
+
+    actualizar();
+  }
+</script>

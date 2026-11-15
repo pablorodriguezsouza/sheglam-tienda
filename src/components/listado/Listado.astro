@@ -1,0 +1,289 @@
+---
+/**
+ * Listado de productos: tabs de subcategorías, filtros (sidebar / bottom sheet),
+ * orden, contador, selector de columnas, grilla y "Cargar más".
+ * Los filtros viven en la URL (compartibles y buenos para SEO).
+ */
+import Icono from '../ui/Icono.astro';
+import TarjetaProducto from '../producto/TarjetaProducto.astro';
+import PanelFiltros from './PanelFiltros.astro';
+import type { Catalogo, Producto } from '../../lib/catalogo/tipos';
+import {
+  ETIQUETAS_ORDEN,
+  MODELOS,
+  ORDENES,
+  filtrosAUrl,
+  filtrosDesdeUrl,
+  hayFiltrosActivos,
+  listar,
+  type Filtros,
+} from '../../lib/catalogo/consultas';
+import { formatearPrecio } from '../../lib/formato/moneda';
+
+interface Props {
+  catalogo: Catalogo;
+  productos: readonly Producto[];
+  tabs?: { nombre: string; href: string; actual: boolean }[];
+  porRelevancia?: boolean;
+}
+
+const { catalogo, productos, tabs = [], porRelevancia = false } = Astro.props;
+const filtros = filtrosDesdeUrl(Astro.url.searchParams);
+const resultado = listar(productos, filtros, { porRelevancia });
+const ruta = Astro.url.pathname;
+
+const urlCon = (cambios: Partial<Filtros>) => {
+  const params = filtrosAUrl({ ...filtros, pagina: 1, ...cambios });
+  const qs = params.toString();
+  return qs ? `${ruta}?${qs}` : ruta;
+};
+const urlSiguiente = urlCon({ pagina: filtros.pagina + 1 });
+
+// Chips de filtros activos (cada uno con su link para quitarlo)
+const nombreColor = new Map(resultado.facetas.colores.map((c) => [c.slug, c.nombre]));
+const chips = [
+  ...filtros.talles.map((t) => ({ texto: `Talle ${t}`, href: urlCon({ talles: filtros.talles.filter((x) => x !== t) }) })),
+  ...filtros.colores.map((c) => ({ texto: nombreColor.get(c) ?? c, href: urlCon({ colores: filtros.colores.filter((x) => x !== c) }) })),
+  ...filtros.modelos.map((m) => ({ texto: MODELOS[m] ?? m, href: urlCon({ modelos: filtros.modelos.filter((x) => x !== m) }) })),
+  ...(filtros.precioMin !== null ? [{ texto: `Desde ${formatearPrecio(filtros.precioMin)}`, href: urlCon({ precioMin: null }) }] : []),
+  ...(filtros.precioMax !== null ? [{ texto: `Hasta ${formatearPrecio(filtros.precioMax)}`, href: urlCon({ precioMax: null }) }] : []),
+  ...(filtros.conStock ? [{ texto: 'Solo con stock', href: urlCon({ conStock: false }) }] : []),
+];
+const cantidadFiltros = chips.length;
+---
+{tabs.length > 0 && (
+  <nav aria-label="Subcategorías" class="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+    <ul class="flex gap-2 whitespace-nowrap">
+      {tabs.map((t) => (
+        <li>
+          <a
+            href={t.href}
+            class:list={[
+              'inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors duration-150',
+              t.actual ? 'border-chocolate bg-chocolate text-cream' : 'border-sand hover:border-chocolate',
+            ]}
+            aria-current={t.actual ? 'page' : undefined}
+          >{t.nombre}</a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}
+
+<div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+  <!-- Filtros desktop -->
+  <aside class="hidden lg:block" aria-label="Filtros">
+    <h2 class="mb-4 font-sans text-lg font-semibold not-italic">Filtrar</h2>
+    <PanelFiltros prefijo="d" filtros={filtros} facetas={resultado.facetas} accion={ruta} autoEnviar />
+  </aside>
+
+  <div>
+    <!-- Barra de herramientas -->
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-gris" data-contador aria-live="polite">
+        <span class="font-semibold text-chocolate">{resultado.total}</span> {resultado.total === 1 ? 'artículo' : 'artículos'}
+      </p>
+      <div class="flex items-center gap-2">
+        <button type="button" class="btn btn-secundario min-h-10 px-4 py-2 text-sm lg:hidden" data-abrir-filtros aria-haspopup="dialog">
+          Filtrar{cantidadFiltros > 0 && ` (${cantidadFiltros})`}
+        </button>
+        <form method="get" action={ruta} data-form-orden>
+          {[...filtrosAUrl({ ...filtros, orden: 'destacados' }, { conPagina: false }).entries()].map(([k, v]) => (
+            <input type="hidden" name={k} value={v} />
+          ))}
+          <label class="flex items-center gap-2 text-sm">
+            <span class="hidden sm:inline">Ordenar por</span>
+            <span class="solo-lectores sm:hidden">Ordenar por</span>
+            <select name="orden" class="min-h-10 rounded-md border border-sand bg-blanco px-2 text-sm" data-select-orden>
+              {ORDENES.map((o) => <option value={o} selected={filtros.orden === o}>{ETIQUETAS_ORDEN[o]}</option>)}
+            </select>
+          </label>
+          <noscript><button type="submit" class="btn btn-secundario min-h-10 px-3 py-1 text-sm">Ordenar</button></noscript>
+        </form>
+        <div class="hidden items-center gap-1 sm:flex" role="group" aria-label="Columnas de la grilla">
+          {[2, 4].map((n) => (
+            <button type="button" class="grid size-10 place-items-center rounded-md border border-transparent text-sm aria-pressed:border-chocolate" data-columnas={n} aria-pressed={n === 4 ? 'true' : 'false'}>
+              {n}<span class="solo-lectores"> columnas</span>
+            </button>
+          ))}
+        </div>
+        <div class="flex items-center gap-1 sm:hidden" role="group" aria-label="Columnas de la grilla">
+          {[1, 2].map((n) => (
+            <button type="button" class="grid size-10 place-items-center rounded-md border border-transparent text-sm aria-pressed:border-chocolate" data-columnas-movil={n} aria-pressed={n === 2 ? 'true' : 'false'}>
+              {n}<span class="solo-lectores"> {n === 1 ? 'columna' : 'columnas'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    {chips.length > 0 && (
+      <ul class="mb-4 flex flex-wrap gap-2" aria-label="Filtros activos">
+        {chips.map((c) => (
+          <li>
+            <a href={c.href} class="inline-flex items-center gap-1 rounded-full bg-cream px-3 py-1.5 text-sm hover:bg-sand">
+              {c.texto} <Icono nombre="cerrar" tamano={14} /><span class="solo-lectores">(quitar filtro)</span>
+            </a>
+          </li>
+        ))}
+        <li><a href={urlCon({ talles: [], colores: [], modelos: [], precioMin: null, precioMax: null, conStock: false })} class="inline-block px-2 py-1.5 text-sm underline">Limpiar todo</a></li>
+      </ul>
+    )}
+
+    {resultado.productos.length > 0 ? (
+      <ul
+        class="grid grid-cols-2 gap-x-3 gap-y-8 data-[movil=1]:grid-cols-1 sm:grid-cols-3 sm:data-[movil=1]:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 xl:data-[desktop=2]:grid-cols-2 lg:data-[desktop=2]:grid-cols-2 md:gap-x-4"
+        data-grilla
+        data-desktop="4"
+        data-movil="2"
+      >
+        {resultado.productos.map((p, i) => (
+          <li data-item><TarjetaProducto producto={p} catalogo={catalogo} prioridad={i < 2} /></li>
+        ))}
+      </ul>
+    ) : (
+      <div class="rounded-lg bg-cream-claro px-6 py-12 text-center">
+        <p class="font-serif text-2xl font-bold italic">No encontramos productos {hayFiltrosActivos(filtros) ? 'con esos filtros' : 'acá todavía'}</p>
+        <p class="mt-2 text-gris">Probá con otros filtros o escribinos por WhatsApp: te ayudamos a encontrar lo que buscás 🤎</p>
+        {hayFiltrosActivos(filtros) && <a href={urlCon({ talles: [], colores: [], modelos: [], precioMin: null, precioMax: null, conStock: false })} class="btn btn-primario mt-6">Limpiar filtros</a>}
+      </div>
+    )}
+
+    {resultado.hayMas && (
+      <div class="mt-10 text-center">
+        <a href={urlSiguiente} class="btn btn-secundario" data-cargar-mas rel="next">Cargar más</a>
+        <p class="mt-2 text-xs text-gris">Viendo {resultado.productos.length} de {resultado.total}</p>
+      </div>
+    )}
+  </div>
+</div>
+
+<!-- Filtros mobile: bottom sheet -->
+<dialog
+  class="mt-auto mb-0 max-h-[85dvh] w-full max-w-none rounded-t-lg bg-blanco p-0 text-chocolate backdrop:bg-chocolate/40 lg:hidden"
+  aria-label="Filtrar productos"
+  data-dialogo-filtros
+>
+  <div class="sticky top-0 z-10 flex items-center justify-between border-b border-sand/60 bg-blanco px-4 py-3">
+    <h2 class="font-sans text-lg font-semibold not-italic">Filtrar</h2>
+    <button type="button" class="grid size-11 place-items-center rounded-full hover:bg-cream" data-cerrar-filtros>
+      <Icono nombre="cerrar" /><span class="solo-lectores">Cerrar filtros</span>
+    </button>
+  </div>
+  <div class="px-4 pb-6 pt-4">
+    <PanelFiltros prefijo="m" filtros={filtros} facetas={resultado.facetas} accion={ruta} />
+  </div>
+</dialog>
+
+<script>
+  // Filtros desktop: se aplican al cambiar (sin botón).
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-form-filtros][data-auto-enviar]')) {
+    form.addEventListener('change', (e) => {
+      const objetivo = e.target as HTMLInputElement;
+      if (objetivo.type === 'number') return; // precio: con Enter o "Ver resultados"
+      form.requestSubmit();
+    });
+  }
+  // Orden: aplica al elegir.
+  document.querySelector<HTMLSelectElement>('[data-select-orden]')?.addEventListener('change', (e) => {
+    (e.target as HTMLSelectElement).form?.requestSubmit();
+  });
+
+  // Bottom sheet mobile
+  const dialogo = document.querySelector<HTMLDialogElement>('[data-dialogo-filtros]');
+  const abrir = document.querySelector<HTMLButtonElement>('[data-abrir-filtros]');
+  if (dialogo && abrir) {
+    abrir.addEventListener('click', () => dialogo.showModal());
+    dialogo.querySelector('[data-cerrar-filtros]')?.addEventListener('click', () => dialogo.close());
+    dialogo.addEventListener('click', (e) => {
+      if (e.target === dialogo) dialogo.close();
+    });
+    dialogo.addEventListener('close', () => abrir.focus());
+  }
+
+  // Selector de columnas (preferencia guardada en este navegador)
+  const grilla = document.querySelector<HTMLElement>('[data-grilla]');
+  const leer = (clave: string) => {
+    try {
+      return localStorage.getItem(clave);
+    } catch {
+      return null;
+    }
+  };
+  const guardar = (clave: string, valor: string) => {
+    try {
+      localStorage.setItem(clave, valor);
+    } catch {
+      /* sin storage: no pasa nada */
+    }
+  };
+  const aplicarColumnas = (atributo: 'desktop' | 'movil', valor: string) => {
+    if (!grilla) return;
+    grilla.dataset[atributo] = valor;
+    const selector = atributo === 'desktop' ? '[data-columnas]' : '[data-columnas-movil]';
+    for (const b of document.querySelectorAll<HTMLButtonElement>(selector)) {
+      const n = b.dataset[atributo === 'desktop' ? 'columnas' : 'columnasMovil'];
+      b.setAttribute('aria-pressed', String(n === valor));
+    }
+  };
+  aplicarColumnas('desktop', leer('sg-columnas') ?? '4');
+  aplicarColumnas('movil', leer('sg-columnas-movil') ?? '2');
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-columnas]')) {
+    b.addEventListener('click', () => {
+      const valor = b.dataset['columnas'] ?? '4';
+      aplicarColumnas('desktop', valor);
+      guardar('sg-columnas', valor);
+    });
+  }
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-columnas-movil]')) {
+    b.addEventListener('click', () => {
+      const valor = b.dataset['columnasMovil'] ?? '2';
+      aplicarColumnas('movil', valor);
+      guardar('sg-columnas-movil', valor);
+    });
+  }
+
+  // "Cargar más": trae la página siguiente y agrega solo las cards nuevas, con skeletons.
+  const boton = document.querySelector<HTMLAnchorElement>('[data-cargar-mas]');
+  if (boton && grilla) {
+    boton.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const url = boton.href;
+      boton.setAttribute('aria-busy', 'true');
+      boton.textContent = 'Cargando…';
+      const skeletons = Array.from({ length: 4 }, () => {
+        const li = document.createElement('li');
+        li.setAttribute('aria-hidden', 'true');
+        li.innerHTML = '<div class="aspect-4/5 animate-pulse rounded-lg bg-cream"></div><div class="mt-3 h-4 w-3/4 animate-pulse rounded bg-cream"></div><div class="mt-2 h-4 w-1/2 animate-pulse rounded bg-cream"></div>';
+        grilla.append(li);
+        return li;
+      });
+      try {
+        const respuesta = await fetch(url, { headers: { Accept: 'text/html' } });
+        if (!respuesta.ok) throw new Error(String(respuesta.status));
+        const doc = new DOMParser().parseFromString(await respuesta.text(), 'text/html');
+        const actuales = grilla.querySelectorAll('[data-item]').length;
+        const nuevos = [...doc.querySelectorAll('[data-grilla] [data-item]')].slice(actuales);
+        skeletons.forEach((s) => s.remove());
+        for (const li of nuevos) grilla.append(document.importNode(li, true));
+        (grilla.querySelectorAll<HTMLElement>('[data-item]')[actuales]?.querySelector('h3 a') as HTMLElement | null)?.focus();
+        history.replaceState(null, '', url);
+        const siguiente = doc.querySelector<HTMLAnchorElement>('[data-cargar-mas]');
+        const contenedor = boton.parentElement;
+        if (siguiente && contenedor) {
+          boton.href = siguiente.href;
+          boton.textContent = 'Cargar más';
+          boton.removeAttribute('aria-busy');
+          const resumen = doc.querySelector('[data-cargar-mas] + p');
+          const actual = contenedor.querySelector('p');
+          if (resumen && actual) actual.textContent = resumen.textContent;
+        } else {
+          contenedor?.remove();
+        }
+      } catch {
+        skeletons.forEach((s) => s.remove());
+        window.location.href = url; // sin JS "lindo": navegación normal
+      }
+    });
+  }
+</script>

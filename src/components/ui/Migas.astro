@@ -1,0 +1,33 @@
+---
+/** Migas de pan + datos estructurados BreadcrumbList. */
+interface Props {
+  items: { nombre: string; href?: string }[];
+}
+const { items } = Astro.props;
+const todos = [{ nombre: 'Inicio', href: '/' }, ...items];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: todos.map((item, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: item.nombre,
+    ...(item.href ? { item: new URL(item.href, Astro.site).href } : {}),
+  })),
+};
+---
+<nav aria-label="Migas de pan" class="text-sm text-gris">
+  <ol class="flex flex-wrap items-center gap-1.5">
+    {todos.map((item, i) => (
+      <li class="flex items-center gap-1.5">
+        {i > 0 && <span aria-hidden="true">/</span>}
+        {item.href && i < todos.length - 1 ? (
+          <a href={item.href} class="hover:text-chocolate hover:underline">{item.nombre}</a>
+        ) : (
+          <span aria-current={i === todos.length - 1 ? 'page' : undefined} class="text-chocolate">{item.nombre}</span>
+        )}
+      </li>
+    ))}
+  </ol>
+</nav>
+<script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />

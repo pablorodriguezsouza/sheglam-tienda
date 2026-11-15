@@ -145,6 +145,8 @@ create table public.product_variants (
   sku text not null unique,
   stock integer not null default 0 check (stock >= 0),
   stock_reservado integer not null default 0 check (stock_reservado >= 0),
+  -- Orden de presentación (colores y talles) definido en el generador de variantes.
+  orden integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint product_variants_reserva_valida check (stock_reservado <= stock),

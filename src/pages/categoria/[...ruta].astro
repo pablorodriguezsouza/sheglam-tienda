@@ -1,0 +1,46 @@
+---
+import Tienda from '../../layouts/Tienda.astro';
+import Listado from '../../components/listado/Listado.astro';
+import Migas from '../../components/ui/Migas.astro';
+import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import {
+  categoriaPorRuta,
+  hijasDe,
+  productosDeCategoria,
+  rutaDeCategoria,
+  urlCategoria,
+  hayFiltrosActivos,
+  filtrosDesdeUrl,
+} from '../../lib/catalogo/consultas';
+
+const catalogo = await obtenerCatalogo();
+const ruta = (Astro.params.ruta ?? '').split('/').filter(Boolean);
+const categoria = categoriaPorRuta(catalogo, ruta);
+if (!categoria) return Astro.rewrite('/404');
+
+const camino = rutaDeCategoria(catalogo, categoria);
+const raiz = camino[0]!;
+const hijas = hijasDe(catalogo, raiz);
+const tabs =
+  hijas.length > 0
+    ? [
+        { nombre: 'Todo', href: urlCategoria(catalogo, raiz), actual: categoria.id === raiz.id },
+        ...hijas.map((h) => ({ nombre: h.nombre, href: urlCategoria(catalogo, h), actual: h.id === categoria.id })),
+      ]
+    : [];
+const titulo = camino.length > 1 ? `${raiz.nombre} ${categoria.nombre.toLowerCase()}` : categoria.nombre;
+// Páginas con filtros: no indexar variantes infinitas, canonical a la categoría limpia.
+const conFiltros = hayFiltrosActivos(filtrosDesdeUrl(Astro.url.searchParams));
+---
+<Tienda
+  titulo={titulo}
+  descripcion={categoria.descripcion ?? `${titulo} de SHE GLAM: ropa deportiva para mujeres. Envíos a todo Uruguay, cuotas sin interés y descuento por transferencia.`}
+  noIndexar={conFiltros}
+>
+  <div class="contenedor py-6 md:py-10">
+    <Migas items={camino.map((c) => ({ nombre: c.nombre, href: urlCategoria(catalogo, c) }))} />
+    <h1 class="mb-4 mt-3 text-4xl">{titulo}</h1>
+    {categoria.descripcion && <p class="mb-6 max-w-2xl text-gris">{categoria.descripcion}</p>}
+    <Listado catalogo={catalogo} productos={productosDeCategoria(catalogo, categoria)} tabs={tabs} />
+  </div>
+</Tienda>

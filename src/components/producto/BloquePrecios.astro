@@ -1,0 +1,50 @@
+---
+/**
+ * Precio de lista (= tarjeta, contado o cuotas sin interés), cuotas y precio con transferencia/efectivo.
+ * Todo sale de calcularPrecios(): la misma función que usan carrito y checkout.
+ */
+import { calcularPrecios } from '../../lib/precios/calcularPrecios';
+import type { ConfigPrecios } from '../../lib/precios/tipos';
+import { formatearPorcentaje, formatearPrecio } from '../../lib/formato/moneda';
+
+interface Props {
+  precioLista: number;
+  precioAnterior?: number | null;
+  config: ConfigPrecios;
+  tamano?: 'card' | 'ficha';
+}
+
+const { precioLista, precioAnterior = null, config, tamano = 'card' } = Astro.props;
+const p = calcularPrecios(precioLista, config);
+const mismoDescuento = p.efectivo === p.transferencia;
+const esFicha = tamano === 'ficha';
+---
+<div class:list={['leading-snug', esFicha ? 'space-y-1.5' : 'space-y-0.5']} data-precios>
+  <p class="flex flex-wrap items-baseline gap-x-2">
+    <span class:list={['font-semibold', esFicha ? 'text-3xl' : 'text-lg']}>
+      <span class="solo-lectores">Precio: </span>{formatearPrecio(p.lista)}
+    </span>
+    {precioAnterior && precioAnterior > p.lista && (
+      <s class:list={['text-gris', esFicha ? 'text-lg' : 'text-sm']}>
+        <span class="solo-lectores">Antes: </span>{formatearPrecio(precioAnterior)}
+      </s>
+    )}
+  </p>
+  {p.cuotas > 1 && (
+    <p class:list={['text-gris', esFicha ? 'text-base' : 'text-sm']}>
+      {p.cuotas} cuotas sin interés de {formatearPrecio(p.valorCuota)}
+    </p>
+  )}
+  {p.ahorro > 0 && (
+    <p class:list={['font-semibold', esFicha ? 'text-base' : 'text-sm']}>
+      {formatearPrecio(p.transferencia)} con transferencia{mismoDescuento && ' o efectivo'}{' '}
+      <span class="font-normal text-gris">(−{formatearPorcentaje(p.ahorroPct, 2)})</span>
+    </p>
+  )}
+  {!mismoDescuento && p.ahorroEfectivo > 0 && (
+    <p class:list={['font-semibold', esFicha ? 'text-base' : 'text-sm']}>
+      {formatearPrecio(p.efectivo)} en efectivo{' '}
+      <span class="font-normal text-gris">(−{formatearPorcentaje(p.ahorroEfectivoPct, 2)})</span>
+    </p>
+  )}
+</div>

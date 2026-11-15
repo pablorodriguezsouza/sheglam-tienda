@@ -1,10 +1,15 @@
 ---
 import Icono from '../ui/Icono.astro';
 import { urlWhatsApp } from '../../config/site';
+
+interface Props {
+  arriba?: boolean;
+}
+const { arriba = false } = Astro.props;
 ---
 <a
   href={urlWhatsApp('¡Hola! Tengo una consulta 🤎')}
-  class="fixed bottom-4 right-4 z-30 grid size-14 place-items-center rounded-full bg-chocolate text-cream shadow-suave transition-transform duration-200 hover:scale-105"
+  class:list={["fixed right-4 z-30 grid size-14 place-items-center rounded-full bg-chocolate text-cream shadow-suave transition-transform duration-200 hover:scale-105", arriba ? "bottom-24 lg:bottom-4" : "bottom-4"]}
   rel="noopener"
   target="_blank"
 >

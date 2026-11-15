@@ -1,0 +1,95 @@
+---
+/**
+ * Formulario de filtros (GET). Se renderiza dos veces: barra lateral en desktop y
+ * bottom sheet en mobile; `prefijo` evita ids duplicados.
+ */
+import type { Facetas, Filtros } from '../../lib/catalogo/consultas';
+import { formatearPrecio } from '../../lib/formato/moneda';
+
+interface Props {
+  prefijo: string;
+  filtros: Filtros;
+  facetas: Facetas;
+  accion: string;
+  autoEnviar?: boolean;
+}
+const { prefijo, filtros, facetas, accion, autoEnviar = false } = Astro.props;
+const id = (s: string) => `${prefijo}-${s}`;
+---
+<form method="get" action={accion} class="space-y-6" data-form-filtros data-auto-enviar={autoEnviar ? 'true' : undefined}>
+  {filtros.q && <input type="hidden" name="q" value={filtros.q} />}
+  {filtros.orden !== 'destacados' && <input type="hidden" name="orden" value={filtros.orden} />}
+
+  {facetas.talles.length > 0 && (
+    <fieldset>
+      <legend class="mb-2 font-semibold">Talle</legend>
+      <div class="flex flex-wrap gap-2">
+        {facetas.talles.map((t) => (
+          <label class="cursor-pointer">
+            <input type="checkbox" name="talle" value={t} checked={filtros.talles.includes(t)} class="peer sr-only" />
+            <span class="grid min-h-10 min-w-12 place-items-center rounded-md border border-sand px-3 text-sm peer-checked:border-chocolate peer-checked:bg-chocolate peer-checked:text-cream peer-focus-visible:outline-3 peer-focus-visible:outline-blush-ink hover:border-chocolate">{t}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )}
+
+  {facetas.colores.length > 0 && (
+    <fieldset>
+      <legend class="mb-2 font-semibold">Color</legend>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-2">
+        {facetas.colores.map((c) => (
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" name="color" value={c.slug} checked={filtros.colores.includes(c.slug)} class="peer sr-only" />
+            <span class="block size-7 shrink-0 rounded-full border border-sand p-0.5 peer-checked:border-2 peer-checked:border-chocolate peer-focus-visible:outline-3 peer-focus-visible:outline-blush-ink">
+              <span class="block size-full rounded-full" style={`background:${c.hex ?? '#ccc'}`}></span>
+            </span>
+            <span class="peer-checked:font-semibold">{c.nombre}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )}
+
+  {facetas.modelos.length > 0 && (
+    <fieldset>
+      <legend class="mb-2 font-semibold">Modelo</legend>
+      <div class="space-y-2">
+        {facetas.modelos.map((m) => (
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" name="modelo" value={m.valor} checked={filtros.modelos.includes(m.valor)} class="size-5 accent-chocolate" />
+            {m.nombre}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )}
+
+  {facetas.precio && facetas.precio.max > facetas.precio.min && (
+    <fieldset>
+      <legend class="mb-2 font-semibold">Precio</legend>
+      <p class="mb-2 text-xs text-gris">Entre {formatearPrecio(facetas.precio.min)} y {formatearPrecio(facetas.precio.max)}</p>
+      <div class="flex items-center gap-2">
+        <label class="flex-1">
+          <span class="solo-lectores">Precio mínimo</span>
+          <input type="number" inputmode="numeric" name="min" min="0" step="10" placeholder="Desde" value={filtros.precioMin ?? ''} id={id('min')} class="w-full rounded-md border border-sand px-3 py-2" />
+        </label>
+        <span aria-hidden="true">–</span>
+        <label class="flex-1">
+          <span class="solo-lectores">Precio máximo</span>
+          <input type="number" inputmode="numeric" name="max" min="0" step="10" placeholder="Hasta" value={filtros.precioMax ?? ''} id={id('max')} class="w-full rounded-md border border-sand px-3 py-2" />
+        </label>
+      </div>
+    </fieldset>
+  )}
+
+  <label class="flex cursor-pointer items-center gap-2 font-semibold">
+    <input type="checkbox" name="stock" value="1" checked={filtros.conStock} class="size-5 accent-chocolate" />
+    Solo con stock
+  </label>
+
+  <div class="flex gap-2 pt-2">
+    <button type="submit" class="btn btn-primario flex-1">Ver resultados</button>
+    <a href={accion + (filtros.q ? `?q=${encodeURIComponent(filtros.q)}` : '')} class="btn btn-secundario">Limpiar</a>
+  </div>
+</form>

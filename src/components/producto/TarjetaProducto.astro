@@ -1,0 +1,103 @@
+---
+import ImagenProducto from './ImagenProducto.astro';
+import BloquePrecios from './BloquePrecios.astro';
+import type { Catalogo, Producto } from '../../lib/catalogo/tipos';
+import { badgesDe, coloresDe, estaAgotado, imagenesDeColor, promosDeProducto } from '../../lib/catalogo/consultas';
+
+interface Props {
+  producto: Producto;
+  catalogo: Catalogo;
+  prioridad?: boolean;
+  /** Para carruseles: ancho fijo en vez de ocupar la celda. */
+  sizes?: string | undefined;
+}
+
+const { producto: p, catalogo, prioridad = false, sizes } = Astro.props;
+const url = `/producto/${p.slug}`;
+const colores = coloresDe(p);
+const primerColor = colores[0]?.nombre ?? null;
+const imagenes = imagenesDeColor(p, primerColor);
+const [principal, segunda] = imagenes;
+const badges = badgesDe(p, promosDeProducto(catalogo, p));
+const agotado = estaAgotado(p);
+const MAX_SWATCHES = 5;
+
+const estiloBadge = {
+  agotado: 'bg-chocolate text-cream',
+  nuevo: 'bg-blanco text-chocolate border border-sand',
+  descuento: 'bg-blush-ink text-blanco',
+  promo: 'bg-blush-ink text-blanco',
+  ultimas: 'bg-cream text-chocolate',
+} as const;
+---
+<article class="group/card relative flex flex-col" data-producto={p.slug}>
+  <a href={url} class="relative block overflow-hidden rounded-lg bg-cream-claro" tabindex="-1" aria-hidden="true">
+    <div class="aspect-4/5">
+      {principal && (
+        <ImagenProducto
+          path={principal.path}
+          alt=""
+          ancho={principal.ancho}
+          alto={principal.alto}
+          prioridad={prioridad}
+          sizes={sizes}
+          class:list={['size-full object-cover transition-[opacity,transform] duration-250', agotado && 'opacity-60']}
+        />
+      )}
+      {segunda && (
+        <ImagenProducto
+          path={segunda.path}
+          alt=""
+          ancho={segunda.ancho}
+          alto={segunda.alto}
+          sizes={sizes}
+          class="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-250 group-hover/card:opacity-100"
+        />
+      )}
+    </div>
+  </a>
+
+  {badges.length > 0 && (
+    <ul class="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1" aria-label="Etiquetas">
+      {badges.slice(0, 3).map((b) => (
+        <li class:list={['rounded-sm px-2 py-0.5 text-[11px] font-bold tracking-wide', estiloBadge[b.tipo]]}>{b.texto}</li>
+      ))}
+    </ul>
+  )}
+
+  <div class="mt-3 flex flex-1 flex-col gap-2">
+    <h3 class="font-sans text-base font-medium not-italic leading-snug">
+      <a href={url} class="after:absolute after:inset-0 after:content-[''] hover:underline">{p.nombre}</a>
+    </h3>
+
+    <BloquePrecios precioLista={p.precio_lista} precioAnterior={p.precio_anterior} config={catalogo.config} />
+
+    {colores.length > 1 && (
+      <div class="relative z-10 flex items-center gap-1.5">
+        <span class="solo-lectores">Colores: {colores.map((c) => c.nombre).join(', ')}</span>
+        {colores.slice(0, MAX_SWATCHES).map((c) => (
+          <a
+            href={`${url}?color=${c.slug}`}
+            class="block size-6 rounded-full border border-sand p-0.5 hover:border-chocolate"
+            title={c.nombre}
+            aria-hidden="true"
+            tabindex="-1"
+          >
+            <span class="block size-full rounded-full" style={`background:${c.hex ?? '#ccc'}`}></span>
+          </a>
+        ))}
+        {colores.length > MAX_SWATCHES && <span class="text-xs text-gris" aria-hidden="true">+{colores.length - MAX_SWATCHES}</span>}
+      </div>
+    )}
+
+    <div class="relative z-10 mt-auto pt-1">
+      {agotado ? (
+        <span class="inline-flex min-h-10 items-center text-sm text-gris">Sin stock por ahora</span>
+      ) : (
+        <a href={url} class="btn btn-secundario min-h-10 w-full px-3 py-2 text-sm" aria-label={`Elegir talle de ${p.nombre}`}>
+          Elegir talle
+        </a>
+      )}
+    </div>
+  </div>
+</article>

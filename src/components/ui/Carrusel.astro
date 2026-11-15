@@ -1,0 +1,63 @@
+---
+/**
+ * Carrusel horizontal: swipe nativo (scroll-snap) en mobile y flechas en desktop.
+ * Sin librerías. Los ítems van en el slot como <li>.
+ */
+import Icono from './Icono.astro';
+
+interface Props {
+  etiqueta: string;
+}
+/** El ancho de cada <li> lo define quien usa el carrusel. */
+const { etiqueta } = Astro.props;
+---
+<div class="relative" data-carrusel>
+  <ul
+    class:list={[
+      'relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 md:gap-4',
+      '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+      `[&>li]:shrink-0 [&>li]:snap-start`,
+    ]}
+    aria-label={etiqueta}
+    data-pista
+    tabindex="0"
+  >
+    <slot />
+  </ul>
+  <div class="pointer-events-none absolute inset-y-0 -left-3 -right-3 hidden items-center justify-between md:flex">
+    <button
+      type="button"
+      class="pointer-events-auto grid size-11 -translate-y-8 place-items-center rounded-full border border-sand bg-blanco shadow-suave transition-opacity duration-200 hover:bg-cream disabled:opacity-0"
+      data-anterior
+    >
+      <Icono nombre="abajo" clase="rotate-90" />
+      <span class="solo-lectores">Anteriores</span>
+    </button>
+    <button
+      type="button"
+      class="pointer-events-auto grid size-11 -translate-y-8 place-items-center rounded-full border border-sand bg-blanco shadow-suave transition-opacity duration-200 hover:bg-cream disabled:opacity-0"
+      data-siguiente
+    >
+      <Icono nombre="abajo" clase="-rotate-90" />
+      <span class="solo-lectores">Siguientes</span>
+    </button>
+  </div>
+</div>
+<script>
+  for (const carrusel of document.querySelectorAll<HTMLElement>('[data-carrusel]')) {
+    const pista = carrusel.querySelector<HTMLElement>('[data-pista]');
+    const anterior = carrusel.querySelector<HTMLButtonElement>('[data-anterior]');
+    const siguiente = carrusel.querySelector<HTMLButtonElement>('[data-siguiente]');
+    if (!pista || !anterior || !siguiente) continue;
+    const actualizar = () => {
+      anterior.disabled = pista.scrollLeft <= 4;
+      siguiente.disabled = pista.scrollLeft + pista.clientWidth >= pista.scrollWidth - 4;
+    };
+    const mover = (direccion: number) => pista.scrollBy({ left: direccion * pista.clientWidth * 0.9 });
+    anterior.addEventListener('click', () => mover(-1));
+    siguiente.addEventListener('click', () => mover(1));
+    pista.addEventListener('scroll', actualizar, { passive: true });
+    new ResizeObserver(actualizar).observe(pista);
+    actualizar();
+  }
+</script>

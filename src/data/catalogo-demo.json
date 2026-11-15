@@ -1,0 +1,1797 @@
+{
+  "generado_at": "2026-11-15T22:03:31.493+00:00",
+  "config": {
+    "mp_comision_pct": 5.99,
+    "mp_cuotas_sin_interes_pct": 2.49,
+    "iva_pct": 22,
+    "cuotas_sin_interes_max": 6,
+    "descuento_transferencia_pct_override": null,
+    "descuento_efectivo_pct": null,
+    "whatsapp": "59800000000",
+    "envios": {
+      "retiro_salinas": {
+        "precio": 0,
+        "horarios": "A confirmar",
+        "direccion": "A confirmar",
+        "habilitado": true
+      },
+      "agencia_interior": {
+        "modo": "paga_al_recibir",
+        "precio": null,
+        "agencias": [
+          "DAC",
+          "UES",
+          "Correo Uruguayo"
+        ],
+        "habilitado": true
+      },
+      "entrega_montevideo": {
+        "dias": "Martes y jueves",
+        "zonas": [],
+        "precio": 250,
+        "habilitado": true
+      }
+    },
+    "envio_gratis_umbral": 3500,
+    "horas_reserva_transferencia": 48,
+    "efectivo_metodos_envio": [
+      "retiro_salinas",
+      "entrega_montevideo"
+    ]
+  },
+  "categorias": [
+    {
+      "id": "5d92a4af-1d0d-4c45-9315-983265806ca2",
+      "parent_id": null,
+      "slug": "conjuntos",
+      "nombre": "Conjuntos",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 1
+    },
+    {
+      "id": "0234d866-e6dd-4b3f-bdc7-e925a754c6a4",
+      "parent_id": "06ae88e6-f3ee-414e-b87c-d90db887c9d9",
+      "slug": "largas",
+      "nombre": "Largas",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 1
+    },
+    {
+      "id": "507b69d9-cb05-415b-8f1d-ae15325ad2f1",
+      "parent_id": "06ae88e6-f3ee-414e-b87c-d90db887c9d9",
+      "slug": "capri",
+      "nombre": "Capri",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 2
+    },
+    {
+      "id": "4a79b7f4-7691-4a43-bc60-33cd3a9d7385",
+      "parent_id": null,
+      "slug": "tops",
+      "nombre": "Tops",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 2
+    },
+    {
+      "id": "06ae88e6-f3ee-414e-b87c-d90db887c9d9",
+      "parent_id": null,
+      "slug": "calzas",
+      "nombre": "Calzas",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 3
+    },
+    {
+      "id": "df174700-1071-43a2-ba9a-5a3773315f98",
+      "parent_id": null,
+      "slug": "shorts",
+      "nombre": "Shorts",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 4
+    },
+    {
+      "id": "fd8a72e4-c6d8-40da-a5ab-3b56f6d9005c",
+      "parent_id": null,
+      "slug": "chaquetas",
+      "nombre": "Chaquetas",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 5
+    },
+    {
+      "id": "767fd41e-95c5-47ed-ab59-e5e6fd3cc2e4",
+      "parent_id": null,
+      "slug": "enterizos",
+      "nombre": "Enterizos",
+      "descripcion": null,
+      "imagen_path": null,
+      "orden": 6
+    }
+  ],
+  "guias_talles": [
+    {
+      "category_id": "06ae88e6-f3ee-414e-b87c-d90db887c9d9",
+      "titulo": "Guía de talles — Calzas",
+      "tabla": {
+        "columnas": [
+          "Talle",
+          "Cintura (cm)",
+          "Cadera (cm)"
+        ],
+        "filas": [
+          [
+            "S",
+            "62-68",
+            "88-94"
+          ],
+          [
+            "M",
+            "68-74",
+            "94-100"
+          ],
+          [
+            "L",
+            "74-80",
+            "100-106"
+          ],
+          [
+            "XL",
+            "80-86",
+            "106-112"
+          ]
+        ]
+      },
+      "notas_md": "Medidas del cuerpo, no de la prenda. Si estás entre dos talles, elegí el más grande 🤎"
+    },
+    {
+      "category_id": "4a79b7f4-7691-4a43-bc60-33cd3a9d7385",
+      "titulo": "Guía de talles — Tops",
+      "tabla": {
+        "columnas": [
+          "Talle",
+          "Busto (cm)",
+          "Bajo busto (cm)"
+        ],
+        "filas": [
+          [
+            "S",
+            "80-86",
+            "68-72"
+          ],
+          [
+            "M",
+            "86-92",
+            "72-76"
+          ],
+          [
+            "L",
+            "92-98",
+            "76-80"
+          ]
+        ]
+      },
+      "notas_md": null
+    }
+  ],
+  "productos": [
+    {
+      "id": "84ea6919-21a6-4e72-aa62-c9ee4ea3bc06",
+      "slug": "calza-scrunch",
+      "nombre": "Calza Scrunch",
+      "descripcion_md": "Nuestra calza más pedida: frunce atrás que realza, tiro alto y tela que no transparenta.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "0234d866-e6dd-4b3f-bdc7-e925a754c6a4",
+      "etiquetas": [
+        "con-frunce",
+        "tiro-alto"
+      ],
+      "precio_lista": 1490,
+      "precio_anterior": null,
+      "destacado": true,
+      "es_nuevo": false,
+      "orden": 1,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/calza-scrunch-1-a.svg",
+          "alt": "Calza Scrunch color negro, vista de frente",
+          "orden": 0,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-scrunch-1-b.svg",
+          "alt": "Calza Scrunch color negro, vista de espalda",
+          "orden": 1,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-scrunch-2-a.svg",
+          "alt": "Calza Scrunch color bordó, vista de frente",
+          "orden": 2,
+          "color": "Bordó",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-scrunch-2-b.svg",
+          "alt": "Calza Scrunch color bordó, vista de espalda",
+          "orden": 3,
+          "color": "Bordó",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "869fdd4a-44b7-4595-91e1-f649a2b31b8d",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-SCRUNCH-NEG-S",
+          "disponible": 5
+        },
+        {
+          "id": "ef4c672c-9ed8-4106-b2d8-868d1c0b75d4",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-SCRUNCH-NEG-M",
+          "disponible": 7
+        },
+        {
+          "id": "80ab788d-ca9b-44a1-8ee1-535662f691f9",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-SCRUNCH-NEG-L",
+          "disponible": 2
+        },
+        {
+          "id": "8140cbff-7aee-48d7-bb33-0165113e383e",
+          "talle": "XL",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-SCRUNCH-NEG-XL",
+          "disponible": 11
+        },
+        {
+          "id": "af3ab261-aaf0-4e08-a1b1-bc94e226488e",
+          "talle": "S",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CALZA-SCRUNCH-BOR-S",
+          "disponible": 10
+        },
+        {
+          "id": "00386033-a2c1-4808-8647-9b5e599bd5c2",
+          "talle": "M",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CALZA-SCRUNCH-BOR-M",
+          "disponible": 2
+        },
+        {
+          "id": "6883a4b4-eaec-4b46-90f6-6e4fb229d9e8",
+          "talle": "L",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CALZA-SCRUNCH-BOR-L",
+          "disponible": 5
+        },
+        {
+          "id": "bd353a6d-826c-4d03-9753-2b2f26440015",
+          "talle": "XL",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CALZA-SCRUNCH-BOR-XL",
+          "disponible": 0
+        }
+      ]
+    },
+    {
+      "id": "2f33e073-1fb9-49a8-b522-d1e932abba90",
+      "slug": "calza-lisa-tiro-alto",
+      "nombre": "Calza Lisa Tiro Alto",
+      "descripcion_md": "Calza lisa de tiro alto, suave y con compresión media. Para entrenar o para el día a día.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "0234d866-e6dd-4b3f-bdc7-e925a754c6a4",
+      "etiquetas": [
+        "sin-frunce",
+        "tiro-alto"
+      ],
+      "precio_lista": 1390,
+      "precio_anterior": null,
+      "destacado": true,
+      "es_nuevo": false,
+      "orden": 2,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/calza-lisa-tiro-alto-1-a.svg",
+          "alt": "Calza Lisa Tiro Alto color negro, vista de frente",
+          "orden": 0,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-lisa-tiro-alto-1-b.svg",
+          "alt": "Calza Lisa Tiro Alto color negro, vista de espalda",
+          "orden": 1,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-lisa-tiro-alto-2-a.svg",
+          "alt": "Calza Lisa Tiro Alto color marrón, vista de frente",
+          "orden": 2,
+          "color": "Marrón",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-lisa-tiro-alto-2-b.svg",
+          "alt": "Calza Lisa Tiro Alto color marrón, vista de espalda",
+          "orden": 3,
+          "color": "Marrón",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-lisa-tiro-alto-3-a.svg",
+          "alt": "Calza Lisa Tiro Alto color azul marino, vista de frente",
+          "orden": 4,
+          "color": "Azul marino",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-lisa-tiro-alto-3-b.svg",
+          "alt": "Calza Lisa Tiro Alto color azul marino, vista de espalda",
+          "orden": 5,
+          "color": "Azul marino",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "bfb4a736-890b-47c5-a243-6157b7cbfa69",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-LISA-TIRO-ALTO-NEG-S",
+          "disponible": 8
+        },
+        {
+          "id": "43a6eefb-ef1e-4711-bf42-8e0b321a5fd6",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-LISA-TIRO-ALTO-NEG-M",
+          "disponible": 2
+        },
+        {
+          "id": "c2239774-bc60-4265-b943-36708accca03",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-LISA-TIRO-ALTO-NEG-L",
+          "disponible": 12
+        },
+        {
+          "id": "c87adf81-b3da-45ee-9eaa-cb3294852f2e",
+          "talle": "XL",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-LISA-TIRO-ALTO-NEG-XL",
+          "disponible": 0
+        },
+        {
+          "id": "7e72cbdf-3ca8-4c1b-ad62-a001e4eb5f48",
+          "talle": "S",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CALZA-LISA-TIRO-ALTO-MAR-S",
+          "disponible": 2
+        },
+        {
+          "id": "4227b805-0c2f-4ac6-8d5c-98a37b63e49d",
+          "talle": "M",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CALZA-LISA-TIRO-ALTO-MAR-M",
+          "disponible": 6
+        },
+        {
+          "id": "7f40964f-94fd-47ee-a7d4-d557f0e8e58c",
+          "talle": "L",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CALZA-LISA-TIRO-ALTO-MAR-L",
+          "disponible": 0
+        },
+        {
+          "id": "ce1e5a5f-e0b0-4f26-ac83-f292e3047956",
+          "talle": "XL",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CALZA-LISA-TIRO-ALTO-MAR-XL",
+          "disponible": 10
+        },
+        {
+          "id": "ac68bd25-4acd-4b34-b638-fd3a73896f01",
+          "talle": "S",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "CALZA-LISA-TIRO-ALTO-AZU-S",
+          "disponible": 9
+        },
+        {
+          "id": "20675a8d-8a1b-4def-ae49-c866733b9867",
+          "talle": "M",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "CALZA-LISA-TIRO-ALTO-AZU-M",
+          "disponible": 0
+        },
+        {
+          "id": "e5be69e8-3fa8-4efd-a44f-aa8c0d7973ad",
+          "talle": "L",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "CALZA-LISA-TIRO-ALTO-AZU-L",
+          "disponible": 4
+        },
+        {
+          "id": "6a7c5f3d-a2b5-4ee5-b424-ed557971ad81",
+          "talle": "XL",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "CALZA-LISA-TIRO-ALTO-AZU-XL",
+          "disponible": 6
+        }
+      ]
+    },
+    {
+      "id": "847f793f-349e-4f4b-b5c5-ffdfb86f47f5",
+      "slug": "calza-capri",
+      "nombre": "Calza Capri",
+      "descripcion_md": "Largo capri, ideal para running y spinning.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "507b69d9-cb05-415b-8f1d-ae15325ad2f1",
+      "etiquetas": [
+        "sin-frunce"
+      ],
+      "precio_lista": 1290,
+      "precio_anterior": null,
+      "destacado": false,
+      "es_nuevo": false,
+      "orden": 3,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/calza-capri-1-a.svg",
+          "alt": "Calza Capri color gris, vista de frente",
+          "orden": 0,
+          "color": "Gris",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-capri-1-b.svg",
+          "alt": "Calza Capri color gris, vista de espalda",
+          "orden": 1,
+          "color": "Gris",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-capri-2-a.svg",
+          "alt": "Calza Capri color negro, vista de frente",
+          "orden": 2,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/calza-capri-2-b.svg",
+          "alt": "Calza Capri color negro, vista de espalda",
+          "orden": 3,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "f9b38ddc-54dc-48b3-b8ac-5953f9d8e9f3",
+          "talle": "S",
+          "color": "Gris",
+          "color_hex": "#8A8D91",
+          "sku": "CALZA-CAPRI-GRI-S",
+          "disponible": 2
+        },
+        {
+          "id": "df99eb8b-3f63-422a-8c2f-a79db1915372",
+          "talle": "M",
+          "color": "Gris",
+          "color_hex": "#8A8D91",
+          "sku": "CALZA-CAPRI-GRI-M",
+          "disponible": 4
+        },
+        {
+          "id": "9f106964-120d-4683-aafc-c1bfa1bcbf1b",
+          "talle": "L",
+          "color": "Gris",
+          "color_hex": "#8A8D91",
+          "sku": "CALZA-CAPRI-GRI-L",
+          "disponible": 0
+        },
+        {
+          "id": "c8eb5c0c-e0e6-4429-a465-42c597e495e1",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-CAPRI-NEG-S",
+          "disponible": 7
+        },
+        {
+          "id": "2edd66d0-b276-48ec-8b8b-c40e0da0de24",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-CAPRI-NEG-M",
+          "disponible": 0
+        },
+        {
+          "id": "3332f68f-ad1b-4f6c-bd96-d42300b48a42",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CALZA-CAPRI-NEG-L",
+          "disponible": 11
+        }
+      ]
+    },
+    {
+      "id": "0bdb1d8f-1926-48ea-b9d7-3e47f665870d",
+      "slug": "top-cruzado",
+      "nombre": "Top Cruzado",
+      "descripcion_md": "Top con tiras cruzadas en la espalda y taza removible.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "4a79b7f4-7691-4a43-bc60-33cd3a9d7385",
+      "etiquetas": [
+        "con-soporte"
+      ],
+      "precio_lista": 890,
+      "precio_anterior": null,
+      "destacado": true,
+      "es_nuevo": false,
+      "orden": 4,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/top-cruzado-1-a.svg",
+          "alt": "Top Cruzado color rosa fucsia, vista de frente",
+          "orden": 0,
+          "color": "Rosa fucsia",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-cruzado-1-b.svg",
+          "alt": "Top Cruzado color rosa fucsia, vista de espalda",
+          "orden": 1,
+          "color": "Rosa fucsia",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-cruzado-2-a.svg",
+          "alt": "Top Cruzado color negro, vista de frente",
+          "orden": 2,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-cruzado-2-b.svg",
+          "alt": "Top Cruzado color negro, vista de espalda",
+          "orden": 3,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-cruzado-3-a.svg",
+          "alt": "Top Cruzado color beige, vista de frente",
+          "orden": 4,
+          "color": "Beige",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-cruzado-3-b.svg",
+          "alt": "Top Cruzado color beige, vista de espalda",
+          "orden": 5,
+          "color": "Beige",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "9b3d8346-2217-4315-b1bd-375ca3c5b366",
+          "talle": "S",
+          "color": "Rosa fucsia",
+          "color_hex": "#D63A7A",
+          "sku": "TOP-CRUZADO-ROS-S",
+          "disponible": 5
+        },
+        {
+          "id": "59dd7757-f30d-417f-8ad1-5866ebbe94dd",
+          "talle": "M",
+          "color": "Rosa fucsia",
+          "color_hex": "#D63A7A",
+          "sku": "TOP-CRUZADO-ROS-M",
+          "disponible": 0
+        },
+        {
+          "id": "1c5d0504-dd65-4882-8ef9-bfaf25b510e9",
+          "talle": "L",
+          "color": "Rosa fucsia",
+          "color_hex": "#D63A7A",
+          "sku": "TOP-CRUZADO-ROS-L",
+          "disponible": 9
+        },
+        {
+          "id": "468f72e4-626f-4e0d-a24f-a9be0f867a75",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "TOP-CRUZADO-NEG-S",
+          "disponible": 0
+        },
+        {
+          "id": "b0b7a53d-69e8-4b4a-901e-43ab09b38a9c",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "TOP-CRUZADO-NEG-M",
+          "disponible": 12
+        },
+        {
+          "id": "c09108ef-2b43-4193-936c-abafe64cf9f1",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "TOP-CRUZADO-NEG-L",
+          "disponible": 5
+        },
+        {
+          "id": "6820d04f-ba40-4aaf-ba60-d558480c15f3",
+          "talle": "S",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "TOP-CRUZADO-BEI-S",
+          "disponible": 6
+        },
+        {
+          "id": "27fd39e5-4707-49ea-9354-08848f851332",
+          "talle": "M",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "TOP-CRUZADO-BEI-M",
+          "disponible": 8
+        },
+        {
+          "id": "7640e31e-fe75-40b0-8e61-0d26a43e8015",
+          "talle": "L",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "TOP-CRUZADO-BEI-L",
+          "disponible": 2
+        }
+      ]
+    },
+    {
+      "id": "ef076f45-b517-4f23-9ee2-2840c65ba520",
+      "slug": "top-basico",
+      "nombre": "Top Básico",
+      "descripcion_md": "El top de todos los días: cómodo, liviano y en colores que levantan cualquier look.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "4a79b7f4-7691-4a43-bc60-33cd3a9d7385",
+      "etiquetas": [],
+      "precio_lista": 790,
+      "precio_anterior": null,
+      "destacado": false,
+      "es_nuevo": false,
+      "orden": 5,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/top-basico-1-a.svg",
+          "alt": "Top Básico color celeste, vista de frente",
+          "orden": 0,
+          "color": "Celeste",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-basico-1-b.svg",
+          "alt": "Top Básico color celeste, vista de espalda",
+          "orden": 1,
+          "color": "Celeste",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-basico-2-a.svg",
+          "alt": "Top Básico color amarillo, vista de frente",
+          "orden": 2,
+          "color": "Amarillo",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-basico-2-b.svg",
+          "alt": "Top Básico color amarillo, vista de espalda",
+          "orden": 3,
+          "color": "Amarillo",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-basico-3-a.svg",
+          "alt": "Top Básico color verde, vista de frente",
+          "orden": 4,
+          "color": "Verde",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-basico-3-b.svg",
+          "alt": "Top Básico color verde, vista de espalda",
+          "orden": 5,
+          "color": "Verde",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "3c5023c7-30cc-46fe-a195-45d0210fa749",
+          "talle": "S",
+          "color": "Celeste",
+          "color_hex": "#9CC9E6",
+          "sku": "TOP-BASICO-CEL-S",
+          "disponible": 0
+        },
+        {
+          "id": "87b560a6-ab2b-4557-b070-069739beec20",
+          "talle": "M",
+          "color": "Celeste",
+          "color_hex": "#9CC9E6",
+          "sku": "TOP-BASICO-CEL-M",
+          "disponible": 10
+        },
+        {
+          "id": "f7898415-ca79-463a-a597-280dd8742a49",
+          "talle": "L",
+          "color": "Celeste",
+          "color_hex": "#9CC9E6",
+          "sku": "TOP-BASICO-CEL-L",
+          "disponible": 12
+        },
+        {
+          "id": "2bc21149-4350-4d5b-a172-70358a77e449",
+          "talle": "S",
+          "color": "Amarillo",
+          "color_hex": "#F2C94C",
+          "sku": "TOP-BASICO-AMA-S",
+          "disponible": 4
+        },
+        {
+          "id": "1dad5817-1d8d-4cb2-ba89-21ae8e5d6950",
+          "talle": "M",
+          "color": "Amarillo",
+          "color_hex": "#F2C94C",
+          "sku": "TOP-BASICO-AMA-M",
+          "disponible": 6
+        },
+        {
+          "id": "2fff0de3-337e-4411-b2f3-387a10fe3c86",
+          "talle": "L",
+          "color": "Amarillo",
+          "color_hex": "#F2C94C",
+          "sku": "TOP-BASICO-AMA-L",
+          "disponible": 2
+        },
+        {
+          "id": "25ab8fad-bc56-432f-be71-e1a43bf41102",
+          "talle": "S",
+          "color": "Verde",
+          "color_hex": "#4F7A52",
+          "sku": "TOP-BASICO-VER-S",
+          "disponible": 9
+        },
+        {
+          "id": "ad2659ef-e790-4dae-8d32-42948cd5dc2c",
+          "talle": "M",
+          "color": "Verde",
+          "color_hex": "#4F7A52",
+          "sku": "TOP-BASICO-VER-M",
+          "disponible": 2
+        },
+        {
+          "id": "d7f499e6-a24e-4e2f-b082-285f158b1d67",
+          "talle": "L",
+          "color": "Verde",
+          "color_hex": "#4F7A52",
+          "sku": "TOP-BASICO-VER-L",
+          "disponible": 4
+        }
+      ]
+    },
+    {
+      "id": "6ef8cf20-636d-480e-a144-e5c5ee87ab9b",
+      "slug": "top-espalda-abierta",
+      "nombre": "Top Espalda Abierta",
+      "descripcion_md": "Espalda abierta con detalle de tiras. Nuevo ingreso 🤎",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "4a79b7f4-7691-4a43-bc60-33cd3a9d7385",
+      "etiquetas": [
+        "con-soporte"
+      ],
+      "precio_lista": 950,
+      "precio_anterior": null,
+      "destacado": false,
+      "es_nuevo": true,
+      "orden": 6,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/top-espalda-abierta-1-a.svg",
+          "alt": "Top Espalda Abierta color bordó, vista de frente",
+          "orden": 0,
+          "color": "Bordó",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-espalda-abierta-1-b.svg",
+          "alt": "Top Espalda Abierta color bordó, vista de espalda",
+          "orden": 1,
+          "color": "Bordó",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-espalda-abierta-2-a.svg",
+          "alt": "Top Espalda Abierta color negro, vista de frente",
+          "orden": 2,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/top-espalda-abierta-2-b.svg",
+          "alt": "Top Espalda Abierta color negro, vista de espalda",
+          "orden": 3,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "897aa6ea-d57b-4b1a-af80-5123f5d8130b",
+          "talle": "S",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "TOP-ESPALDA-ABIERTA-BOR-S",
+          "disponible": 11
+        },
+        {
+          "id": "d99aced3-f5f3-49b6-ab3e-fa14cf395bf8",
+          "talle": "M",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "TOP-ESPALDA-ABIERTA-BOR-M",
+          "disponible": 4
+        },
+        {
+          "id": "f46ac478-6135-4c97-a08d-b77ed930761e",
+          "talle": "L",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "TOP-ESPALDA-ABIERTA-BOR-L",
+          "disponible": 2
+        },
+        {
+          "id": "2e8e0079-5009-4fca-a149-a400fa9d79b5",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "TOP-ESPALDA-ABIERTA-NEG-S",
+          "disponible": 7
+        },
+        {
+          "id": "371aa047-688d-4cce-9eff-fd0524776f70",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "TOP-ESPALDA-ABIERTA-NEG-M",
+          "disponible": 2
+        },
+        {
+          "id": "24c9b99e-eebb-41c9-99aa-30bb100a7eac",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "TOP-ESPALDA-ABIERTA-NEG-L",
+          "disponible": 11
+        }
+      ]
+    },
+    {
+      "id": "4f95a360-bf46-4a4e-82b1-914b80c3896f",
+      "slug": "short-biker-scrunch",
+      "nombre": "Short Biker Scrunch",
+      "descripcion_md": "Biker con frunce atrás, tiro alto y largo medio muslo.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "df174700-1071-43a2-ba9a-5a3773315f98",
+      "etiquetas": [
+        "con-frunce",
+        "tiro-alto"
+      ],
+      "precio_lista": 990,
+      "precio_anterior": null,
+      "destacado": true,
+      "es_nuevo": false,
+      "orden": 7,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/short-biker-scrunch-1-a.svg",
+          "alt": "Short Biker Scrunch color negro, vista de frente",
+          "orden": 0,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/short-biker-scrunch-1-b.svg",
+          "alt": "Short Biker Scrunch color negro, vista de espalda",
+          "orden": 1,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/short-biker-scrunch-2-a.svg",
+          "alt": "Short Biker Scrunch color uva, vista de frente",
+          "orden": 2,
+          "color": "Uva",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/short-biker-scrunch-2-b.svg",
+          "alt": "Short Biker Scrunch color uva, vista de espalda",
+          "orden": 3,
+          "color": "Uva",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "d04b0082-74e1-475c-b3cb-8a1804eefdab",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "SHORT-BIKER-SCRUNCH-NEG-S",
+          "disponible": 5
+        },
+        {
+          "id": "7c83e45b-82c5-496b-926c-bcf65dee0340",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "SHORT-BIKER-SCRUNCH-NEG-M",
+          "disponible": 2
+        },
+        {
+          "id": "0d21f831-3a30-4682-ac05-49ef645438ed",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "SHORT-BIKER-SCRUNCH-NEG-L",
+          "disponible": 9
+        },
+        {
+          "id": "dd01a607-96c7-4251-8be5-247dd0cd5654",
+          "talle": "XL",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "SHORT-BIKER-SCRUNCH-NEG-XL",
+          "disponible": 11
+        },
+        {
+          "id": "f65f3261-f00f-48a4-bcbf-de5d4227ab54",
+          "talle": "S",
+          "color": "Uva",
+          "color_hex": "#5B2A4A",
+          "sku": "SHORT-BIKER-SCRUNCH-UVA-S",
+          "disponible": 2
+        },
+        {
+          "id": "b953435a-cef6-43b8-ba3c-09dcb50b00f8",
+          "talle": "M",
+          "color": "Uva",
+          "color_hex": "#5B2A4A",
+          "sku": "SHORT-BIKER-SCRUNCH-UVA-M",
+          "disponible": 12
+        },
+        {
+          "id": "314d78bd-0b82-464d-b893-f52be67c4c90",
+          "talle": "L",
+          "color": "Uva",
+          "color_hex": "#5B2A4A",
+          "sku": "SHORT-BIKER-SCRUNCH-UVA-L",
+          "disponible": 5
+        },
+        {
+          "id": "46a45778-74ff-4b4c-ad64-686b7d8a2891",
+          "talle": "XL",
+          "color": "Uva",
+          "color_hex": "#5B2A4A",
+          "sku": "SHORT-BIKER-SCRUNCH-UVA-XL",
+          "disponible": 7
+        }
+      ]
+    },
+    {
+      "id": "93ff7049-4060-452c-993b-061ed8b1fb8a",
+      "slug": "short-running",
+      "nombre": "Short Running",
+      "descripcion_md": "Short liviano con calza interna y bolsillo para el celu.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "df174700-1071-43a2-ba9a-5a3773315f98",
+      "etiquetas": [
+        "sin-frunce"
+      ],
+      "precio_lista": 1090,
+      "precio_anterior": null,
+      "destacado": false,
+      "es_nuevo": false,
+      "orden": 8,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/short-running-1-a.svg",
+          "alt": "Short Running color gris, vista de frente",
+          "orden": 0,
+          "color": "Gris",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/short-running-1-b.svg",
+          "alt": "Short Running color gris, vista de espalda",
+          "orden": 1,
+          "color": "Gris",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/short-running-2-a.svg",
+          "alt": "Short Running color azul marino, vista de frente",
+          "orden": 2,
+          "color": "Azul marino",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/short-running-2-b.svg",
+          "alt": "Short Running color azul marino, vista de espalda",
+          "orden": 3,
+          "color": "Azul marino",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "765848ef-e83f-4598-8ae1-dafbcb81912d",
+          "talle": "S",
+          "color": "Gris",
+          "color_hex": "#8A8D91",
+          "sku": "SHORT-RUNNING-GRI-S",
+          "disponible": 2
+        },
+        {
+          "id": "22b307f4-c0fd-46c4-ae2a-372ae80e889f",
+          "talle": "M",
+          "color": "Gris",
+          "color_hex": "#8A8D91",
+          "sku": "SHORT-RUNNING-GRI-M",
+          "disponible": 10
+        },
+        {
+          "id": "1e045fdd-0ae3-4d25-916d-907b5d812ddf",
+          "talle": "L",
+          "color": "Gris",
+          "color_hex": "#8A8D91",
+          "sku": "SHORT-RUNNING-GRI-L",
+          "disponible": 12
+        },
+        {
+          "id": "59fb1c47-8247-4cf1-886f-b1322b7610bb",
+          "talle": "S",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "SHORT-RUNNING-AZU-S",
+          "disponible": 4
+        },
+        {
+          "id": "661bab50-3810-4859-bb66-cfc41c8c3224",
+          "talle": "M",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "SHORT-RUNNING-AZU-M",
+          "disponible": 6
+        },
+        {
+          "id": "74d0e4c9-02e8-4265-96b3-2957cc698d64",
+          "talle": "L",
+          "color": "Azul marino",
+          "color_hex": "#1F2A44",
+          "sku": "SHORT-RUNNING-AZU-L",
+          "disponible": 8
+        }
+      ]
+    },
+    {
+      "id": "95e94608-03b1-4e45-a786-1838caaa4f74",
+      "slug": "chaqueta-rompevientos",
+      "nombre": "Chaqueta Rompevientos",
+      "descripcion_md": "Rompevientos liviana con capucha y cierre completo.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "fd8a72e4-c6d8-40da-a5ab-3b56f6d9005c",
+      "etiquetas": [],
+      "precio_lista": 2490,
+      "precio_anterior": 2890,
+      "destacado": true,
+      "es_nuevo": false,
+      "orden": 9,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/chaqueta-rompevientos-1-a.svg",
+          "alt": "Chaqueta Rompevientos color negro, vista de frente",
+          "orden": 0,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/chaqueta-rompevientos-1-b.svg",
+          "alt": "Chaqueta Rompevientos color negro, vista de espalda",
+          "orden": 1,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/chaqueta-rompevientos-2-a.svg",
+          "alt": "Chaqueta Rompevientos color beige, vista de frente",
+          "orden": 2,
+          "color": "Beige",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/chaqueta-rompevientos-2-b.svg",
+          "alt": "Chaqueta Rompevientos color beige, vista de espalda",
+          "orden": 3,
+          "color": "Beige",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "77f37d61-7a4c-4148-be64-fe6bbda50f1b",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CHAQUETA-ROMPEVIENTOS-NEG-S",
+          "disponible": 11
+        },
+        {
+          "id": "5428d537-2a02-41ef-a6b2-5749aa0625dc",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CHAQUETA-ROMPEVIENTOS-NEG-M",
+          "disponible": 4
+        },
+        {
+          "id": "9cfff2b2-9395-431e-b010-e561630da34d",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CHAQUETA-ROMPEVIENTOS-NEG-L",
+          "disponible": 6
+        },
+        {
+          "id": "768bf6ee-7635-44dc-8f8e-52b99b3a1890",
+          "talle": "XL",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CHAQUETA-ROMPEVIENTOS-NEG-XL",
+          "disponible": 0
+        },
+        {
+          "id": "87ad20ff-9614-4a3a-84de-31cf7b1dd14c",
+          "talle": "S",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "CHAQUETA-ROMPEVIENTOS-BEI-S",
+          "disponible": 7
+        },
+        {
+          "id": "a5bf2258-61e0-4c01-b8bd-f485d3bbb004",
+          "talle": "M",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "CHAQUETA-ROMPEVIENTOS-BEI-M",
+          "disponible": 9
+        },
+        {
+          "id": "2b4f0e9e-8d7a-4f5d-b34f-ab80ddf08c0f",
+          "talle": "L",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "CHAQUETA-ROMPEVIENTOS-BEI-L",
+          "disponible": 0
+        },
+        {
+          "id": "f61daca3-db5d-43a1-9d1f-457443ce52e0",
+          "talle": "XL",
+          "color": "Beige",
+          "color_hex": "#D8C3A5",
+          "sku": "CHAQUETA-ROMPEVIENTOS-BEI-XL",
+          "disponible": 2
+        }
+      ]
+    },
+    {
+      "id": "defd8c4f-3d4f-4142-8e6e-1cd1d69c3ec6",
+      "slug": "campera-polar",
+      "nombre": "Campera Polar",
+      "descripcion_md": "Polar suavecita para antes y después de entrenar.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "fd8a72e4-c6d8-40da-a5ab-3b56f6d9005c",
+      "etiquetas": [],
+      "precio_lista": 2290,
+      "precio_anterior": null,
+      "destacado": false,
+      "es_nuevo": true,
+      "orden": 10,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/campera-polar-1-a.svg",
+          "alt": "Campera Polar color marrón, vista de frente",
+          "orden": 0,
+          "color": "Marrón",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/campera-polar-1-b.svg",
+          "alt": "Campera Polar color marrón, vista de espalda",
+          "orden": 1,
+          "color": "Marrón",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/campera-polar-2-a.svg",
+          "alt": "Campera Polar color crema, vista de frente",
+          "orden": 2,
+          "color": "Crema",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/campera-polar-2-b.svg",
+          "alt": "Campera Polar color crema, vista de espalda",
+          "orden": 3,
+          "color": "Crema",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "3845df6a-1d86-4b72-af7a-d5d433051f1f",
+          "talle": "S",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CAMPERA-POLAR-MAR-S",
+          "disponible": 5
+        },
+        {
+          "id": "8b07f431-9414-41e7-ad95-234ad6a23c66",
+          "talle": "M",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CAMPERA-POLAR-MAR-M",
+          "disponible": 7
+        },
+        {
+          "id": "a66c54d6-49a7-4557-8045-379a26786ee3",
+          "talle": "L",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "CAMPERA-POLAR-MAR-L",
+          "disponible": 0
+        },
+        {
+          "id": "72eaad1d-e979-4813-b02e-27ec6979c64d",
+          "talle": "S",
+          "color": "Crema",
+          "color_hex": "#EFE4D2",
+          "sku": "CAMPERA-POLAR-CRE-S",
+          "disponible": 10
+        },
+        {
+          "id": "25bc76e1-5230-46de-88ae-ccac2979a74c",
+          "talle": "M",
+          "color": "Crema",
+          "color_hex": "#EFE4D2",
+          "sku": "CAMPERA-POLAR-CRE-M",
+          "disponible": 0
+        },
+        {
+          "id": "89c468e2-6890-467e-a56c-026d4f63373c",
+          "talle": "L",
+          "color": "Crema",
+          "color_hex": "#EFE4D2",
+          "sku": "CAMPERA-POLAR-CRE-L",
+          "disponible": 2
+        }
+      ]
+    },
+    {
+      "id": "8015c232-b86d-45dd-bbd7-beaf1da5864f",
+      "slug": "enterizo-deportivo",
+      "nombre": "Enterizo Deportivo",
+      "descripcion_md": "Enterizo de una pieza, espalda deportiva y compresión media.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "767fd41e-95c5-47ed-ab59-e5e6fd3cc2e4",
+      "etiquetas": [
+        "tiro-alto"
+      ],
+      "precio_lista": 1990,
+      "precio_anterior": null,
+      "destacado": false,
+      "es_nuevo": true,
+      "orden": 11,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/enterizo-deportivo-1-a.svg",
+          "alt": "Enterizo Deportivo color negro, vista de frente",
+          "orden": 0,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/enterizo-deportivo-1-b.svg",
+          "alt": "Enterizo Deportivo color negro, vista de espalda",
+          "orden": 1,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/enterizo-deportivo-2-a.svg",
+          "alt": "Enterizo Deportivo color marrón, vista de frente",
+          "orden": 2,
+          "color": "Marrón",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/enterizo-deportivo-2-b.svg",
+          "alt": "Enterizo Deportivo color marrón, vista de espalda",
+          "orden": 3,
+          "color": "Marrón",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "ee22b94e-ed4a-46a0-b80a-16e915b279cf",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "ENTERIZO-DEPORTIVO-NEG-S",
+          "disponible": 8
+        },
+        {
+          "id": "a9863fc6-f045-4edb-8a2f-6e15f01818b3",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "ENTERIZO-DEPORTIVO-NEG-M",
+          "disponible": 0
+        },
+        {
+          "id": "39025603-da2c-4e38-8594-90e8c080de0f",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "ENTERIZO-DEPORTIVO-NEG-L",
+          "disponible": 2
+        },
+        {
+          "id": "f01f1f51-842b-4bd6-ba4b-676341e54cb8",
+          "talle": "S",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "ENTERIZO-DEPORTIVO-MAR-S",
+          "disponible": 0
+        },
+        {
+          "id": "1f342175-27ed-4089-a639-a85908432f1a",
+          "talle": "M",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "ENTERIZO-DEPORTIVO-MAR-M",
+          "disponible": 2
+        },
+        {
+          "id": "c4922930-2a87-462d-878e-ce87353aa5fa",
+          "talle": "L",
+          "color": "Marrón",
+          "color_hex": "#5A3A2A",
+          "sku": "ENTERIZO-DEPORTIVO-MAR-L",
+          "disponible": 8
+        }
+      ]
+    },
+    {
+      "id": "ec6ccd21-10ae-4748-8fc4-ed5463f6b57c",
+      "slug": "conjunto-scrunch",
+      "nombre": "Conjunto Top + Calza Scrunch",
+      "descripcion_md": "Top cruzado + calza scrunch del mismo color. El combo que más se lleva.",
+      "composicion_md": "88% poliamida, 12% elastano.",
+      "cuidados_md": "Lavar a mano o en ciclo delicado con agua fría. No usar secadora.",
+      "category_id": "5d92a4af-1d0d-4c45-9315-983265806ca2",
+      "etiquetas": [
+        "con-frunce"
+      ],
+      "precio_lista": 2190,
+      "precio_anterior": 2380,
+      "destacado": true,
+      "es_nuevo": false,
+      "orden": 12,
+      "ventas_count": 0,
+      "published_at": "2026-11-15T22:03:31.402+00:00",
+      "imagenes": [
+        {
+          "path": "/placeholders/conjunto-scrunch-1-a.svg",
+          "alt": "Conjunto Top + Calza Scrunch color negro, vista de frente",
+          "orden": 0,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/conjunto-scrunch-1-b.svg",
+          "alt": "Conjunto Top + Calza Scrunch color negro, vista de espalda",
+          "orden": 1,
+          "color": "Negro",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/conjunto-scrunch-2-a.svg",
+          "alt": "Conjunto Top + Calza Scrunch color bordó, vista de frente",
+          "orden": 2,
+          "color": "Bordó",
+          "ancho": 800,
+          "alto": 1000
+        },
+        {
+          "path": "/placeholders/conjunto-scrunch-2-b.svg",
+          "alt": "Conjunto Top + Calza Scrunch color bordó, vista de espalda",
+          "orden": 3,
+          "color": "Bordó",
+          "ancho": 800,
+          "alto": 1000
+        }
+      ],
+      "variantes": [
+        {
+          "id": "e17e4cb0-30fa-4ef3-9724-f8a8419ede9f",
+          "talle": "S",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CONJUNTO-SCRUNCH-NEG-S",
+          "disponible": 0
+        },
+        {
+          "id": "563f2d62-00c8-4438-90a6-27978ee63c61",
+          "talle": "M",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CONJUNTO-SCRUNCH-NEG-M",
+          "disponible": 2
+        },
+        {
+          "id": "ffb575cf-f8d6-4967-8cb1-aa7e48e35b10",
+          "talle": "L",
+          "color": "Negro",
+          "color_hex": "#1C1C1C",
+          "sku": "CONJUNTO-SCRUNCH-NEG-L",
+          "disponible": 6
+        },
+        {
+          "id": "ff409c19-c007-4131-92f6-ec3fbb4486da",
+          "talle": "S",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CONJUNTO-SCRUNCH-BOR-S",
+          "disponible": 2
+        },
+        {
+          "id": "e5c12838-79bc-43e7-ad25-a2f858b23606",
+          "talle": "M",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CONJUNTO-SCRUNCH-BOR-M",
+          "disponible": 9
+        },
+        {
+          "id": "fc35eb5b-5274-48ee-ae04-3545508b5a90",
+          "talle": "L",
+          "color": "Bordó",
+          "color_hex": "#6D1A36",
+          "sku": "CONJUNTO-SCRUNCH-BOR-L",
+          "disponible": 11
+        }
+      ]
+    }
+  ],
+  "relaciones": [
+    {
+      "product_id": "84ea6919-21a6-4e72-aa62-c9ee4ea3bc06",
+      "related_id": "0bdb1d8f-1926-48ea-b9d7-3e47f665870d",
+      "tipo": "completa_el_look",
+      "orden": 0
+    },
+    {
+      "product_id": "0bdb1d8f-1926-48ea-b9d7-3e47f665870d",
+      "related_id": "84ea6919-21a6-4e72-aa62-c9ee4ea3bc06",
+      "tipo": "completa_el_look",
+      "orden": 0
+    },
+    {
+      "product_id": "ef076f45-b517-4f23-9ee2-2840c65ba520",
+      "related_id": "4f95a360-bf46-4a4e-82b1-914b80c3896f",
+      "tipo": "completa_el_look",
+      "orden": 0
+    },
+    {
+      "product_id": "4f95a360-bf46-4a4e-82b1-914b80c3896f",
+      "related_id": "ef076f45-b517-4f23-9ee2-2840c65ba520",
+      "tipo": "completa_el_look",
+      "orden": 0
+    }
+  ],
+  "colecciones": [
+    {
+      "id": "57a10298-b105-4d4f-b58e-3cf90cf46d49",
+      "slug": "drop-verano",
+      "nombre": "Drop Verano",
+      "descripcion": "Colores nuevos para la temporada ☀️",
+      "imagen_path": null,
+      "lanzamiento_at": "2026-11-22T22:03:31.402+00:00",
+      "mostrar_cuenta_regresiva": true,
+      "orden": 1,
+      "productos": [
+        "6ef8cf20-636d-480e-a144-e5c5ee87ab9b",
+        "defd8c4f-3d4f-4142-8e6e-1cd1d69c3ec6",
+        "8015c232-b86d-45dd-bbd7-beaf1da5864f"
+      ]
+    }
+  ],
+  "conjuntos": [
+    {
+      "id": "983f7f12-52c9-43c1-b0aa-73215b7b4227",
+      "slug": "top-cruzado-calza-scrunch",
+      "nombre": "Top Cruzado + Calza Scrunch",
+      "descripcion": "Elegí el talle de cada prenda.",
+      "imagen_path": null,
+      "orden": 1,
+      "productos": [
+        "0bdb1d8f-1926-48ea-b9d7-3e47f665870d",
+        "84ea6919-21a6-4e72-aa62-c9ee4ea3bc06"
+      ]
+    }
+  ],
+  "promociones": [
+    {
+      "id": "608fb589-b256-4e6f-8440-641ac24ffd03",
+      "nombre": "2 shorts x $ 1.390",
+      "tipo": "n_por_precio",
+      "cantidad": 2,
+      "precio": 1390,
+      "porcentaje": null,
+      "hasta": null,
+      "prioridad": 1,
+      "aplica_descuento_metodo": true,
+      "productos": [],
+      "categorias": [
+        "df174700-1071-43a2-ba9a-5a3773315f98"
+      ],
+      "colecciones": []
+    },
+    {
+      "id": "cdd61df2-7c85-415d-a763-07c4e221f4fc",
+      "nombre": "2 tops x $ 1.250",
+      "tipo": "n_por_precio",
+      "cantidad": 2,
+      "precio": 1250,
+      "porcentaje": null,
+      "hasta": null,
+      "prioridad": 1,
+      "aplica_descuento_metodo": true,
+      "productos": [],
+      "categorias": [
+        "4a79b7f4-7691-4a43-bc60-33cd3a9d7385"
+      ],
+      "colecciones": []
+    }
+  ],
+  "banners": [
+    {
+      "id": "d0538a8b-d2f1-4999-80fa-3e61b5f2e127",
+      "ubicacion": "hero",
+      "imagen_desktop": "/placeholders/hero-desktop.svg",
+      "imagen_mobile": "/placeholders/hero-mobile.svg",
+      "video_url": null,
+      "titulo": "Tu ropa deportiva favorita",
+      "subtitulo": "Conjuntos, tops y calzas para moverte cómoda 🤎",
+      "cta_texto": "Ver conjuntos",
+      "cta_url": "/categoria/conjuntos"
+    }
+  ],
+  "anuncios": [
+    {
+      "texto": "Envíos a todo el país 🚚",
+      "url": "/envios"
+    },
+    {
+      "texto": "Descuento pagando con transferencia o efectivo 🤎",
+      "url": null
+    },
+    {
+      "texto": "Retiros en Salinas · Entregas en Montevideo",
+      "url": null
+    }
+  ],
+  "looks": [
+    {
+      "id": "08d4592f-f811-4fd2-8e42-36ed04cf5e84",
+      "imagen_path": "/placeholders/look-1.svg",
+      "titulo": "Look scrunch bordó",
+      "hotspots": [
+        {
+          "product_id": "84ea6919-21a6-4e72-aa62-c9ee4ea3bc06",
+          "x_pct": 48,
+          "y_pct": 68
+        },
+        {
+          "product_id": "0bdb1d8f-1926-48ea-b9d7-3e47f665870d",
+          "x_pct": 50,
+          "y_pct": 30
+        }
+      ]
+    }
+  ],
+  "instagram": [
+    {
+      "imagen_path": "/placeholders/instagram-1.svg",
+      "url": "https://www.instagram.com/sheglam.uy/"
+    },
+    {
+      "imagen_path": "/placeholders/instagram-2.svg",
+      "url": "https://www.instagram.com/sheglam.uy/"
+    },
+    {
+      "imagen_path": "/placeholders/instagram-3.svg",
+      "url": "https://www.instagram.com/sheglam.uy/"
+    },
+    {
+      "imagen_path": "/placeholders/instagram-4.svg",
+      "url": "https://www.instagram.com/sheglam.uy/"
+    },
+    {
+      "imagen_path": "/placeholders/instagram-5.svg",
+      "url": "https://www.instagram.com/sheglam.uy/"
+    },
+    {
+      "imagen_path": "/placeholders/instagram-6.svg",
+      "url": "https://www.instagram.com/sheglam.uy/"
+    }
+  ],
+  "fotos_clientas": [
+    {
+      "imagen_path": "/placeholders/clienta-1.svg",
+      "product_id": "84ea6919-21a6-4e72-aa62-c9ee4ea3bc06"
+    },
+    {
+      "imagen_path": "/placeholders/clienta-2.svg",
+      "product_id": "0bdb1d8f-1926-48ea-b9d7-3e47f665870d"
+    },
+    {
+      "imagen_path": "/placeholders/clienta-3.svg",
+      "product_id": "ec6ccd21-10ae-4748-8fc4-ed5463f6b57c"
+    },
+    {
+      "imagen_path": "/placeholders/clienta-4.svg",
+      "product_id": "4f95a360-bf46-4a4e-82b1-914b80c3896f"
+    },
+    {
+      "imagen_path": "/placeholders/clienta-5.svg",
+      "product_id": "95e94608-03b1-4e45-a786-1838caaa4f74"
+    },
+    {
+      "imagen_path": "/placeholders/clienta-6.svg",
+      "product_id": "8015c232-b86d-45dd-bbd7-beaf1da5864f"
+    }
+  ]
+}

@@ -121,10 +121,11 @@ begin
       foreach v_talle in array p.talles
       loop
         v_j := v_j + 1;
-        insert into public.product_variants (product_id, talle, color, color_hex, sku, stock)
+        insert into public.product_variants (product_id, talle, color, color_hex, sku, orden, stock)
         values (
           v_product_id, v_talle, v_color ->> 0, v_color ->> 1,
           upper(p.slug) || '-' || upper(left(regexp_replace(v_color ->> 0, '[^A-Za-zÁÉÍÓÚáéíóú]', '', 'g'), 3)) || '-' || v_talle,
+          v_i * 100 + v_j,
           -- Stock variado: algunas variantes agotadas (para probar "Avisame") y pocas unidades.
           case
             when (p.orden + v_i + v_j) % 7 = 0 then 0
@@ -203,3 +204,31 @@ values ('hero', 'Tu ropa deportiva favorita', 'Conjuntos, tops y calzas para mov
 -- Cupón de prueba
 insert into public.coupons (codigo, tipo, valor, minimo_compra)
 values ('BIENVENIDA10', 'porcentaje', 10, 2000);
+
+update public.banners
+set imagen_desktop = '/placeholders/hero-desktop.svg', imagen_mobile = '/placeholders/hero-mobile.svg'
+where ubicacion = 'hero';
+
+-- "Ustedes 🤎": fotos de clientas
+insert into public.customer_photos (imagen_path, product_id, orden)
+select '/placeholders/clienta-' || n || '.svg',
+       (select id from public.products where slug = (array['calza-scrunch', 'top-cruzado', 'conjunto-scrunch', 'short-biker-scrunch', 'chaqueta-rompevientos', 'enterizo-deportivo'])[n]),
+       n
+from generate_series(1, 6) as n;
+
+-- Grilla de Instagram
+insert into public.instagram_posts (imagen_path, url, orden)
+select '/placeholders/instagram-' || n || '.svg', 'https://www.instagram.com/sheglam.uy/', n
+from generate_series(1, 6) as n;
+
+-- Shop the look
+with look as (
+  insert into public.looks (imagen_path, titulo, orden)
+  values ('/placeholders/look-1.svg', 'Look scrunch bordó', 1)
+  returning id
+)
+insert into public.look_hotspots (look_id, product_id, x_pct, y_pct)
+select look.id, p.id, h.x, h.y
+from look
+join (values ('top-cruzado', 50, 30), ('calza-scrunch', 48, 68)) as h (slug, x, y) on true
+join public.products p on p.slug = h.slug;

@@ -1,0 +1,27 @@
+---
+/** Placeholder del logo: "She glam" en script crema sobre círculo chocolate. Reemplazar por el SVG real. */
+interface Props {
+  tamano?: number;
+  clase?: string;
+}
+const { tamano = 56, clase = '' } = Astro.props;
+---
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 120 120"
+  width={tamano}
+  height={tamano}
+  role="img"
+  aria-label="SHE GLAM"
+  class={clase}
+>
+  <circle cx="60" cy="60" r="58" fill="var(--color-chocolate)" />
+  <circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-cream)" stroke-width="1.2" opacity="0.5" />
+  <text
+    x="60"
+    y="68"
+    text-anchor="middle"
+    font-family="Pacifico, cursive"
+    font-size="23"
+    fill="var(--color-cream)">She glam</text>
+</svg>

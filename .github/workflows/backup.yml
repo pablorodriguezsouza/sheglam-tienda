@@ -1,0 +1,52 @@
+# Backup semanal de la base (el plan free de Supabase no incluye backups).
+# El dump tiene datos personales de clientas: se cifra con BACKUP_PASSPHRASE
+# y se guarda como artifact privado del repo durante 90 días.
+# Secrets necesarios: SUPABASE_DB_URL (Project Settings → Database → Connection string, modo "Session"),
+#                     BACKUP_PASSPHRASE (frase larga; guardala también fuera de GitHub).
+name: Backup semanal
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # lunes 06:00 UTC (03:00 en Uruguay)
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verificar secrets
+        id: check
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
+            echo "Secrets de backup no configurados; nada que hacer."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Instalar pg_dump 17
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+      - name: Dump cifrado
+        if: steps.check.outputs.skip != 'true'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          FECHA=$(date -u +%Y-%m-%d)
+          /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --schema=public --schema=auth --no-owner --no-privileges --format=custom \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 \
+            -o "sheglam-$FECHA.dump.gpg"
+          ls -lh "sheglam-$FECHA.dump.gpg"
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          name: backup-${{ github.run_id }}
+          path: '*.dump.gpg'
+          retention-days: 90

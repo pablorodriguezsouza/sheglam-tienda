@@ -1,0 +1,22 @@
+/* ARCHIVO GENERADO por `npm run brand` desde src/config/brand.ts — no editar a mano. */
+@theme {
+  --color-chocolate: #4A2C20;
+  --color-chocolate-claro: #6B4636;
+  --color-cream: #F3E9DC;
+  --color-cream-claro: #FAF5EE;
+  --color-sand: #D9C3A5;
+  --color-blush: #E85A8C;
+  --color-blush-ink: #C93A6E;
+  --color-blanco: #FFFFFF;
+  --color-gris: #6E625B;
+  --font-script: 'Pacifico', cursive;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-sans: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-suave: 0 1px 2px rgb(74 44 32 / 0.06), 0 2px 8px rgb(74 44 32 / 0.06);
+  --duracion-rapida: 150ms;
+  --duracion-normal: 200ms;
+  --duracion-lenta: 250ms;
+}

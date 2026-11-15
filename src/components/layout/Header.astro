@@ -1,0 +1,149 @@
+---
+import Icono from '../ui/Icono.astro';
+import Logo from '../ui/Logo.astro';
+import BarraAnuncios from './BarraAnuncios.astro';
+import { anunciosPorDefecto, menuPrincipal } from '../../config/site';
+
+const rutaActual = Astro.url.pathname;
+const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(`${href}/`);
+---
+<BarraAnuncios anuncios={anunciosPorDefecto} />
+
+<header
+  class="group/header sticky top-0 z-40 border-b border-sand/60 bg-blanco/95 backdrop-blur"
+  data-header
+  data-compacto="false"
+>
+  <div class="contenedor flex items-center justify-between gap-2 py-3 transition-[padding] duration-200 group-data-[compacto=true]/header:py-1.5">
+    <button
+      type="button"
+      class="grid size-11 place-items-center rounded-full hover:bg-cream lg:hidden"
+      data-abrir-menu
+      aria-haspopup="dialog"
+      aria-controls="menu-movil"
+    >
+      <Icono nombre="menu" />
+      <span class="solo-lectores">Abrir menú</span>
+    </button>
+
+    <a href="/" class="shrink-0" aria-label="SHE GLAM, ir al inicio">
+      <Logo
+        tamano={56}
+        clase="size-14 transition-[width,height] duration-200 group-data-[compacto=true]/header:size-11"
+      />
+    </a>
+
+    <nav aria-label="Principal" class="hidden flex-1 lg:block">
+      <ul class="flex items-center justify-center gap-1">
+        {menuPrincipal.map((item) => (
+          <li class="group/item relative">
+            <a
+              href={item.href}
+              class:list={[
+                'inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors duration-150 hover:bg-cream',
+                esActual(item.href) && 'underline decoration-sand decoration-2 underline-offset-8',
+              ]}
+              aria-current={esActual(item.href) ? 'page' : undefined}
+            >
+              {item.nombre}
+              {item.hijos && <Icono nombre="abajo" tamano={16} />}
+            </a>
+            {item.hijos && (
+              <ul class="invisible absolute left-0 top-full min-w-48 translate-y-1 rounded-md border border-sand bg-blanco p-2 opacity-0 shadow-suave transition duration-200 group-hover/item:visible group-hover/item:translate-y-0 group-hover/item:opacity-100 group-focus-within/item:visible group-focus-within/item:translate-y-0 group-focus-within/item:opacity-100">
+                {item.hijos.map((hijo) => (
+                  <li>
+                    <a href={hijo.href} class="block rounded-sm px-3 py-2 hover:bg-cream">{hijo.nombre}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="flex items-center">
+      <a href="/buscar" class="grid size-11 place-items-center rounded-full hover:bg-cream">
+        <Icono nombre="buscar" />
+        <span class="solo-lectores">Buscar</span>
+      </a>
+      <a href="/favoritos" class="hidden size-11 place-items-center rounded-full hover:bg-cream sm:grid">
+        <Icono nombre="corazon" />
+        <span class="solo-lectores">Favoritos</span>
+      </a>
+      <button type="button" class="relative grid size-11 place-items-center rounded-full hover:bg-cream" data-abrir-carrito>
+        <Icono nombre="bolsa" />
+        <span class="solo-lectores">Carrito, <span data-carrito-cantidad-texto>0</span> productos</span>
+        <span
+          class="absolute right-0.5 top-0.5 grid min-w-5 place-items-center rounded-full bg-chocolate px-1 text-xs font-semibold text-cream"
+          data-carrito-cantidad
+          aria-hidden="true"
+          hidden>0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Menú mobile: <dialog> nativo = foco atrapado y fondo inerte sin JS extra -->
+<dialog
+  id="menu-movil"
+  aria-label="Menú"
+  class="m-0 h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-blanco p-0 text-chocolate backdrop:bg-chocolate/40"
+  data-menu-movil
+>
+  <div class="flex items-center justify-between border-b border-sand/60 px-4 py-3">
+    <Logo tamano={44} clase="size-11" />
+    <button type="button" class="grid size-11 place-items-center rounded-full hover:bg-cream" data-cerrar-menu>
+      <Icono nombre="cerrar" />
+      <span class="solo-lectores">Cerrar menú</span>
+    </button>
+  </div>
+  <nav aria-label="Principal (mobile)">
+    <ul class="divide-y divide-sand/50 px-4">
+      {menuPrincipal.map((item) => (
+        <li>
+          <a href={item.href} class="block py-4 text-lg font-medium" aria-current={esActual(item.href) ? 'page' : undefined}>
+            {item.nombre}
+          </a>
+          {item.hijos && (
+            <ul class="-mt-2 pb-3 pl-4">
+              {item.hijos.map((hijo) => (
+                <li><a href={hijo.href} class="block py-2 text-gris">{hijo.nombre}</a></li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+      <li><a href="/favoritos" class="block py-4 text-lg font-medium">Favoritos</a></li>
+    </ul>
+  </nav>
+</dialog>
+
+<script>
+  // Header compacto al hacer scroll
+  const header = document.querySelector<HTMLElement>('[data-header]');
+  if (header) {
+    let compacto = false;
+    const alScroll = () => {
+      const debe = window.scrollY > 48;
+      if (debe !== compacto) {
+        compacto = debe;
+        header.dataset['compacto'] = String(compacto);
+      }
+    };
+    window.addEventListener('scroll', alScroll, { passive: true });
+    alScroll();
+  }
+
+  // Menú mobile
+  const menu = document.querySelector<HTMLDialogElement>('[data-menu-movil]');
+  const abrir = document.querySelector<HTMLButtonElement>('[data-abrir-menu]');
+  if (menu && abrir) {
+    abrir.addEventListener('click', () => menu.showModal());
+    menu.querySelector('[data-cerrar-menu]')?.addEventListener('click', () => menu.close());
+    menu.addEventListener('click', (e) => {
+      if (e.target === menu) menu.close();
+    });
+    menu.addEventListener('close', () => abrir.focus());
+  }
+</script>

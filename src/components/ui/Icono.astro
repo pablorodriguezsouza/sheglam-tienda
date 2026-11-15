@@ -1,0 +1,41 @@
+---
+/** Íconos de trazo (24×24). Decorativos por defecto: el texto accesible va en el botón/enlace. */
+const trazos = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  buscar: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  corazon: '<path d="M12 20s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 10c0 5.65-7 10-7 10z"/>',
+  bolsa: '<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  cerrar: '<path d="M6 6l12 12M18 6 6 18"/>',
+  whatsapp: '<path d="M4 20l1.3-3.9A8 8 0 1 1 8.2 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-1.5-1-2-2l1-1-1-2z"/>',
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor"/>',
+  pausa: '<path d="M9 6v12M15 6v12"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>',
+  abajo: '<path d="m6 9 6 6 6-6"/>',
+  camion: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/>',
+  tarjeta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+  cambio: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
+  banco: '<path d="M3 10 12 4l9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>',
+} as const;
+
+interface Props {
+  nombre: keyof typeof trazos;
+  clase?: string;
+  tamano?: number;
+}
+const { nombre, clase = '', tamano = 24 } = Astro.props;
+---
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width={tamano}
+  height={tamano}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
+  class={clase}
+  set:html={trazos[nombre]}
+/>

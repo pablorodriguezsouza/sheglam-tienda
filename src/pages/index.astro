@@ -1,0 +1,65 @@
+---
+// Home provisoria de la fase 1: muestra el layout y los tokens de marca.
+// En la fase 2 se reemplaza por hero, drops, conjuntos, "Ustedes 🤎", etc. desde la base.
+import Tienda from '../layouts/Tienda.astro';
+import Icono from '../components/ui/Icono.astro';
+
+const categorias = [
+  { nombre: 'Conjuntos', href: '/categoria/conjuntos', fondo: 'bg-cream' },
+  { nombre: 'Tops', href: '/categoria/tops', fondo: 'bg-sand' },
+  { nombre: 'Calzas', href: '/categoria/calzas', fondo: 'bg-sand' },
+  { nombre: 'Shorts', href: '/categoria/shorts', fondo: 'bg-cream' },
+  { nombre: 'Chaquetas', href: '/categoria/chaquetas', fondo: 'bg-cream' },
+  { nombre: 'Promo 💘', href: '/promo', fondo: 'bg-sand' },
+];
+
+const beneficios = [
+  { icono: 'camion', titulo: 'Envíos a todo el país', texto: 'Retiro en Salinas y entregas en Montevideo' },
+  { icono: 'tarjeta', titulo: 'Cuotas sin interés', texto: 'Con Mercado Pago' },
+  { icono: 'banco', titulo: 'Descuento por transferencia', texto: 'También pagando en efectivo' },
+  { icono: 'cambio', titulo: 'Cambios fáciles', texto: 'Te ayudamos por WhatsApp' },
+] as const;
+---
+<Tienda>
+  <section class="bg-cream">
+    <div class="contenedor grid min-h-[60svh] items-center gap-8 py-16 md:grid-cols-2">
+      <div class="space-y-6">
+        <p class="font-script text-2xl text-chocolate-claro">Nueva temporada</p>
+        <h1 class="text-4xl md:text-6xl">Tu ropa deportiva favorita</h1>
+        <p class="max-w-md text-lg">Conjuntos, tops y calzas pensados para moverte cómoda, con onda y sin vueltas 🤎</p>
+        <div class="flex flex-wrap gap-3">
+          <a href="/categoria/conjuntos" class="btn btn-primario">Ver conjuntos</a>
+          <a href="/promo" class="btn btn-secundario">Promos 2x</a>
+        </div>
+      </div>
+      <div class="aspect-4/5 w-full max-w-md justify-self-center rounded-lg bg-sand" role="img" aria-label="Foto de campaña (próximamente)"></div>
+    </div>
+  </section>
+
+  <section class="contenedor py-14" aria-labelledby="titulo-categorias">
+    <h2 id="titulo-categorias" class="mb-8 text-3xl">Elegí tu categoría</h2>
+    <ul class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+      {categorias.map((c) => (
+        <li>
+          <a href={c.href} class:list={['group flex aspect-square md:aspect-[3/2] items-end rounded-lg p-4 transition-shadow duration-200 hover:shadow-suave', c.fondo]}>
+            <span class="font-serif text-xl font-bold italic group-hover:underline md:text-2xl">{c.nombre}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="border-y border-sand/60 bg-cream-claro" aria-label="Beneficios">
+    <ul class="contenedor grid grid-cols-2 gap-6 py-10 lg:grid-cols-4">
+      {beneficios.map((b) => (
+        <li class="flex items-start gap-3">
+          <span class="grid size-11 shrink-0 place-items-center rounded-full bg-cream"><Icono nombre={b.icono} /></span>
+          <span>
+            <span class="block font-semibold">{b.titulo}</span>
+            <span class="text-sm text-gris">{b.texto}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Tienda>

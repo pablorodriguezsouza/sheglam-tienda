@@ -1,0 +1,74 @@
+---
+import Icono from '../ui/Icono.astro';
+
+interface Props {
+  anuncios: readonly { texto: string; href?: string | undefined }[];
+}
+const { anuncios } = Astro.props;
+const rota = anuncios.length > 1;
+---
+{anuncios.length > 0 && (
+  <div class="bg-chocolate text-cream text-sm" data-barra-anuncios>
+    <div class="contenedor flex min-h-9 items-center justify-center gap-2">
+      <ul class="grid flex-1 text-center" aria-label="Anuncios">
+        {anuncios.map((a, i) => (
+          <li class="col-start-1 row-start-1 py-2" data-anuncio hidden={i > 0}>
+            {a.href ? <a href={a.href} class="underline-offset-2 hover:underline">{a.texto}</a> : a.texto}
+          </li>
+        ))}
+      </ul>
+      {rota && (
+        <button
+          type="button"
+          class="grid size-8 shrink-0 place-items-center rounded-full hover:bg-chocolate-claro"
+          data-pausar
+          aria-pressed="false"
+        >
+          <span class="solo-lectores" data-etiqueta>Pausar anuncios</span>
+          <span data-icono-pausa><Icono nombre="pausa" tamano={16} /></span>
+          <span data-icono-play hidden><Icono nombre="play" tamano={16} /></span>
+        </button>
+      )}
+    </div>
+  </div>
+)}
+
+<script>
+  // Rotación accesible: se pausa con hover/foco, con el botón, en pestaña oculta y con "reducir movimiento".
+  const barra = document.querySelector<HTMLElement>('[data-barra-anuncios]');
+  const items = barra ? [...barra.querySelectorAll<HTMLElement>('[data-anuncio]')] : [];
+  const boton = barra?.querySelector<HTMLButtonElement>('[data-pausar]');
+  const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (barra && boton && items.length > 1) {
+    let actual = 0;
+    let pausado = reducido;
+    let enUso = false;
+
+    const actualizarBoton = () => {
+      boton.setAttribute('aria-pressed', String(pausado));
+      const etiqueta = boton.querySelector('[data-etiqueta]');
+      if (etiqueta) etiqueta.textContent = pausado ? 'Reanudar anuncios' : 'Pausar anuncios';
+      const iconoPausa = boton.querySelector<HTMLElement>('[data-icono-pausa]');
+      const iconoPlay = boton.querySelector<HTMLElement>('[data-icono-play]');
+      if (iconoPausa) iconoPausa.hidden = pausado;
+      if (iconoPlay) iconoPlay.hidden = !pausado;
+    };
+
+    setInterval(() => {
+      if (pausado || enUso || document.hidden) return;
+      actual = (actual + 1) % items.length;
+      items.forEach((el, j) => (el.hidden = j !== actual));
+    }, 5000);
+
+    barra.addEventListener('mouseenter', () => (enUso = true));
+    barra.addEventListener('mouseleave', () => (enUso = false));
+    barra.addEventListener('focusin', () => (enUso = true));
+    barra.addEventListener('focusout', () => (enUso = false));
+    boton.addEventListener('click', () => {
+      pausado = !pausado;
+      actualizarBoton();
+    });
+    actualizarBoton();
+  }
+</script>

@@ -1,0 +1,71 @@
+---
+import Icono from '../ui/Icono.astro';
+import Logo from '../ui/Logo.astro';
+import { enlacesFooter, site, urlWhatsApp } from '../../config/site';
+
+const anio = new Date().getFullYear();
+const medios = [
+  { nombre: 'Mercado Pago', detalle: 'Tarjeta contado o en cuotas', icono: 'tarjeta' },
+  { nombre: 'Transferencia', detalle: 'Con descuento', icono: 'banco' },
+  { nombre: 'Efectivo', detalle: 'Al retirar o contra entrega', icono: 'cambio' },
+] as const;
+---
+<footer class="mt-16 bg-chocolate text-cream">
+  <div class="contenedor grid gap-10 py-12 md:grid-cols-2 lg:grid-cols-4">
+    <div class="space-y-4">
+      <Logo tamano={72} clase="size-18" />
+      <p class="max-w-xs text-cream/90">¡Tu ropa deportiva favorita! ⭐ Envíos a todo el país, retiros en Salinas y entregas en Montevideo.</p>
+      <a href={site.instagram} class="inline-flex items-center gap-2 hover:underline" rel="noopener" target="_blank">
+        <Icono nombre="instagram" />
+        @sheglam.uy
+        <span class="solo-lectores">(abre en una pestaña nueva)</span>
+      </a>
+    </div>
+
+    <div>
+      <h2 class="mb-4 text-xl">Atención a clientas</h2>
+      <ul class="space-y-2 text-cream/90">
+        <li>
+          <a href={urlWhatsApp('¡Hola! Tengo una consulta 🤎')} class="hover:underline" rel="noopener" target="_blank">
+            WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+          </a>
+        </li>
+        <li><a href={`mailto:${site.email}`} class="hover:underline">{site.email}</a></li>
+        <li>{site.horarioAtencion}</li>
+      </ul>
+    </div>
+
+    <div class="grid grid-cols-2 gap-6">
+      <div>
+        <h2 class="mb-4 text-xl">Ayuda</h2>
+        <ul class="space-y-2 text-cream/90">
+          {enlacesFooter.ayuda.map((l) => <li><a href={l.href} class="hover:underline">{l.nombre}</a></li>)}
+        </ul>
+      </div>
+      <div>
+        <h2 class="mb-4 text-xl">SHE GLAM</h2>
+        <ul class="space-y-2 text-cream/90">
+          {[...enlacesFooter.marca, ...enlacesFooter.legal].map((l) => <li><a href={l.href} class="hover:underline">{l.nombre}</a></li>)}
+        </ul>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="mb-4 text-xl">Medios de pago</h2>
+      <ul class="space-y-3">
+        {medios.map((m) => (
+          <li class="flex items-center gap-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-md bg-cream/10"><Icono nombre={m.icono} /></span>
+            <span>
+              <span class="block font-semibold">{m.nombre}</span>
+              <span class="text-sm text-cream/90">{m.detalle}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-cream/15">
+    <p class="contenedor py-5 text-center text-sm text-cream/90">© {anio} SHE GLAM · Hecho en Uruguay 🤎</p>
+  </div>
+</footer>

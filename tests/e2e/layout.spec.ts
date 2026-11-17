@@ -42,6 +42,13 @@ test.describe('layout base', () => {
     await expect(header).toHaveAttribute('data-compacto', 'false');
     await page.mouse.wheel(0, 600);
     await expect(header).toHaveAttribute('data-compacto', 'true');
+    // Histéresis: entre 24 y 72 px conserva el estado (si no, al cambiar de alto el header "tiembla").
+    await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));
+    await expect(header).toHaveAttribute('data-compacto', 'true');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(header).toHaveAttribute('data-compacto', 'false');
+    await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));
+    await expect(header).toHaveAttribute('data-compacto', 'false');
   });
 
   test('la barra de anuncios se puede pausar', async ({ page }) => {

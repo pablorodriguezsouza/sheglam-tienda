@@ -1,0 +1,50 @@
+---
+import Tienda from '../layouts/Tienda.astro';
+import Checkout from '../components/checkout/Checkout.tsx';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { ConfigEnviosSchema, MENSAJE_CHECKOUT_NO_DISPONIBLE } from '../lib/checkout/contrato';
+import { disponibilidadCheckoutServidor } from '../lib/pedidos/repositorio-supabase';
+import { site } from '../config/site';
+
+export const prerender = false;
+
+const catalogo = await obtenerCatalogo();
+const envios = ConfigEnviosSchema.parse(catalogo.config.envios);
+// Configuración de seguridad leída en RUNTIME (variables del Worker). En producción, si falta Turnstile o
+// PEDIDOS_HMAC_SECRET, no se ofrece el checkout (la API respondería 503) y queda el error en el log.
+const disponibilidad = disponibilidadCheckoutServidor('checkout (página)', Astro.url);
+const whatsapp = catalogo.config.whatsapp ?? site.whatsapp;
+Astro.response.headers.set('cache-control', 'no-store');
+---
+<Tienda titulo="Finalizá tu compra" noIndexar>
+  <div class="contenedor py-6 md:py-10">
+    <h1 class="mb-8 text-4xl">Finalizá tu compra</h1>
+    {
+      disponibilidad.ok ? (
+        <Checkout
+          client:only="react"
+          envios={envios}
+          efectivoMetodosEnvio={catalogo.config.efectivo_metodos_envio}
+          mercadoPagoDisponible={false}
+          turnstileSiteKey={disponibilidad.turnstileSiteKey}
+          whatsapp={catalogo.config.whatsapp}
+          plazos={{
+            transferencia: catalogo.config.horas_reserva_transferencia_inicial,
+            conComprobante: catalogo.config.horas_reserva_con_comprobante,
+            efectivo: catalogo.config.horas_reserva_efectivo,
+          }}
+        >
+          <p slot="fallback" class="rounded-lg bg-cream-claro px-6 py-12 text-center text-gris">Cargando tu carrito…</p>
+        </Checkout>
+      ) : (
+        <div class="mx-auto max-w-md space-y-4 rounded-lg bg-cream-claro px-6 py-10 text-center" role="alert" data-checkout-no-disponible>
+          <p class="font-serif text-2xl font-bold italic">{MENSAJE_CHECKOUT_NO_DISPONIBLE}</p>
+          <p>Tu carrito queda guardado. Contanos qué querés llevar y te ayudamos a terminar la compra 🤎</p>
+          <a href={`https://wa.me/${whatsapp}`} class="btn btn-primario w-full" rel="noopener" target="_blank">
+            Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+          </a>
+        </div>
+      )
+    }
+  </div>
+</Tienda>

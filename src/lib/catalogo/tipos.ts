@@ -109,7 +109,10 @@ export const ConfigPublicaSchema = z.object({
   whatsapp: z.string().nullable(),
   envios: z.record(z.string(), z.unknown()),
   envio_gratis_umbral: z.number().nullable(),
-  horas_reserva_transferencia: z.number(),
+  /** Plazos de reserva (settings): se muestran en el checkout. */
+  horas_reserva_transferencia_inicial: z.number().int().positive(),
+  horas_reserva_con_comprobante: z.number().int().positive(),
+  horas_reserva_efectivo: z.number().int().positive(),
   efectivo_metodos_envio: z.array(z.string()),
 });
 

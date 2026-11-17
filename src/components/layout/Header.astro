@@ -143,12 +143,35 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
 </dialog>
 
 <script>
-  // Header compacto al hacer scroll
+  import { $cantidadTotal, abrirCarrito, agregar } from '../../stores/carrito';
+
+  // Contador y botón del carrito
+  const contador = document.querySelector<HTMLElement>('[data-carrito-cantidad]');
+  const contadorTexto = document.querySelector<HTMLElement>('[data-carrito-cantidad-texto]');
+  $cantidadTotal.subscribe((n) => {
+    if (contador) {
+      contador.textContent = String(n);
+      contador.hidden = n === 0;
+    }
+    if (contadorTexto) contadorTexto.textContent = String(n);
+  });
+  document.querySelector('[data-abrir-carrito]')?.addEventListener('click', () => abrirCarrito());
+  // 'Agregar al carrito' desde cualquier página (ficha, conjuntos, looks)
+  document.addEventListener('sheglam:agregar', (e) => {
+    const { varianteId, cantidad } = (e as CustomEvent<{ varianteId: string; cantidad: number }>).detail;
+    agregar(varianteId, cantidad);
+    abrirCarrito();
+    document.dispatchEvent(new CustomEvent('sheglam:agregado'));
+  });
+
+  // Header compacto al hacer scroll. Con histéresis: al compactarse el header mide ~24 px menos, el
+  // contenido sube y el scroll puede volver a cruzar un umbral único (el header "tiembla" y los
+  // elementos de la página no quedan quietos). Se compacta pasando 72 px y se expande recién debajo de 24.
   const header = document.querySelector<HTMLElement>('[data-header]');
   if (header) {
     let compacto = false;
     const alScroll = () => {
-      const debe = window.scrollY > 48;
+      const debe = compacto ? window.scrollY > 24 : window.scrollY > 72;
       if (debe !== compacto) {
         compacto = debe;
         header.dataset['compacto'] = String(compacto);

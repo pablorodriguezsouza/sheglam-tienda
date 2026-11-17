@@ -9,7 +9,8 @@ import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { CatalogoSchema, type Catalogo } from './tipos';
 
-const TTL_MS = 30_000;
+// En desarrollo/e2e sin cache: la base local se resetea entre corridas.
+const TTL_MS = import.meta.env.DEV ? 0 : 30_000;
 let cache: { catalogo: Catalogo; vence: number } | null = null;
 let enCurso: Promise<Catalogo> | null = null;
 

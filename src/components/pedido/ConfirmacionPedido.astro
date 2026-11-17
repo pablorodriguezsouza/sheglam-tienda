@@ -1,0 +1,325 @@
+---
+import Icono from '../ui/Icono.astro';
+import { saludoGracias, type PedidoCliente } from '../../lib/checkout/contrato';
+import { formatearVencimiento } from '../../lib/formato/fecha';
+import { formatearPrecio } from '../../lib/formato/moneda';
+import { puedeCancelarCliente } from '../../lib/pedidos/consulta';
+
+interface Props {
+  pedido: PedidoCliente;
+  /** ?cancelacion=… que deja POST /pedido/[numero]/cancelar (solo se muestra si coincide con el estado). */
+  cancelacion?: string | null;
+}
+// El token NO va en el HTML: la subida del comprobante y la cancelación usan la cookie HttpOnly del pedido.
+const { pedido: p, cancelacion = null } = Astro.props;
+
+const pendiente = p.estado === 'pendiente_pago';
+const esTransferencia = p.metodoPago === 'transferencia';
+// El nombre ya viene validado (solo letras), pero el saludo usa solo el primero y hasta 20 caracteres
+// (y si no hubiera ninguno que se vea, "¡Gracias!" a secas).
+const saludo = saludoGracias(p.nombre);
+const cancelable = puedeCancelarCliente(p);
+const urlWhatsAppSimple = p.whatsapp ? `https://wa.me/${p.whatsapp}` : null;
+const avisoCancelacion =
+  cancelacion === 'ok' && p.estado === 'cancelado'
+    ? 'Listo: cancelamos el pedido y liberamos los productos reservados. Si fue un error, escribinos por WhatsApp 🤎'
+    : cancelacion === 'no-disponible' && !cancelable
+      ? 'Este pedido ya no se puede cancelar desde acá. Escribinos por WhatsApp y lo vemos 🤎'
+      : cancelacion === 'error' && cancelable
+        ? 'No pudimos cancelar el pedido. Probá de nuevo o escribinos por WhatsApp.'
+        : null;
+const vence = p.reservaVenceAt ? formatearVencimiento(p.reservaVenceAt) : null;
+
+const envioTexto = {
+  retiro_salinas: 'Retiro en Salinas',
+  entrega_montevideo: 'Entrega en Montevideo',
+  agencia_interior: 'Envío al interior por agencia',
+}[p.metodoEnvio];
+
+const mensajeWhatsApp = esTransferencia
+  ? `¡Hola! Te mando el comprobante del pedido ${p.numero}. Soy ${p.nombre}, total ${formatearPrecio(p.total)} 🤎`
+  : `¡Hola! Hice el pedido ${p.numero} (${p.nombre}, total ${formatearPrecio(p.total)}) para pagar en efectivo. ¿Coordinamos? 🤎`;
+const urlWhatsApp = p.whatsapp ? `https://wa.me/${p.whatsapp}?text=${encodeURIComponent(mensajeWhatsApp)}` : null;
+
+const datosBancarios = p.datosBancarios
+  ? [
+      ['Banco', p.datosBancarios.banco],
+      ['Titular', p.datosBancarios.titular],
+      ['Tipo de cuenta', p.datosBancarios.tipo_cuenta],
+      ['Número de cuenta', p.datosBancarios.numero],
+      ['Moneda', p.datosBancarios.moneda === 'UYU' ? 'Pesos uruguayos (UYU)' : p.datosBancarios.moneda],
+      ['Monto', formatearPrecio(p.total)],
+      ['Referencia', p.numero],
+    ]
+  : [];
+const estados: Record<PedidoCliente['estado'], string> = {
+  pendiente_pago: 'Pendiente de pago',
+  pagado: 'Pagado',
+  preparando: 'Preparando',
+  enviado: 'Enviado',
+  entregado: 'Entregado',
+  cancelado: 'Cancelado',
+};
+---
+<div class="mx-auto max-w-2xl space-y-8" data-confirmacion data-numero={p.numero}>
+  <header class="space-y-2 text-center">
+    <p class="font-script text-2xl text-chocolate-claro">{saludo}</p>
+    <h1 class="text-4xl">Pedido {p.numero}</h1>
+    <p class="inline-block rounded-full bg-cream px-3 py-1 text-sm font-semibold" data-estado>{estados[p.estado]}</p>
+  </header>
+
+  {avisoCancelacion && (
+    <p class="rounded-lg border-2 border-chocolate px-5 py-4 font-semibold" role="status" data-aviso-cancelacion={cancelacion}>
+      {avisoCancelacion}
+    </p>
+  )}
+
+  {p.estado === 'cancelado' && !avisoCancelacion && (
+    <p class="rounded-lg bg-cream px-5 py-4">Este pedido está cancelado. Si querés retomarlo, escribinos por WhatsApp 🤎</p>
+  )}
+
+  {pendiente && esTransferencia && (
+    <section class="space-y-4 rounded-lg border-2 border-chocolate p-5" aria-labelledby="titulo-transferencia">
+      <h2 id="titulo-transferencia" class="text-2xl">Transferí {formatearPrecio(p.total)}</h2>
+      {vence && (
+        <div aria-live="polite" data-plazo>
+          {p.comprobanteCargado ? (
+            <p data-reserva-extendida>
+              Ya tenemos tu comprobante: te guardamos el pedido hasta el <strong data-vence>{vence}</strong> mientras confirmamos el pago.
+            </p>
+          ) : (
+            <p data-plazo-reserva data-horas-con-comprobante={p.horasReservaConComprobante}>
+              Tenés hasta el <strong data-vence>{vence}</strong> para transferir y subir el comprobante. Cuando lo subas, te guardamos el pedido {p.horasReservaConComprobante} h más mientras lo confirmamos.
+            </p>
+          )}
+        </div>
+      )}
+      <dl class="divide-y divide-sand/60 rounded-md bg-cream-claro" data-datos-bancarios>
+        {datosBancarios.map(([etiqueta, valor]) => (
+          <div class="px-4 py-2.5">
+            <dt class="text-xs text-gris">{etiqueta}</dt>
+            <dd class="flex items-center justify-between gap-3">
+              <span class="font-semibold" data-valor>{valor}</span>
+              <button type="button" class="shrink-0 rounded-md border border-sand px-3 py-1.5 text-sm hover:bg-cream" data-copiar={valor}>
+                Copiar<span class="solo-lectores"> {etiqueta}</span>
+              </button>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p class="solo-lectores" aria-live="polite" data-anuncio-copia></p>
+
+      <div class="space-y-3 border-t border-sand/60 pt-4">
+        <h3 class="font-sans text-lg font-semibold not-italic">Mandanos el comprobante</h3>
+        {p.comprobanteCargado && (
+          <p class="font-semibold" data-comprobante-ok>¡Recibimos tu comprobante! Te avisamos cuando confirmemos el pago 🤎</p>
+        )}
+        {p.comprobantesRestantes > 0 && (
+          <form
+            class="space-y-2"
+            data-form-comprobante
+            data-numero={p.numero}
+            data-restantes={p.comprobantesRestantes}
+            data-whatsapp={urlWhatsAppSimple ?? undefined}
+          >
+            <label for="archivo-comprobante" class="block text-sm" data-etiqueta-comprobante>
+              {p.comprobanteCargado ? '¿Te equivocaste de archivo? Subí el correcto (foto o PDF, máx. 5 MB)' : 'Subí una foto o PDF (máx. 5 MB)'}
+            </label>
+            <input
+              id="archivo-comprobante"
+              name="archivo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              required
+              class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-cream file:px-4 file:py-2 file:font-semibold"
+            />
+            <button type="submit" class="btn btn-secundario" data-boton-comprobante>
+              {p.comprobanteCargado ? 'Reemplazar comprobante' : 'Subir comprobante'}
+            </button>
+            <p class="text-sm" role="status" data-estado-comprobante></p>
+          </form>
+        )}
+        {urlWhatsApp && (
+          <a href={urlWhatsApp} class="btn btn-primario w-full" rel="noopener" target="_blank" data-whatsapp-comprobante>
+            <Icono nombre="whatsapp" /> Enviar comprobante por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+          </a>
+        )}
+      </div>
+    </section>
+  )}
+
+  {pendiente && !esTransferencia && (
+    <section class="space-y-3 rounded-lg border-2 border-chocolate p-5" aria-labelledby="titulo-efectivo">
+      <h2 id="titulo-efectivo" class="text-2xl">Pagás {formatearPrecio(p.total)} en efectivo</h2>
+      <p>
+        {p.metodoEnvio === 'retiro_salinas' ? 'Lo pagás cuando lo retirás en Salinas.' : 'Lo pagás cuando te lo entregamos.'} Te escribimos por WhatsApp para coordinar día y hora.
+        {vence && <> Lo reservamos hasta el <strong>{vence}</strong>.</>}
+      </p>
+      {urlWhatsApp && (
+        <a href={urlWhatsApp} class="btn btn-primario w-full" rel="noopener" target="_blank">
+          <Icono nombre="whatsapp" /> Coordinar por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+        </a>
+      )}
+    </section>
+  )}
+
+  <section class="rounded-lg bg-cream-claro p-5" aria-labelledby="titulo-detalle">
+    <h2 id="titulo-detalle" class="mb-3 text-2xl">Detalle</h2>
+    <ul class="space-y-2 text-sm">
+      {p.items.map((i) => (
+        <li class="flex justify-between gap-3">
+          <span>{i.nombre} · Talle {i.talle} · {i.color} × {i.cantidad}</span>
+          <span class="shrink-0">{formatearPrecio(i.subtotal)}</span>
+        </li>
+      ))}
+    </ul>
+    <dl class="mt-4 space-y-1 border-t border-sand pt-3 text-sm">
+      <div class="flex justify-between"><dt>Subtotal</dt><dd>{formatearPrecio(p.subtotal)}</dd></div>
+      {p.descuentoPromos > 0 && <div class="flex justify-between"><dt>Promos</dt><dd>−{formatearPrecio(p.descuentoPromos)}</dd></div>}
+      {p.descuentoCupon > 0 && <div class="flex justify-between"><dt>Cupón</dt><dd>−{formatearPrecio(p.descuentoCupon)}</dd></div>}
+      {p.descuentoMetodoPago > 0 && <div class="flex justify-between"><dt>Descuento {esTransferencia ? 'por transferencia' : 'en efectivo'}</dt><dd>−{formatearPrecio(p.descuentoMetodoPago)}</dd></div>}
+      <div class="flex justify-between"><dt>{envioTexto}</dt><dd>{p.costoEnvio > 0 ? formatearPrecio(p.costoEnvio) : 'Sin costo'}</dd></div>
+      <div class="flex justify-between border-t border-sand pt-2 text-lg font-semibold"><dt>Total</dt><dd data-total>{formatearPrecio(p.total)}</dd></div>
+    </dl>
+  </section>
+
+  {cancelable && (
+    <section class="rounded-lg border border-sand px-5 py-4" data-cancelar-pedido>
+      <details data-detalle-cancelar>
+        <summary class="cursor-pointer font-semibold">¿No hiciste este pedido? Cancelalo</summary>
+        <form method="post" action={`/pedido/${p.numero}/cancelar`} class="mt-3 space-y-3" data-form-cancelar>
+          <p class="text-sm">
+            Si cancelás, liberamos los productos que te reservamos y el pedido queda cancelado. No se puede deshacer.
+            {urlWhatsAppSimple && (
+              <>
+                {' '}¿Dudas?{' '}
+                <a href={urlWhatsAppSimple} class="underline" rel="noopener" target="_blank">
+                  Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+                </a>
+                .
+              </>
+            )}
+          </p>
+          <input type="hidden" name="confirmar" value="1" />
+          <button type="submit" class="btn btn-secundario" data-confirmar-cancelacion>Sí, cancelar el pedido</button>
+        </form>
+      </details>
+    </section>
+  )}
+
+  <p class="text-center text-sm text-gris">
+    Desde este dispositivo podés volver a ver tu pedido en esta misma página. Para verlo desde otro, abrí el link que te mandamos por email.
+  </p>
+</div>
+
+<script>
+  import { formatearVencimiento } from '../../lib/formato/fecha';
+
+  // "¿No hiciste este pedido? Cancelalo" desde el email: llega con #cancelar y abre la confirmación.
+  const detalleCancelar = document.querySelector<HTMLDetailsElement>('[data-detalle-cancelar]');
+  if (detalleCancelar && location.hash === '#cancelar') {
+    history.replaceState(null, '', location.pathname + location.search);
+    detalleCancelar.open = true;
+    detalleCancelar.scrollIntoView({ block: 'center' });
+    detalleCancelar.querySelector<HTMLButtonElement>('[data-confirmar-cancelacion]')?.focus();
+  }
+  document.querySelector<HTMLFormElement>('[data-form-cancelar]')?.addEventListener('submit', (e) => {
+    const boton = (e.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>('[data-confirmar-cancelacion]');
+    if (boton) {
+      boton.disabled = true;
+      boton.textContent = 'Cancelando…';
+    }
+  });
+
+  // Copiar datos bancarios
+  const anuncio = document.querySelector<HTMLElement>('[data-anuncio-copia]');
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-copiar]')) {
+    b.addEventListener('click', async () => {
+      const valor = b.dataset['copiar'] ?? '';
+      try {
+        await navigator.clipboard.writeText(valor);
+        const original = b.firstChild?.textContent;
+        if (b.firstChild) b.firstChild.textContent = '¡Copiado!';
+        if (anuncio) anuncio.textContent = `Copiaste ${valor}`;
+        setTimeout(() => {
+          if (b.firstChild && original) b.firstChild.textContent = original;
+        }, 1800);
+      } catch {
+        if (anuncio) anuncio.textContent = 'No se pudo copiar. Seleccioná el texto a mano.';
+      }
+    });
+  }
+
+  // Subir (o reemplazar) el comprobante. El token viaja en la cookie HttpOnly del pedido
+  // (Path=/pedido/<numero>), por eso el endpoint está bajo la misma ruta.
+  const form = document.querySelector<HTMLFormElement>('[data-form-comprobante]');
+  if (form) {
+    const estado = form.querySelector<HTMLElement>('[data-estado-comprobante]');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const archivo = form.querySelector<HTMLInputElement>('input[type="file"]')?.files?.[0];
+      if (!archivo || !estado) return;
+      if (archivo.size > 5 * 1024 * 1024) {
+        estado.textContent = 'El archivo pesa más de 5 MB. Probá con una captura de pantalla.';
+        return;
+      }
+      const datos = new FormData();
+      datos.set('archivo', archivo);
+      estado.textContent = 'Subiendo…';
+      try {
+        const r = await fetch(`/pedido/${form.dataset['numero']}/comprobante`, { method: 'POST', body: datos });
+        const cuerpo = (await r.json()) as { ok: boolean; motivo?: string; reservaVenceAt?: string | null; whatsapp?: string };
+        if (cuerpo.ok) {
+          // El vencimiento de la reserva después de la subida (la primera la extiende settings.horas_reserva_con_comprobante;
+          // los reemplazos no la tocan y devuelven el mismo): se muestra.
+          const plazo = document.querySelector<HTMLElement>('[data-plazo]');
+          if (plazo && cuerpo.reservaVenceAt) {
+            const p = document.createElement('p');
+            p.dataset['reservaExtendida'] = '';
+            const fecha = document.createElement('strong');
+            fecha.dataset['vence'] = '';
+            fecha.textContent = formatearVencimiento(cuerpo.reservaVenceAt);
+            p.append('Ya tenemos tu comprobante: te guardamos el pedido hasta el ', fecha, ' mientras confirmamos el pago.');
+            plazo.replaceChildren(p);
+          }
+          if (!document.querySelector('[data-comprobante-ok]')) {
+            const ok = document.createElement('p');
+            ok.className = 'font-semibold';
+            ok.dataset['comprobanteOk'] = '';
+            ok.textContent = '¡Recibimos tu comprobante! Te avisamos cuando confirmemos el pago 🤎';
+            form.before(ok);
+          }
+          const restantes = Number(form.dataset['restantes'] ?? '0') - 1;
+          if (restantes <= 0) {
+            form.remove();
+          } else {
+            form.dataset['restantes'] = String(restantes);
+            form.reset();
+            const etiqueta = form.querySelector('[data-etiqueta-comprobante]');
+            const boton = form.querySelector('[data-boton-comprobante]');
+            if (etiqueta) etiqueta.textContent = '¿Te equivocaste de archivo? Subí el correcto (foto o PDF, máx. 5 MB)';
+            if (boton) boton.textContent = 'Reemplazar comprobante';
+            estado.textContent = '¡Listo! Ya tenemos tu comprobante.';
+          }
+        } else {
+          estado.textContent = cuerpo.motivo ?? 'No pudimos subir el archivo. Probá de nuevo o mandalo por WhatsApp.';
+          // 429 (muchos intentos o el presupuesto de bytes del día): con el link de WhatsApp, para que nunca
+          // quede sin salida (el de settings; si no, el que manda el servidor).
+          const whatsapp = form.dataset['whatsapp'] ?? cuerpo.whatsapp;
+          if (r.status === 429 && whatsapp && /^https:\/\/wa\.me\/\d+$/.test(whatsapp)) {
+            const link = document.createElement('a');
+            link.href = whatsapp;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.className = 'font-semibold underline';
+            link.dataset['whatsappLimite'] = '';
+            link.textContent = 'Escribinos por WhatsApp';
+            estado.append(' ', link);
+          }
+        }
+      } catch {
+        estado.textContent = 'No pudimos subir el archivo. Probá de nuevo o mandalo por WhatsApp.';
+      }
+    });
+  }
+</script>

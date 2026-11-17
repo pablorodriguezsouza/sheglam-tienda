@@ -32,7 +32,12 @@
   }
 }
 
+@keyframes entrar-derecha { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes entrar-abajo { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
 @layer components {
+  .carrito-drawer[open] { animation: entrar-derecha var(--duracion-lenta) ease-out; }
+  dialog[data-dialogo-filtros][open] { animation: entrar-abajo var(--duracion-lenta) ease-out; }
   .contenedor {
     margin-inline: auto;
     width: 100%;

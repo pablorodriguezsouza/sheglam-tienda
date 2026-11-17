@@ -1,0 +1,62 @@
+---
+import Tienda from '../../layouts/Tienda.astro';
+import AbriendoPedido from '../../components/pedido/AbriendoPedido.astro';
+import ConfirmacionPedido from '../../components/pedido/ConfirmacionPedido.astro';
+import { site } from '../../config/site';
+import { parsearNumeroPedido } from '../../lib/formato/numeroPedido';
+import { nombreCookiePedido, obtenerPedidoCliente, opcionesCookiePedido, rutaPedido } from '../../lib/pedidos/consulta';
+import { crearRepositorioSupabase, entornoPedidosPermitido } from '../../lib/pedidos/repositorio-supabase';
+
+export const prerender = false;
+
+// Datos personales: nunca cachear ni indexar.
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+// Nada de Referer hacia otros sitios (WhatsApp, etc.). 'same-origin' y no 'no-referrer': con
+// 'no-referrer' el navegador manda `Origin: null` en los <form method="post"> (cancelar) y el chequeo
+// de mismo Origin los rechazaría. La URL de esta página nunca lleva el token.
+Astro.response.headers.set('referrer-policy', 'same-origin');
+
+// Un build de desarrollo fuera de localhost no muestra pedidos (error en el log y 503).
+if (!entornoPedidosPermitido('pedido (página)', Astro.url)) {
+  return new Response('Estamos con un problema técnico. Escribinos por WhatsApp.', {
+    status: 503,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+const numero = parsearNumeroPedido(Astro.params.numero ?? '');
+const repo = crearRepositorioSupabase('pedido (página)', Astro.url);
+if (numero === null || !repo) return Astro.rewrite('/404');
+const cookie = nombreCookiePedido(numero);
+
+// Links viejos del email (?t=token): se valida, se guarda en la cookie HttpOnly solo para este pedido y
+// se redirige a la URL sin el token. Los links nuevos traen el token en el fragmento (#t=…).
+const tokenUrl = Astro.url.searchParams.get('t');
+if (tokenUrl !== null) {
+  const valido = await obtenerPedidoCliente(String(numero), tokenUrl, repo);
+  if (!valido) return Astro.rewrite('/404');
+  Astro.cookies.set(cookie, tokenUrl, opcionesCookiePedido(Astro.url, numero));
+  return Astro.redirect(rutaPedido(numero), 303);
+}
+
+const pedido = await obtenerPedidoCliente(String(numero), Astro.cookies.get(cookie)?.value, repo);
+// Sin cookie válida: el servidor no ve el fragmento #t=… del link del email, así que responde una
+// pantalla mínima (404: no dice si el pedido existe) con un script que canjea el token por la cookie.
+if (!pedido) Astro.response.status = 404;
+const cancelacion = Astro.url.searchParams.get('cancelacion');
+---
+{
+  pedido ? (
+    <Tienda titulo={`Pedido ${pedido.numero}`} noIndexar>
+      <div class="contenedor py-8 md:py-12">
+        <ConfirmacionPedido pedido={pedido} cancelacion={cancelacion} />
+      </div>
+    </Tienda>
+  ) : (
+    <Tienda titulo="Tu pedido" noIndexar>
+      <div class="contenedor py-16 md:py-24">
+        <AbriendoPedido ruta={rutaPedido(numero)} whatsapp={site.whatsapp} />
+      </div>
+    </Tienda>
+  )
+}

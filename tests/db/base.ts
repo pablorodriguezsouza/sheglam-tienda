@@ -53,7 +53,18 @@ export interface Base {
 
 export type Rol = { tipo: 'anon' } | { tipo: 'authenticated'; userId: string } | { tipo: 'service_role' };
 
-export async function crearBase({ conSeed = true } = {}): Promise<Base> {
+export interface OpcionesBase {
+  conSeed?: boolean;
+  /**
+   * Volcado de `db.dumpDataDir()`: arranca desde esa foto (mismos uuids) en lugar de correr las
+   * migraciones y el seed. Lo usa el Supabase local para que /__test/reset no cambie los ids.
+   */
+  desdeVolcado?: Blob | File;
+}
+
+export async function crearBase({ conSeed = true, desdeVolcado }: OpcionesBase = {}): Promise<Base> {
+  if (desdeVolcado) return envolverBase(await PGlite.create({ loadDataDir: desdeVolcado, extensions: { citext } }));
+
   const db = await PGlite.create({ extensions: { citext } });
   await db.exec(EMULACION_SUPABASE);
 
@@ -74,7 +85,10 @@ export async function crearBase({ conSeed = true } = {}): Promise<Base> {
       throw new Error(`Falló el seed: ${(error as Error).message}`);
     }
   }
+  return envolverBase(db);
+}
 
+function envolverBase(db: PGlite): Base {
   const como: Base['como'] = async (rol, fn) => {
     const claims = rol.tipo === 'authenticated' ? JSON.stringify({ sub: rol.userId, role: 'authenticated' }) : '';
     await db.query(`select set_config('request.jwt.claims', $1, false)`, [claims]);

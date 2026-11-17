@@ -8,11 +8,13 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "dev:local": "tsx scripts/dev-local.ts",
     "build": "npm run brand && astro build",
     "preview": "astro preview",
     "brand": "tsx scripts/generar-theme.ts",
     "placeholders": "tsx scripts/generar-placeholders.ts",
     "datos-demo": "tsx scripts/generar-datos-demo.ts",
+    "supabase-local": "tsx scripts/supabase-local.ts",
     "typecheck": "astro check",
     "lint": "eslint .",
     "format": "prettier --write .",

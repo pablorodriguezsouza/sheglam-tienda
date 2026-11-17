@@ -1,12 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import demo from '../../src/data/catalogo-demo.json' with { type: 'json' };
+import type { Catalogo } from '../../src/lib/catalogo/tipos';
+import { catalogoLocal } from './datos';
 
-const calzaScrunch = demo.productos.find((p) => p.slug === 'calza-scrunch')!;
+let catalogo: Catalogo;
+test.beforeAll(async () => {
+  catalogo = await catalogoLocal();
+});
+const calzaScrunch = () => catalogo.productos.find((p) => p.slug === 'calza-scrunch')!;
 // Un producto con alguna variante agotada y otra con stock en el mismo color (sale del seed)
-const conAgotada = demo.productos
-  .flatMap((p) => p.variantes.filter((v) => v.disponible === 0).map((v) => ({ p, v })))
-  .find(({ p, v }) => p.variantes.some((x) => x.color === v.color && x.disponible > 0))!;
+const conAgotadaDe = () =>
+  catalogo.productos
+    .flatMap((p) => p.variantes.filter((v) => v.disponible === 0).map((v) => ({ p, v })))
+    .find(({ p, v }) => p.variantes.some((x) => x.color === v.color && x.disponible > 0))!;
 
 const tarjetas = (page: Page) => page.locator('[data-grilla] [data-item]');
 
@@ -64,6 +70,7 @@ test.describe('listado', () => {
     await expect(tarjetas(page)).toHaveCount(3);
 
     // Ordenar por precio
+    await page.waitForLoadState('load'); // el script del orden se engancha al cargar
     await page.getByLabel('Ordenar por').selectOption('precio-asc');
     await expect(page).toHaveURL(/orden=precio-asc/);
     const precios = await tarjetas(page).locator('[data-precios] p:first-child').allInnerTexts();
@@ -145,7 +152,7 @@ test.describe('ficha de producto', () => {
   });
 
   test('talle sin stock se ve tachado y no se puede agregar; con stock sí', async ({ page }) => {
-    const { p, v } = conAgotada;
+    const { p, v } = conAgotadaDe();
     const colorSlug = v.color.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
     await page.goto(`/producto/${p.slug}?color=${colorSlug}`);
     const selector = page.locator('[data-selector-variante]');
@@ -194,7 +201,7 @@ test.describe('ficha de producto', () => {
   test('variantes y precios de la ficha salen del catálogo', async ({ page }) => {
     await page.goto('/producto/calza-scrunch');
     const talles = await page.locator('[data-opcion-talle]').evaluateAll((els) => els.map((e) => e.getAttribute('data-opcion-talle')));
-    expect(talles).toEqual([...new Set(calzaScrunch.variantes.map((v) => v.talle))]);
+    expect(talles).toEqual([...new Set(calzaScrunch().variantes.map((v) => v.talle))]);
   });
 });
 

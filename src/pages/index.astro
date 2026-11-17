@@ -5,6 +5,7 @@ import Carrusel from '../components/ui/Carrusel.astro';
 import CuentaRegresiva from '../components/ui/CuentaRegresiva.astro';
 import TarjetaProducto from '../components/producto/TarjetaProducto.astro';
 import ImagenProducto from '../components/producto/ImagenProducto.astro';
+import ComprarVarios from '../components/producto/ComprarVarios.astro';
 import { obtenerCatalogo } from '../lib/catalogo/fuente';
 import {
   categoriasRaiz,
@@ -195,7 +196,8 @@ const beneficios = [
                   <li><a href={`/producto/${p.slug}`} class="underline-offset-2 hover:underline">{p.nombre}</a> · {formatearPrecio(p.precio_lista)}</li>
                 ))}
               </ul>
-              <p class="mt-2 font-semibold">Total del conjunto: {formatearPrecio(total)}</p>
+              <p class="mb-4 mt-2 font-semibold">Total del conjunto: {formatearPrecio(total)}</p>
+              <ComprarVarios id={`conjunto-${c.slug}`} titulo={c.nombre} textoBoton="Comprá el conjunto" productos={c.items} />
             </li>
           );
         })}
@@ -228,6 +230,9 @@ const beneficios = [
           <ul class="grid grid-cols-2 gap-4">
             {productosLook.map((p) => <li><TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 768px) 22vw, 45vw" /></li>)}
           </ul>
+          <div class="mt-6 max-w-sm">
+            <ComprarVarios id="look" titulo={look.titulo ?? 'El look completo'} textoBoton="Agregar el look" productos={productosLook} />
+          </div>
         </div>
       </div>
     </section>

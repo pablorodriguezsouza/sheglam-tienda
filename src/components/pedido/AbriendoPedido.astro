@@ -1,0 +1,94 @@
+---
+/**
+ * Pantalla mínima de /pedido/SG-000123 cuando no hay cookie válida. El link del email trae el token en
+ * el FRAGMENTO (#t=…), que el navegador nunca manda al servidor: este script lo lee, lo saca de la barra
+ * de direcciones y del historial, lo canjea por la cookie HttpOnly (POST …/sesion, mismo Origin) y
+ * recarga en la URL limpia. Sin token (o con uno falso) muestra un error sin ningún dato del pedido.
+ */
+interface Props {
+  /** '/pedido/SG-000123' (ruta canónica). */
+  ruta: string;
+  /** WhatsApp de la tienda (E.164 sin "+"). */
+  whatsapp: string;
+}
+const { ruta, whatsapp } = Astro.props;
+const urlWhatsApp = `https://wa.me/${whatsapp}`;
+---
+<div class="mx-auto max-w-md space-y-4 text-center" data-abriendo-pedido data-ruta={ruta}>
+  <p class="font-serif text-2xl font-bold italic" role="status" data-abriendo hidden>Abriendo tu pedido…</p>
+  <noscript>
+    <p class="space-y-3 rounded-lg bg-cream-claro px-5 py-6" data-sin-javascript>
+      Para ver tu pedido, activá JavaScript o
+      <a href={urlWhatsApp} class="font-semibold underline" rel="noopener" target="_blank">escribinos por WhatsApp</a>.
+    </p>
+  </noscript>
+  <div class="space-y-4 rounded-lg bg-cream-claro px-5 py-6" role="alert" data-error-apertura hidden>
+    <p class="font-serif text-2xl font-bold italic">No pudimos abrir tu pedido</p>
+    <p data-mensaje-error>Abrí de nuevo el link que te mandamos por email o escribinos por WhatsApp.</p>
+    <button type="button" class="btn btn-secundario" data-reintentar-apertura hidden>Probar de nuevo</button>
+    <a href={urlWhatsApp} class="btn btn-primario w-full" rel="noopener" target="_blank">
+      Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+    </a>
+  </div>
+</div>
+
+<script>
+  const TOKEN_VALIDO = /^[A-Za-z0-9_-]{32,128}$/;
+  const raiz = document.querySelector<HTMLElement>('[data-abriendo-pedido]');
+
+  if (raiz) {
+    const ruta = raiz.dataset['ruta'] ?? location.pathname;
+    const abriendo = raiz.querySelector<HTMLElement>('[data-abriendo]');
+    const error = raiz.querySelector<HTMLElement>('[data-error-apertura]');
+    const mensaje = raiz.querySelector<HTMLElement>('[data-mensaje-error]');
+    const reintentar = raiz.querySelector<HTMLButtonElement>('[data-reintentar-apertura]');
+
+    const fragmento = new URLSearchParams(location.hash.slice(1));
+    const token = fragmento.get('t');
+    const cancelar = fragmento.has('cancelar');
+    // El token sale de la barra de direcciones y del historial antes de cualquier otra cosa.
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+    const mostrarError = (texto: string | null, conReintento = false) => {
+      if (abriendo) abriendo.hidden = true;
+      if (mensaje && texto) mensaje.textContent = texto;
+      if (reintentar) reintentar.hidden = !conReintento;
+      if (error) error.hidden = false;
+    };
+
+    const abrir = async (t: string) => {
+      if (abriendo) abriendo.hidden = false;
+      if (error) error.hidden = true;
+      try {
+        const r = await fetch(`${ruta}/sesion`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ token: t }),
+          credentials: 'same-origin',
+        });
+        if (r.ok) {
+          // A la URL limpia, ahora con la cookie. Desde el link para cancelar, con #cancelar (abre la
+          // confirmación): como solo cambia el fragmento, location.replace no recargaría → reload.
+          if (cancelar) {
+            history.replaceState(null, '', `${ruta}#cancelar`);
+            location.reload();
+          } else {
+            location.replace(ruta);
+          }
+          return;
+        }
+        const cuerpo = (await r.json().catch(() => null)) as { motivo?: string } | null;
+        mostrarError(cuerpo?.motivo ?? null);
+      } catch {
+        mostrarError('No pudimos conectarnos. Revisá tu conexión y probá de nuevo.', true);
+      }
+    };
+
+    if (token && TOKEN_VALIDO.test(token)) {
+      reintentar?.addEventListener('click', () => void abrir(token));
+      void abrir(token);
+    } else {
+      mostrarError(null);
+    }
+  }
+</script>

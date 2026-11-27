@@ -16,6 +16,7 @@
  * Los mensajes de error/aviso van a los logs: nombran variables, nunca valores ni datos de clientas.
  */
 import type { ConfigTurnstile } from './turnstile';
+import { errorWhatsappTienda } from '../whatsapp';
 
 /** Largo mínimo de PEDIDOS_HMAC_SECRET (`openssl rand -base64 32` da 44 caracteres). */
 export const LARGO_MINIMO_SECRETO_HMAC = 32;
@@ -120,19 +121,8 @@ export function resolverTurnstile(entrada: {
   };
 }
 
-/** El número de ejemplo de src/config/site.ts (TODO(marca)): ningún 429 puede mandar a la clienta ahí. */
-export const WHATSAPP_PLACEHOLDER = '59800000000';
-
-/**
- * B7: todo 429 de pedidos le ofrece a la clienta el WhatsApp de site.whatsapp (WHATSAPP_TIENDA). En
- * producción, si sigue siendo el número de ejemplo, los endpoints de pedidos fallan CERRADO (503 + error en
- * el log), igual que sin PEDIDOS_HMAC_SECRET: nadie queda con una salida que no existe. null si está bien.
- * TODO(fase 5): unificar con settings.whatsapp (el que ya usan /checkout y la página del pedido).
- */
-export function errorWhatsappTienda(entrada: { produccion: boolean; whatsapp: string }): string | null {
-  if (!entrada.produccion || entrada.whatsapp.trim() !== WHATSAPP_PLACEHOLDER) return null;
-  return `site.whatsapp (src/config/site.ts) sigue siendo el número de ejemplo ${WHATSAPP_PLACEHOLDER}: los 429 mandarían a la clienta a un WhatsApp que no existe; los pedidos quedan deshabilitados (503) hasta cargar el número real`;
-}
+/** WhatsApp único de la tienda (settings.whatsapp): src/lib/whatsapp.ts. */
+export { WHATSAPP_PLACEHOLDER, errorWhatsappTienda } from '../whatsapp';
 
 /** Hosts de loopback: los únicos que puede atender un build de desarrollo (`astro dev`). */
 const HOSTS_LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -166,8 +156,8 @@ export function disponibilidadCheckout(entrada: {
   serviceRoleKey?: string | undefined;
   turnstileSiteKey?: string | undefined;
   turnstileSecreto?: string | undefined;
-  /** site.whatsapp (B7: en producción, el número de ejemplo deshabilita los pedidos). */
-  whatsapp?: string | undefined;
+  /** WhatsApp de la tienda ya resuelto (settings; B7: en producción, sin uno válido no hay pedidos). */
+  whatsapp?: string | null | undefined;
 }): DisponibilidadCheckout {
   const errores: string[] = [];
   if (entrada.hostname !== undefined) {

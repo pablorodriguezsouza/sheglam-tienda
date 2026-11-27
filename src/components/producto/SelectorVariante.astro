@@ -6,7 +6,8 @@
  */
 import type { Producto } from '../../lib/catalogo/tipos';
 import { coloresDe, tallesDe, UMBRAL_ULTIMAS_UNIDADES } from '../../lib/catalogo/consultas';
-import { urlWhatsApp } from '../../config/site';
+import { whatsappTienda } from '../../lib/catalogo/whatsapp-tienda';
+import { urlWhatsApp } from '../../lib/whatsapp';
 
 interface Props {
   producto: Producto;
@@ -24,8 +25,9 @@ const datos = {
   variantes: p.variantes.map((v) => ({ id: v.id, talle: v.talle, color: v.color, disponible: v.disponible })),
 };
 const mensajeWhatsApp = `¡Hola! Quería consultar por ${p.nombre}`;
+const numeroWhatsapp = await whatsappTienda();
 ---
-<div class="space-y-5" data-selector-variante>
+<div class="space-y-5" data-selector-variante data-whatsapp-numero={numeroWhatsapp ?? undefined}>
   <script type="application/json" data-variantes set:html={JSON.stringify(datos).replace(/</g, '\\u003c')} />
 
   {colores.length > 0 && (
@@ -82,19 +84,19 @@ const mensajeWhatsApp = `¡Hola! Quería consultar por ${p.nombre}`;
     <p id="ayuda-agregar" class="solo-lectores" data-ayuda-agregar>Primero elegí un talle con stock.</p>
   </div>
 
-  <a
-    href={urlWhatsApp(mensajeWhatsApp)}
+  {numeroWhatsapp && (<a
+    href={urlWhatsApp(numeroWhatsapp, mensajeWhatsApp)}
     class="btn btn-secundario w-full"
     rel="noopener"
     target="_blank"
     data-whatsapp-producto
   >
     Consultar por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
-  </a>
+  </a>)}
 </div>
 
 <script>
-  import { urlWhatsApp } from '../../config/site';
+  import { urlWhatsApp } from '../../lib/whatsapp';
 
   interface DatosSelector {
     nombre: string;
@@ -109,7 +111,8 @@ const mensajeWhatsApp = `¡Hola! Quería consultar por ${p.nombre}`;
     const boton = raiz.querySelector<HTMLButtonElement>('[data-agregar]')!;
     const ayuda = raiz.querySelector<HTMLElement>('[data-ayuda-agregar]')!;
     const estado = raiz.querySelector<HTMLElement>('[data-estado-stock]')!;
-    const whatsapp = raiz.querySelector<HTMLAnchorElement>('[data-whatsapp-producto]')!;
+    const whatsapp = raiz.querySelector<HTMLAnchorElement>('[data-whatsapp-producto]');
+    const numeroWhatsapp = raiz.dataset['whatsappNumero'];
     const colorElegido = raiz.querySelector<HTMLElement>('[data-color-elegido]');
     const talleElegido = raiz.querySelector<HTMLElement>('[data-talle-elegido]')!;
 
@@ -153,7 +156,7 @@ const mensajeWhatsApp = `¡Hola! Quería consultar por ${p.nombre}`;
       }
 
       const detalle = [v ? `talle ${v.talle}` : null, color ? `color ${color.toLowerCase()}` : null].filter(Boolean).join(', ');
-      whatsapp.href = urlWhatsApp(`¡Hola! Quería consultar por ${datos.nombre}${detalle ? ` (${detalle})` : ''}`);
+      if (whatsapp && numeroWhatsapp) whatsapp.href = urlWhatsApp(numeroWhatsapp, `¡Hola! Quería consultar por ${datos.nombre}${detalle ? ` (${detalle})` : ''}`);
     };
 
     raiz.addEventListener('change', (e) => {

@@ -19,7 +19,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   if (rechazo)
     return respuestaJson(rechazo.status, { ok: false, motivo: rechazo.motivo } satisfies ValidarCuponRespuesta);
 
-  const servidor = crearServidorPedidos('cupones', url);
+  const servidor = await crearServidorPedidos('cupones', url);
   if (!servidor) {
     return respuestaJson(503, {
       ok: false,
@@ -37,6 +37,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   const { status, cuerpo: respuesta } = await validarCuponPreview(cuerpo.valor, {
     repo: servidor.repo,
     secreto: servidor.secreto,
+    whatsapp: servidor.whatsapp,
     ip: ipDe(request),
     // Alerta a la admin si se pasa el contador global (y está settings.email_avisos_admin).
     email: crearEnviadorResend(RESEND_API_KEY),

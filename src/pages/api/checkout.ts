@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 
   // Falla cerrada: sin la configuración de seguridad no se crea ningún pedido. Se resuelven las dos
   // antes de cortar para que el log de cada request nombre TODO lo que falta.
-  const servidor = crearServidorPedidos('checkout', url);
+  const servidor = await crearServidorPedidos('checkout', url);
   const turnstile = turnstileServidor('checkout');
   if (!servidor || !turnstile.ok) return noDisponible();
 
@@ -43,6 +43,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
   const { status, cuerpo: respuesta } = await procesarCheckout(cuerpo.valor, {
     repo: servidor.repo,
     secreto: servidor.secreto,
+    whatsapp: servidor.whatsapp,
     ip: ipDe(request),
     turnstile: turnstile.verificar,
     hostname: url.hostname,

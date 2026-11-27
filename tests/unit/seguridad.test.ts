@@ -11,7 +11,7 @@ import {
   esNivelIndividual,
   mensajeMuchosIntentos,
 } from '../../src/lib/checkout/limites';
-import { WHATSAPP_TIENDA, esPseudoIpv4, ipDe, respuestaLimiteHtml } from '../../src/lib/pedidos/http';
+import { WHATSAPP_RESPALDO, esPseudoIpv4, ipDe, respuestaLimiteHtml } from '../../src/lib/pedidos/http';
 import {
   DURACION_COOKIE_PEDIDO,
   nombreCookiePedido,
@@ -174,7 +174,7 @@ describe('#1: niveles jerárquicos de la IP', () => {
   });
 
   it('M1 (c): todo 429 trae el link de WhatsApp de la tienda; el de cancelar es una página con el link', async () => {
-    expect(WHATSAPP_TIENDA).toMatch(/^https:\/\/wa\.me\/\d+$/);
+    expect(WHATSAPP_RESPALDO).toMatch(/^https:\/\/wa\.me\/\d+$/);
     expect(mensajeMuchosIntentos(61)).toBe('Hiciste muchos intentos. Probá de nuevo en 2 min o escribinos por WhatsApp 🤎');
     expect(mensajeMuchosIntentos(1)).toContain('en 1 min');
     const r = respuestaLimiteHtml('Hiciste <muchos> intentos', 90);
@@ -182,7 +182,7 @@ describe('#1: niveles jerárquicos de la IP', () => {
     expect(r.headers.get('content-type')).toBe('text/html; charset=utf-8');
     expect(r.headers.get('retry-after')).toBe('90');
     const html = await r.text();
-    expect(html).toContain(`<a href="${WHATSAPP_TIENDA}"`);
+    expect(html).toContain(`<a href="${WHATSAPP_RESPALDO}"`);
     expect(html).toContain('Escribinos por WhatsApp');
     expect(html).toContain('Hiciste &lt;muchos&gt; intentos');
   });

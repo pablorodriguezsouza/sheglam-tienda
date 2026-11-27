@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies }) => {
   const rechazo = verificarSolicitud(request, url.origin, { tipo: 'json', maxBytes: MAX_BYTES_SESION });
   if (rechazo) return respuestaJson(rechazo.status, { ok: false, motivo: rechazo.motivo } satisfies SesionPedidoRespuesta);
 
-  const servidor = crearServidorPedidos('sesion', url);
+  const servidor = await crearServidorPedidos('sesion', url);
   if (!servidor) {
     return respuestaJson(503, {
       ok: false,
@@ -35,7 +35,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies }) => {
 
   const { status, cuerpo: respuesta, cookie } = await procesarSesion(
     { numero: params['numero'] ?? '', cuerpo: cuerpo.valor },
-    { repo: servidor.repo, secreto: servidor.secreto, ip: ipDe(request) },
+    { repo: servidor.repo, secreto: servidor.secreto, ip: ipDe(request), whatsapp: servidor.whatsapp },
   );
   if (cookie) cookies.set(nombreCookiePedido(cookie.numero), cookie.token, opcionesCookiePedido(url, cookie.numero));
   return respuestaJson(status, respuesta);

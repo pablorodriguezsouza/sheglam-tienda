@@ -1,0 +1,51 @@
+---
+/**
+ * /admin/contenido/<sección>/<id> (o /nuevo) — formulario de un ítem (isla EditorContenido, armada con los
+ * campos de src/lib/admin/contenido.ts). Datos: admin_contenido(sección, id) con el JWT de la admin. Un id
+ * que no existe (o mal formado) es 404. Para uno nuevo el id lo genera el servidor acá: si el guardado se
+ * reintenta, edita en vez de duplicar.
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import Admin from '../../../../layouts/Admin.astro';
+import EditorContenido from '../../../../components/admin/contenido/EditorContenido';
+import { ContenidoItemSchema, ContenidoListaSchema, SECCIONES, esSeccionContenido, type OpcionesContenido } from '../../../../lib/admin/contenido';
+
+const seccion = Astro.params['seccion'];
+const id = (Astro.params['id'] ?? '').toLowerCase();
+const nuevo = id === 'nuevo';
+if (!esSeccionContenido(seccion) || (!nuevo && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))) {
+  return Astro.rewrite('/404');
+}
+const def = SECCIONES[seccion];
+
+const admin = Astro.locals.admin;
+let opciones: OpcionesContenido | null = null;
+let item: Record<string, unknown> | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_contenido', nuevo ? { p_seccion: seccion } : { p_seccion: seccion, p_id: id });
+  const validado = error ? null : nuevo ? ContenidoListaSchema.safeParse(data) : ContenidoItemSchema.safeParse(data);
+  if (validado?.success) {
+    opciones = validado.data.opciones;
+    item = 'item' in validado.data ? validado.data.item : null;
+    if (!nuevo && !item) return Astro.rewrite('/404');
+  } else {
+    console.error(`admin/contenido/${seccion}/[id]: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const titulo = nuevo ? def.nuevo : `Editar ${def.singular.replace(/^(el|la|los|las) /, '')}`;
+---
+<Admin titulo={titulo} seccion="contenido" bajada={def.titulo}>
+  <a href={`/admin/contenido/${seccion}`} class="inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a {def.titulo.toLowerCase()}</a>
+  {
+    opciones ? (
+      <div class="mt-4">
+        <EditorContenido client:load seccion={seccion} item={item} idNuevo={nuevo ? crypto.randomUUID() : id} opciones={opciones} supabaseUrl={PUBLIC_SUPABASE_URL} />
+      </div>
+    ) : (
+      <p role="alert" class="mt-4 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos abrirlo. Probá de nuevo en un rato.
+      </p>
+    )
+  }
+</Admin>

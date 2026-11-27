@@ -1,7 +1,14 @@
 ---
 import Icono from '../ui/Icono.astro';
 import Logo from '../ui/Logo.astro';
-import { enlacesFooter, site, urlWhatsApp } from '../../config/site';
+import { enlacesFooter, site } from '../../config/site';
+import { urlWhatsApp } from '../../lib/whatsapp';
+
+interface Props {
+  /** WhatsApp de la tienda ya resuelto (settings: whatsappTienda()). */
+  whatsapp: string | null;
+}
+const whatsapp = Astro.props.whatsapp ? urlWhatsApp(Astro.props.whatsapp, '¡Hola! Tengo una consulta 🤎') : null;
 
 const anio = new Date().getFullYear();
 const medios = [
@@ -25,11 +32,13 @@ const medios = [
     <div>
       <h2 class="mb-4 text-xl">Atención a clientas</h2>
       <ul class="space-y-2 text-cream/90">
-        <li>
-          <a href={urlWhatsApp('¡Hola! Tengo una consulta 🤎')} class="hover:underline" rel="noopener" target="_blank">
-            WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
-          </a>
-        </li>
+        {whatsapp && (
+          <li>
+            <a href={whatsapp} class="hover:underline" rel="noopener" target="_blank">
+              WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+            </a>
+          </li>
+        )}
         <li><a href={`mailto:${site.email}`} class="hover:underline">{site.email}</a></li>
         <li>{site.horarioAtencion}</li>
       </ul>

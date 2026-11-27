@@ -1,0 +1,41 @@
+---
+/**
+ * Un banner del contenido (panel → Contenido → Hero y banners) que no es el de la portada: imagen para
+ * computadora y, opcional, otra para el celular (bucket "contenido", 480/960/1600), título, subtítulo y botón.
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import type { Catalogo } from '../../lib/catalogo/tipos';
+import { fuenteImagen } from '../../lib/catalogo/imagenes';
+
+interface Props {
+  banner: Catalogo['banners'][number];
+}
+const { banner: b } = Astro.props;
+const desktop = b.imagen_desktop ? fuenteImagen(b.imagen_desktop, PUBLIC_SUPABASE_URL, 'contenido') : null;
+const mobile = b.imagen_mobile ? fuenteImagen(b.imagen_mobile, PUBLIC_SUPABASE_URL, 'contenido') : null;
+---
+<section class="contenedor py-6" aria-label={b.titulo ?? 'Novedades'} data-banner={b.id}>
+  <div class="relative overflow-hidden rounded-lg bg-cream">
+    {
+      desktop && (
+        <picture>
+          {mobile && <source media="(max-width: 767px)" srcset={mobile.srcset ?? mobile.src} sizes="100vw" />}
+          <img src={desktop.src} srcset={desktop.srcset} sizes="(min-width: 1280px) 1200px, 100vw" alt="" width="1600" height="900" loading="lazy" class="aspect-4/5 w-full object-cover md:aspect-video" />
+        </picture>
+      )
+    }
+    {
+      (b.titulo || b.subtitulo || b.cta_texto) && (
+        <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-chocolate/80 to-transparent p-5 pt-16 text-cream md:p-8">
+          {b.titulo && <h2 class="text-3xl md:text-4xl">{b.titulo}</h2>}
+          {b.subtitulo && <p class="mt-1 max-w-xl">{b.subtitulo}</p>}
+          {b.cta_texto && b.cta_url && (
+            <a href={b.cta_url} class="btn mt-4 bg-cream text-chocolate hover:bg-blanco">
+              {b.cta_texto}
+            </a>
+          )}
+        </div>
+      )
+    }
+  </div>
+</section>

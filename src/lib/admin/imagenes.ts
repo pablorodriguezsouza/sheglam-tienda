@@ -16,9 +16,21 @@ import { ANCHOS } from '../catalogo/imagenes';
 export const ANCHOS_FOTO = ANCHOS;
 export type AnchoFoto = (typeof ANCHOS_FOTO)[number];
 
+/** Proporción de una imagen (ancho : alto). Productos: 4:5; el contenido (fase 5d) también usa 16:9 y 1:1. */
+export interface Proporcion {
+  ancho: number;
+  alto: number;
+}
+export const PROPORCION_PRODUCTO: Proporcion = { ancho: 4, alto: 5 };
+
+/** Alto para un ancho en esa proporción (4:5: 480 → 600; 16:9: 960 → 540). */
+export function altoPara(ancho: number, proporcion: Proporcion): number {
+  return Math.round((ancho * proporcion.alto) / proporcion.ancho);
+}
+
 /** Alto para un ancho, en 4:5 (480 → 600, 960 → 1200, 1600 → 2000). */
 export function altoDe(ancho: number): number {
-  return Math.round((ancho * 5) / 4);
+  return altoPara(ancho, PROPORCION_PRODUCTO);
 }
 
 /** Peso al que apunta cada tamaño (la grande ~200 KB). */
@@ -49,15 +61,20 @@ export interface Recorte {
   alto: number;
 }
 
-/** El rectángulo 4:5 más grande, centrado, dentro de una imagen de ancho × alto. */
-export function recorte45(ancho: number, alto: number): Recorte {
-  if (ancho * 5 > alto * 4) {
-    // Más ancha que 4:5: se recortan los costados.
-    const w = Math.max(1, Math.round((alto * 4) / 5));
+/** El rectángulo más grande en esa proporción, centrado, dentro de una imagen de ancho × alto. */
+export function recorteProporcion(ancho: number, alto: number, p: Proporcion): Recorte {
+  if (ancho * p.alto > alto * p.ancho) {
+    // Más ancha que la proporción: se recortan los costados.
+    const w = Math.max(1, Math.round((alto * p.ancho) / p.alto));
     return { x: Math.floor((ancho - w) / 2), y: 0, ancho: w, alto };
   }
-  const h = Math.max(1, Math.round((ancho * 5) / 4));
+  const h = Math.max(1, Math.round((ancho * p.alto) / p.ancho));
   return { x: 0, y: Math.floor((alto - h) / 2), ancho, alto: h };
+}
+
+/** El rectángulo 4:5 más grande, centrado, dentro de una imagen de ancho × alto. */
+export function recorte45(ancho: number, alto: number): Recorte {
+  return recorteProporcion(ancho, alto, PROPORCION_PRODUCTO);
 }
 
 export interface ConPeso {
@@ -147,12 +164,16 @@ export function medidasImagen(bytes: Uint8Array): { tipo: TipoFoto; ancho: numbe
  * Validación del servidor de UN archivo subido: WebP o JPEG de verdad, exactamente ancho × altoDe(ancho), no
  * vacío y dentro del límite. Devuelve el content-type real o el motivo del rechazo.
  */
-export function validarArchivoSubido(bytes: Uint8Array, ancho: AnchoFoto): { ok: true; tipo: TipoFoto } | { ok: false; motivo: string } {
+export function validarArchivoSubido(
+  bytes: Uint8Array,
+  ancho: AnchoFoto,
+  proporcion: Proporcion = PROPORCION_PRODUCTO,
+): { ok: true; tipo: TipoFoto } | { ok: false; motivo: string } {
   if (bytes.length === 0) return { ok: false, motivo: 'vacio' };
   if (bytes.length > MAX_BYTES_ARCHIVO) return { ok: false, motivo: 'muy_grande' };
   const medidas = medidasImagen(bytes);
   if (!medidas) return { ok: false, motivo: 'tipo' };
-  if (medidas.ancho !== ancho || medidas.alto !== altoDe(ancho)) return { ok: false, motivo: 'medidas' };
+  if (medidas.ancho !== ancho || medidas.alto !== altoPara(ancho, proporcion)) return { ok: false, motivo: 'medidas' };
   return { ok: true, tipo: medidas.tipo };
 }
 
@@ -199,7 +220,7 @@ export const MENSAJE_FOTO_ILEGIBLE = 'No pudimos leer esa foto. Probá con un JP
  * Recorta a 4:5 centrado y genera los 3 anchos (primero 1600 y de ahí los chicos, para que la reducción sea
  * suave), buscando la calidad para el peso objetivo. WebP si el navegador lo codifica; si no, JPEG.
  */
-export async function comprimirFoto(archivo: Blob): Promise<FotoComprimida> {
+export async function comprimirFoto(archivo: Blob, proporcion: Proporcion = PROPORCION_PRODUCTO): Promise<FotoComprimida> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(archivo, { imageOrientation: 'from-image' });
@@ -208,14 +229,14 @@ export async function comprimirFoto(archivo: Blob): Promise<FotoComprimida> {
   }
   try {
     const original = { ancho: bitmap.width, alto: bitmap.height };
-    const r = recorte45(bitmap.width, bitmap.height);
+    const r = recorteProporcion(bitmap.width, bitmap.height, proporcion);
     const anchos = [...ANCHOS_FOTO].sort((a, b) => b - a);
     let fuente: Lienzo | ImageBitmap = bitmap;
     let rect: Recorte = r;
     let tipo: TipoFoto | null = null;
     const archivos: FotoComprimida['archivos'] = [];
     for (const ancho of anchos) {
-      const alto = altoDe(ancho);
+      const alto = altoPara(ancho, proporcion);
       const lienzo = crearLienzo(ancho, alto);
       contexto(lienzo).drawImage(fuente as CanvasImageSource, rect.x, rect.y, rect.ancho, rect.alto, 0, 0, ancho, alto);
       if (!tipo) {

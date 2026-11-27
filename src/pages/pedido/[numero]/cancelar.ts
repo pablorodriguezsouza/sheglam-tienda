@@ -31,7 +31,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies }) => {
   const rechazo = verificarSolicitud(request, url.origin, { tipo: 'formulario', maxBytes: MAX_BYTES_CANCELAR });
   if (rechazo) return texto(rechazo.status, rechazo.motivo);
 
-  const servidor = crearServidorPedidos('cancelar', url);
+  const servidor = await crearServidorPedidos('cancelar', url);
   if (!servidor) return texto(503, 'No pudimos cancelar el pedido. Probá de nuevo en un rato o escribinos por WhatsApp.');
 
   const numeroTexto = params['numero'] ?? '';
@@ -53,7 +53,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies }) => {
       return volver(r.numero, 'error');
     case 'limite':
       // Página mínima (no texto plano) para que el link de WhatsApp se pueda tocar: nadie queda sin salida.
-      return respuestaLimiteHtml(mensajeMuchosIntentos(r.reintentarEnSegundos), r.reintentarEnSegundos);
+      return respuestaLimiteHtml(mensajeMuchosIntentos(r.reintentarEnSegundos), r.reintentarEnSegundos, servidor.whatsapp);
     case 'sin_confirmar':
       return texto(400, 'Confirmá que querés cancelar el pedido desde la página del pedido.');
     case 'no_encontrado':

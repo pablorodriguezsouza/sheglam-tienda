@@ -1,0 +1,121 @@
+---
+/**
+ * /admin/contenido/<sección> — la lista de una sección (admin_contenido con el JWT de la admin): cada ítem con
+ * su foto, estado (activo / inactivo, programado / vencido) y botones grandes: Editar, ↑ ↓ (orden), Activar /
+ * Desactivar y Borrar (con confirmación). Los botones son formularios a /api/admin/contenido/accion que
+ * vuelven acá con ?aviso= (toast). Una sección que no existe es 404.
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import Admin from '../../../layouts/Admin.astro';
+import Dialogos from '../../../components/admin/Dialogos.astro';
+import { ContenidoListaSchema, SECCIONES, esSeccionContenido, estadoVigencia, type ItemLista } from '../../../lib/admin/contenido';
+import { fuenteImagen } from '../../../lib/catalogo/imagenes';
+import { formatearFechaCorta } from '../../../lib/admin/resumen';
+
+const seccion = Astro.params['seccion'];
+if (!esSeccionContenido(seccion)) return Astro.rewrite('/404');
+const def = SECCIONES[seccion];
+
+const admin = Astro.locals.admin;
+let items: ItemLista[] | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_contenido', { p_seccion: seccion });
+  const validado = error ? null : ContenidoListaSchema.safeParse(data);
+  if (validado?.success) items = validado.data.items;
+  else {
+    console.error(`admin/contenido/${seccion}: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const ahora = new Date();
+const miniatura = (path: string) => {
+  const fuente = fuenteImagen(path, PUBLIC_SUPABASE_URL, seccion === 'relacionados' ? 'productos' : 'contenido');
+  return fuente.srcset ? fuente.src.replace(/-960\.webp$/, '-480.webp') : fuente.src;
+};
+const ETIQUETA_VIGENCIA = { siempre: null, vigente: 'Dentro de sus fechas', programado: 'Programado', vencido: 'Vencido' } as const;
+---
+<Admin titulo={def.titulo} seccion="contenido" bajada="Contenido">
+  <a href="/admin/contenido" class="inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a contenido</a>
+  <p class="mt-2 text-gris">{def.descripcion}</p>
+  <a href={`/admin/contenido/${seccion}/nuevo`} class="btn btn-primario mt-4 w-full sm:w-auto" data-nuevo-contenido>{def.nuevo}</a>
+
+  {
+    !items ? (
+      <p role="alert" class="mt-6 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar la lista. Probá de nuevo en un rato.
+      </p>
+    ) : items.length === 0 ? (
+      <p class="mt-6 rounded-lg bg-white p-6 shadow-suave" data-sin-contenido>Todavía no hay nada acá.</p>
+    ) : (
+      <ul class="mt-6 space-y-3" data-lista-contenido>
+        {items.map((item, i) => {
+          const vigencia = def.vigencia ? estadoVigencia(item.desde, item.hasta, ahora) : 'siempre';
+          return (
+            <li class="rounded-lg bg-white p-4 shadow-suave" data-item-contenido={item.id}>
+              <div class="flex gap-3">
+                {item.imagen && <img src={miniatura(item.imagen)} alt="" width="64" height="80" loading="lazy" class="h-20 w-16 shrink-0 rounded-md bg-cream object-cover" />}
+                <div class="min-w-0 flex-1">
+                  <p class="break-words font-semibold">{item.titulo}</p>
+                  {item.detalle && <p class="break-words text-sm text-gris">{item.detalle}</p>}
+                  <p class="mt-1 flex flex-wrap gap-2 text-xs font-semibold">
+                    {item.activo !== null && (
+                      <span class:list={['rounded-full px-2 py-0.5', item.activo ? 'bg-cream text-chocolate' : 'bg-sand/40 text-chocolate']} data-estado-activo={String(item.activo)}>
+                        {item.activo ? 'Activo' : 'Inactivo'}
+                      </span>
+                    )}
+                    {ETIQUETA_VIGENCIA[vigencia] && (
+                      <span class:list={['rounded-full px-2 py-0.5', vigencia === 'vigente' ? 'bg-cream' : 'bg-blush-ink text-white']}>
+                        {ETIQUETA_VIGENCIA[vigencia]}
+                        {vigencia === 'programado' && item.desde ? ` (desde ${formatearFechaCorta(item.desde)})` : ''}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div class="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <a href={`/admin/contenido/${seccion}/${item.id}`} class="btn btn-secundario" data-editar>Editar</a>
+                {def.orden && (
+                  <>
+                    <form method="post" action="/api/admin/contenido/accion">
+                      <input type="hidden" name="seccion" value={seccion} />
+                      <input type="hidden" name="id" value={item.id} />
+                      <button type="submit" name="accion" value="subir" class="btn btn-secundario w-full" disabled={i === 0} aria-label={`Subir «${item.titulo}»`}>↑ Subir</button>
+                    </form>
+                    <form method="post" action="/api/admin/contenido/accion">
+                      <input type="hidden" name="seccion" value={seccion} />
+                      <input type="hidden" name="id" value={item.id} />
+                      <button type="submit" name="accion" value="bajar" class="btn btn-secundario w-full" disabled={i === items.length - 1} aria-label={`Bajar «${item.titulo}»`}>↓ Bajar</button>
+                    </form>
+                  </>
+                )}
+                {item.activo !== null && (
+                  <form method="post" action="/api/admin/contenido/accion">
+                    <input type="hidden" name="seccion" value={seccion} />
+                    <input type="hidden" name="id" value={item.id} />
+                    <button type="submit" name="accion" value={item.activo ? 'desactivar' : 'activar'} class="btn btn-secundario w-full" data-activar>
+                      {item.activo ? 'Desactivar' : 'Activar'}
+                    </button>
+                  </form>
+                )}
+                <button type="button" class="btn btn-secundario" data-abrir-dialogo={`borrar-${item.id}`} data-borrar>Borrar</button>
+              </div>
+              <dialog id={`borrar-${item.id}`} data-dialogo aria-labelledby={`titulo-borrar-${item.id}`} class="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg p-0 backdrop:bg-chocolate/60">
+                <form method="post" action="/api/admin/contenido/accion" class="p-6">
+                  <h2 id={`titulo-borrar-${item.id}`} class="text-xl">¿Borrar {def.singular}?</h2>
+                  <p class="mt-2 break-words">«{item.titulo}» se borra para siempre y deja de verse en la tienda. Si solo querés ocultarlo un tiempo, usá Desactivar.</p>
+                  <input type="hidden" name="seccion" value={seccion} />
+                  <input type="hidden" name="id" value={item.id} />
+                  <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" class="btn btn-secundario" data-cerrar-dialogo>No, volver</button>
+                    <button type="submit" name="accion" value="borrar" class="btn bg-blush-ink text-white hover:bg-chocolate" data-confirmar-borrar>Sí, borrar</button>
+                  </div>
+                </form>
+              </dialog>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+  <Dialogos />
+</Admin>

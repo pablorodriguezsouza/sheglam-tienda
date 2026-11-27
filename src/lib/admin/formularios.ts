@@ -106,6 +106,23 @@ export const AVISOS: Readonly<Record<string, Aviso>> = {
   'comprobantes-nada': { tipo: 'info', texto: 'No había comprobantes viejos para borrar.' },
   'comprobantes-pendientes': { tipo: 'error', texto: 'Algunos comprobantes no se pudieron borrar todavía. Probá de nuevo en un rato (quedan anotados).' },
   'comprobante-no-encontrado': { tipo: 'error', texto: 'No encontramos ese comprobante.' },
+  // Contenido (5d): src/lib/admin/contenido.ts → avisoDeErrorContenido
+  'contenido-guardado': { tipo: 'exito', texto: 'Listo: guardamos los cambios. En la tienda se ven enseguida (o en medio minuto).' },
+  'contenido-borrado': { tipo: 'exito', texto: 'Listo: lo borramos.' },
+  'contenido-movido': { tipo: 'exito', texto: 'Listo: cambiamos el orden.' },
+  'contenido-sin-mover': { tipo: 'info', texto: 'Ya estaba en esa punta de la lista.' },
+  'contenido-activado': { tipo: 'exito', texto: 'Listo: ahora se ve en la tienda (si está dentro de sus fechas).' },
+  'contenido-desactivado': { tipo: 'exito', texto: 'Listo: ya no se ve en la tienda (no se borró).' },
+  'contenido-con-productos': { tipo: 'error', texto: 'No se puede borrar una categoría con productos: pasalos a otra categoría o desactivala.' },
+  'contenido-con-hijas': { tipo: 'error', texto: 'No se puede borrar: tiene subcategorías. Borralas o movelas primero.' },
+  'contenido-en-promo': { tipo: 'error', texto: 'No se puede borrar: una promo la usa. Sacala de la promo primero.' },
+  'cupon-usado': { tipo: 'error', texto: 'Ese cupón ya se usó en pedidos: desactivalo en lugar de borrarlo (así queda el historial).' },
+  'contenido-no-existe': { tipo: 'error', texto: 'Eso ya no existe (¿lo borraste en otra pestaña?).' },
+  'contenido-error': { tipo: 'error', texto: 'No pudimos hacerlo ahora. Probá de nuevo en un rato.' },
+  // Configuración (5d)
+  'config-guardada': { tipo: 'exito', texto: 'Listo: guardamos la configuración. La tienda la usa enseguida (en producción, en menos de medio minuto).' },
+  'config-sin-cambios': { tipo: 'info', texto: 'No había cambios para guardar.' },
+  'precios-recalculados': { tipo: 'exito', texto: 'Listo: guardamos las comisiones y los precios de lista nuevos.' },
 };
 
 export function avisoDe(codigo: string | null | undefined): Aviso | undefined {

@@ -9,7 +9,7 @@
  */
 import { RESEND_API_KEY } from 'astro:env/server';
 import Tienda from '../../layouts/Tienda.astro';
-import { site } from '../../config/site';
+import { urlWhatsAppTienda } from '../../lib/catalogo/whatsapp-tienda';
 import { crearEnviadorResend } from '../../lib/email/resend';
 import { formatearPrecio } from '../../lib/formato/moneda';
 import { formatearNumeroPedido, parsearNumeroPedido } from '../../lib/formato/numeroPedido';
@@ -56,7 +56,7 @@ if (numero !== null && repo) {
 if (v && !v.esMercadoPago) return Astro.redirect(rutaPedido(v.numero), 303);
 if (!v) Astro.response.status = 404;
 
-const urlWhatsApp = `https://wa.me/${site.whatsapp}`;
+const urlWhatsApp = (await urlWhatsAppTienda()) ?? undefined;
 const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
 ---
 <Tienda titulo="Tu pago" noIndexar>
@@ -145,9 +145,11 @@ const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
           </>
         )
       }
-      <a href={urlWhatsApp} class="inline-block font-semibold underline" rel="noopener" target="_blank">
-        Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
-      </a>
+      {urlWhatsApp && (
+        <a href={urlWhatsApp} class="inline-block font-semibold underline" rel="noopener" target="_blank">
+          Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+        </a>
+      )}
     </div>
   </div>
 </Tienda>

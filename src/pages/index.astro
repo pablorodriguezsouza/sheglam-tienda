@@ -20,11 +20,19 @@ import {
 import { calcularPrecios } from '../lib/precios/calcularPrecios';
 import { formatearPorcentaje, formatearPrecio } from '../lib/formato/moneda';
 import { site } from '../config/site';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import BannerContenido from '../components/layout/BannerContenido.astro';
+import { fuenteImagen } from '../lib/catalogo/imagenes';
 
 const catalogo = await obtenerCatalogo();
 const { config } = catalogo;
 
 const hero = catalogo.banners.find((b) => b.ubicacion === 'hero');
+const secundarios = catalogo.banners.filter((b) => b.ubicacion === 'secundario');
+// Imágenes del contenido (panel → Contenido): bucket "contenido" en 480/960/1600; los placeholders "/..." tal cual.
+const contenido = (path: string) => fuenteImagen(path, PUBLIC_SUPABASE_URL, 'contenido');
+const heroDesktop = hero?.imagen_desktop ? contenido(hero.imagen_desktop) : null;
+const heroMobile = hero?.imagen_mobile ? contenido(hero.imagen_mobile) : null;
 
 // Tiles: categorías raíz con la foto de su primer producto + Promo
 const tiles = [
@@ -88,11 +96,13 @@ const beneficios = [
           {promos2x.length > 0 && <a href="/promo" class="btn btn-secundario">Promos 2x</a>}
         </div>
       </div>
-      {hero?.imagen_desktop && (
-        <picture class="order-1 block overflow-hidden rounded-lg md:order-2">
-          {hero.imagen_mobile && <source media="(max-width: 767px)" srcset={hero.imagen_mobile} width="400" height="500" />}
+      {heroDesktop && (
+        <picture class="order-1 block overflow-hidden rounded-lg md:order-2" data-hero-imagen>
+          {heroMobile && <source media="(max-width: 767px)" srcset={heroMobile.srcset ?? heroMobile.src} sizes="100vw" width="400" height="500" />}
           <img
-            src={hero.imagen_desktop}
+            src={heroDesktop.src}
+            srcset={heroDesktop.srcset}
+            sizes="(min-width: 768px) 50vw, 100vw"
             alt="Clientas de SHE GLAM con conjuntos deportivos"
             width="1200"
             height="600"
@@ -173,6 +183,8 @@ const beneficios = [
     </div>
   </section>
 
+  {secundarios.map((b) => <BannerContenido banner={b} />)}
+
   <!-- Conjuntos -->
   {conjuntos.length > 0 && (
     <section class="contenedor py-12" aria-labelledby="titulo-conjuntos">
@@ -210,7 +222,7 @@ const beneficios = [
     <section class="bg-cream py-12" aria-labelledby="titulo-look">
       <div class="contenedor grid items-center gap-8 md:grid-cols-2">
         <div class="relative overflow-hidden rounded-lg">
-          <img src={look.imagen_path} alt={look.titulo ?? 'Look completo'} width="400" height="500" loading="lazy" class="aspect-4/5 w-full object-cover" />
+          <img src={contenido(look.imagen_path).src} srcset={contenido(look.imagen_path).srcset} sizes="(min-width: 768px) 45vw, 100vw" alt={look.titulo ?? 'Look completo'} width="400" height="500" loading="lazy" class="aspect-4/5 w-full object-cover" />
           {look.hotspots.map((h) => {
             const p = productosLook.find((x) => x.id === h.product_id);
             return p && (
@@ -264,7 +276,7 @@ const beneficios = [
           return (
             <li class="w-[60%] sm:w-[32%] lg:w-[19%]">
               <figure>
-                <img src={f.imagen_path} alt={p ? `Clienta con ${p.nombre}` : `Clienta de SHE GLAM ${i + 1}`} width="400" height="500" loading="lazy" class="aspect-4/5 w-full rounded-lg object-cover" />
+                <img src={contenido(f.imagen_path).src} srcset={contenido(f.imagen_path).srcset} sizes="(min-width: 1024px) 19vw, 60vw" alt={p ? `Clienta con ${p.nombre}` : `Clienta de SHE GLAM ${i + 1}`} width="400" height="500" loading="lazy" class="aspect-4/5 w-full rounded-lg object-cover" />
                 {p && <figcaption class="mt-2 text-sm"><a href={`/producto/${p.slug}`} class="underline-offset-2 hover:underline">{p.nombre}</a></figcaption>}
               </figure>
             </li>
@@ -282,7 +294,7 @@ const beneficios = [
         {catalogo.instagram.map((post, i) => (
           <li>
             <a href={post.url ?? site.instagram} rel="noopener" target="_blank" class="block overflow-hidden rounded-sm">
-              <img src={post.imagen_path} alt={`Publicación ${i + 1} de @sheglam.uy (abre Instagram)`} width="400" height="400" loading="lazy" class="aspect-square w-full object-cover transition-transform duration-250 hover:scale-105" />
+              <img src={contenido(post.imagen_path).src} srcset={contenido(post.imagen_path).srcset} sizes="(min-width: 768px) 16vw, 33vw" alt={`Publicación ${i + 1} de @sheglam.uy (abre Instagram)`} width="400" height="400" loading="lazy" class="aspect-square w-full object-cover transition-transform duration-250 hover:scale-105" />
             </a>
           </li>
         ))}

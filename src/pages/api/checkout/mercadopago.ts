@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
   if (rechazo) return rechazar(rechazo.status, rechazo.motivo);
 
   // Falla cerrada (se resuelve todo antes de cortar, para que el log nombre TODO lo que falta).
-  const servidor = crearServidorPedidos('checkout mercadopago', url);
+  const servidor = await crearServidorPedidos('checkout mercadopago', url);
   const turnstile = turnstileServidor('checkout mercadopago');
   const mp = mercadoPagoServidor('checkout mercadopago');
   if (!servidor || !turnstile.ok || !mp) return noDisponible();
@@ -44,6 +44,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
   const { status, cuerpo: respuesta } = await procesarCheckoutMercadoPago(cuerpo.valor, {
     repo: servidor.repo,
     secreto: servidor.secreto,
+    whatsapp: servidor.whatsapp,
     ip: ipDe(request),
     turnstile: turnstile.verificar,
     hostname: url.hostname,

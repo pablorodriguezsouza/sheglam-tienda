@@ -1,14 +1,16 @@
 /**
  * Helpers HTTP de los endpoints de pedidos (sin dependencias de Astro, para poder testearlos).
  */
-import { urlWhatsApp } from '../../config/site';
+import { site } from '../../config/site';
+import { urlWhatsApp } from '../whatsapp';
 
 /**
- * Link de WhatsApp de la tienda que acompaña a TODO 429 para la clienta (checkout, cupón, comprobante,
- * sesión, cancelar): nunca queda sin salida. Sale de src/config/site.ts (el mismo del botón flotante, sin
- * consultar la base); las páginas que ya tienen el de settings (checkout, pedido) usan ese.
+ * TODO 429 para la clienta (checkout, cupón, comprobante, sesión, cancelar) trae el link de WhatsApp de la
+ * tienda: nunca queda sin salida. Es el de settings.whatsapp: los endpoints lo resuelven con
+ * crearServidorPedidos (src/lib/pedidos/repositorio-supabase.ts) y lo pasan en `deps.whatsapp`. Esto es
+ * solo el RESPALDO de desarrollo y tests (site.whatsapp), para cuando no se pasa ninguno.
  */
-export const WHATSAPP_TIENDA = urlWhatsApp();
+export const WHATSAPP_RESPALDO = urlWhatsApp(site.whatsapp);
 
 function escaparHtml(texto: string): string {
   return texto
@@ -23,7 +25,7 @@ function escaparHtml(texto: string): string {
  * 429 de un formulario común (sin JavaScript, p. ej. cancelar): una página mínima con el mensaje y el link
  * "escribinos por WhatsApp" (en texto plano no se puede tocar). Sin nada de la clienta.
  */
-export function respuestaLimiteHtml(mensaje: string, reintentarEnSegundos: number, whatsapp = WHATSAPP_TIENDA): Response {
+export function respuestaLimiteHtml(mensaje: string, reintentarEnSegundos: number, whatsapp = WHATSAPP_RESPALDO): Response {
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Probá de nuevo en un rato</title></head>
 <body style="font-family:Arial,Helvetica,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5">
 <p data-limite>${escaparHtml(mensaje)}</p>

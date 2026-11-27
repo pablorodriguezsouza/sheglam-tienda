@@ -9,10 +9,10 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - ~~**Borrado de comprobantes viejos.**~~ Hecho en la 5c: los paths quedan en `comprobantes_por_borrar` hasta que Storage confirma el borrado (endpoint del panel). Sigue sin programarse sola en pg_cron (si se programa en la fase 8, que llame al mismo flujo: encolar → borrar → confirmar).
 
 ### Para fases siguientes
-- **Fase 5 (admin):** pantalla de configuración con todos los plazos y topes de `settings` (reservas, `tope_reserva_pendientes_pct`, `max_emails_dia`, `email_avisos_admin`) y unificar el WhatsApp de `src/config/site.ts` con `settings.whatsapp` (5d). Hechos: dashboard con `estado_cron()` (5a); pedidos "revisar", `reactivar_pedido` y borrar comprobantes viejos (5c).
+- ~~**Fase 5 (admin):** pantalla de configuración con todos los plazos y topes de `settings` (reservas, `tope_reserva_pendientes_pct`, `max_emails_dia`, `email_avisos_admin`) y unificar el WhatsApp de `src/config/site.ts` con `settings.whatsapp`.~~ Hecho en la 5d (Configuración; el WhatsApp único es el de `settings` y la guarda de producción mira ese). Antes: dashboard con `estado_cron()` (5a); pedidos "revisar", `reactivar_pedido` y borrar comprobantes viejos (5c).
 - ~~**Fase 4 (Mercado Pago):** `crear_pedido` exige `ip_niveles`; usar la API de **Orders**.~~ Hecho en la fase 4.
 - **Fase 7:** la CSP tiene que permitir `challenges.cloudflare.com` (Turnstile) en `script-src` y `frame-src`.
-- **Fase 8 (deploy):** migración y deploy del código de la fase 3 van juntos; probar concurrencia real de `crear_pedido` contra Postgres (PGlite es una sola conexión); verificar que pg_cron ejecute `CALL public.expirar_reservas_proc()`; cargar `PEDIDOS_HMAC_SECRET`, claves de Turnstile (no las de prueba) y el WhatsApp real (si no, los pedidos responden 503 a propósito); regla de rate limiting en el WAF para `/api/checkout` y `/api/cupones/validar`; no activar el seguimiento de clics de Resend.
+- **Fase 8 (deploy):** migración y deploy del código de la fase 3 van juntos; probar concurrencia real de `crear_pedido` contra Postgres (PGlite es una sola conexión); verificar que pg_cron ejecute `CALL public.expirar_reservas_proc()`; cargar `PEDIDOS_HMAC_SECRET`, claves de Turnstile (no las de prueba) y el WhatsApp real **desde el panel → Configuración** (si no, los pedidos responden 503 a propósito); regla de rate limiting en el WAF para `/api/checkout` y `/api/cupones/validar`; no activar el seguimiento de clics de Resend.
 - **Limpieza menor:** `limitarEnNiveles` y el alcance `'amplios'` en `src/lib/pedidos/seguridad.ts` quedaron sin uso.
 
 ## Fase 4 — Mercado Pago (Checkout Pro, API de Orders)
@@ -36,7 +36,7 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - Corregidos en la fase 4 (eran bajos): reintento después de volver "atrás" desde Mercado Pago ya no crea un segundo pedido (se conserva la clave de idempotencia), y un pago aprobado sobre un pedido ya cancelado sin stock muestra "Recibimos tu pago… no vuelvas a pagar" en lugar de ofrecer reintentar.
 
 ### Para fases siguientes
-- **Fase 5 (admin):** `horas_reserva_mercadopago` en la pantalla de configuración (5d). Hechos en la 5c: pedidos de Mercado Pago "para revisar" con las alertas del historial y "Reactivar" de los pagos tardíos acreditados (criterio en el README → Pedidos).
+- ~~**Fase 5 (admin):** `horas_reserva_mercadopago` en la pantalla de configuración.~~ Hecho en la 5d (Plazos y topes). Hechos en la 5c: pedidos de Mercado Pago "para revisar" con las alertas del historial y "Reactivar" de los pagos tardíos acreditados (criterio en el README → Pedidos).
 - **Fase 8 (deploy):** credenciales de producción de la cuenta de la dueña, webhook en el panel (evento Order) → `https://<dominio>/api/webhooks/mercadopago`, `MP_WEBHOOK_SECRET`, `CRON_SECRET` en el Worker y en los secrets de GitHub (`SITE_URL`, `CRON_SECRET`) para `reconciliar-mp.yml`; regla de rate limiting en el WAF también para `/api/checkout/mercadopago`; CSP (fase 7): `connect-src`/`form-action` no necesitan Mercado Pago (la redirección es un `location.assign`).
 
 ## Fase 5a — acceso al panel
@@ -72,11 +72,11 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - **El servidor valida las fotos por su cabecera** (WebP VP8/VP8L/VP8X o JPEG, medidas exactas, ≤ 2 MB), no las decodifica (no hay librería de imágenes en el Worker). Alguien con sesión de admin podría subir bytes que no son una imagen completa con una cabecera válida; no se ejecutan (content-type de imagen, bucket público de solo lectura).
 - **Fotos huérfanas en Storage**: si se suben fotos a un producto nuevo que nunca se guarda (o falla el borrado en Storage), los archivos quedan sin usar. Limpieza posible (fase 8): listar `productos/` y borrar lo que no esté en `product_images` y tenga más de un día.
 - **Safari / iPhone**: no codifica WebP con canvas → las fotos se guardan como JPEG con nombre `.webp` (content-type correcto). Probar en un iPhone real (también HEIC: con "Más compatible" el iPhone ya entrega JPEG).
-- `admin_eventos` se escribe pero todavía no se muestra en el panel (5d: historial de cambios).
+- ~~`admin_eventos` se escribe pero todavía no se muestra en el panel.~~ Hecho en la 5d: *Últimos cambios en el panel* (los 40 más nuevos) en Configuración.
 
 ### Para fases siguientes
 - ~~**5c:** al reactivar un pedido vencido cuya variante está archivada, explicar que hay que reactivar la variante.~~ Hecho (el mensaje y el detalle lo dicen).
-- **5d:** "Recalcular precios de lista" desde Configuración puede reusar `admin_productos_masivo('precio')` o `precioListaDesdeNeto`; relaciones "Completá el look" / "También te puede gustar" y colecciones desde el formulario (hoy se ven y se copian al duplicar, pero no se editan).
+- ~~**5d:** "Recalcular precios de lista" desde Configuración; relaciones "Completá el look" / "También te puede gustar" y colecciones.~~ Hecho en la 5d: *Recalcular* (vista previa + `p_esperados`, `admin_recalcular_precios`) y las relaciones y colecciones se editan desde Contenido (no desde el formulario del producto, que solo las muestra).
 - **Fase 8:** probar la subida de fotos contra el Storage real (políticas con `es_admin()`, `cacheControl` de un año) y el tiempo de compresión en el celular de la dueña.
 
 ## Fase 5c — pedidos en el panel
@@ -97,7 +97,23 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - **Dos pestañas**: un cambio hecho con la página vieja responde "el pedido cambió mientras tanto" (`p_desde`), salvo que ya esté en el estado pedido (sin cambios).
 
 ### Para fases siguientes
-- **5d:** mostrar `admin_eventos` (historial de cambios del panel, ahora también de pedidos).
+- ~~**5d:** mostrar `admin_eventos` (historial de cambios del panel, ahora también de pedidos).~~ Hecho (Configuración → Últimos cambios en el panel).
 - **Link al pedido en los emails de estado**: necesitaría guardar más de un hash de token por pedido (hoy `pedido_cliente` acepta `token_consulta_hash` o `token_pago_hash`).
 - **Fase 8:** probar de punta a punta con el Supabase real (políticas de Storage para firmar y borrar comprobantes, emails de estado con Resend) y la impresión del remito en la impresora de la dueña (A5 por defecto; el navegador deja elegir otro tamaño).
 
+
+## Fase 5d — contenido y configuración en el panel
+
+### Decisiones (para revisar si hiciera falta)
+- **Recalcular precios de lista** es parte de guardar las comisiones: la vista previa calcula el neto con la configuración GUARDADA y el precio nuevo con la del formulario, y al confirmar se guardan las dos cosas juntas. Para "por categoría" se eligen varias categorías en la misma operación: después de guardar, la configuración vieja ya no existe, así que recalcular otra categoría más tarde usaría como neto el de las comisiones nuevas (no cambia nada salvo los precios que no terminan en …90, que se normalizan). Sin productos archivados.
+- **WhatsApp único**: `settings.whatsapp` (leído con `obtener_config_publica` y el mismo cache que el catálogo: 30 s en producción). `site.whatsapp` queda solo como respaldo de DESARROLLO. En producción sin un celular uruguayo válido: no se muestra ningún botón de WhatsApp y los pedidos responden 503 (B7). La base acepta cualquier E.164 de dígitos (el seed tiene el de ejemplo); el panel solo guarda celulares/fijos uruguayos válidos.
+- **Imágenes del contenido**: 3 tamaños (480/960/1600) recortados a 16:9 (banners de computadora, colecciones), 4:5 (banners de celular, looks, Ustedes) o 1:1 (Instagram). Una imagen que se reemplaza o se borra se borra de Storage si ninguna otra fila la usa. El path se valida por formato (`<carpeta>/<uuid>`) o ruta "/..." del sitio (placeholders), nunca un link externo.
+- **Categorías**: dos niveles (como el menú). No se borra una con productos (de cualquier estado), con subcategorías o que use una promo; un cupón usado en pedidos tampoco se borra (se desactiva). Renombrar no cambia la dirección.
+- **Grilla de Instagram**: se agregó `instagram_posts.activo` (y `catalogo_publico` filtra las inactivas).
+- **Banners "secundario" y "promo"**: ahora se muestran (inicio, después de "Las más elegidas"; arriba de /promo). Antes solo existía el hero.
+- **E2E de Configuración** (cambian WhatsApp y comisiones globales): proyectos `config-mobile` y `config-desktop`, que dependen de `mobile` y `desktop` (si algún test de esos falla, Playwright no corre los de configuración).
+
+### Seguridad / robustez (baja)
+- **Imágenes huérfanas**: una imagen subida en un formulario que nunca se guarda queda en Storage (igual que las fotos de productos). Limpieza posible en la fase 8: listar `contenido/` y borrar lo que no esté en ninguna tabla y tenga más de un día.
+- **Varias pestañas**: el contenido lo guarda el último que guarda (una sola admin); la configuración sí detecta otra pestaña (versión) y pide recargar.
+- **Validación de imágenes por cabecera** (no se decodifican), igual que en la 5b.

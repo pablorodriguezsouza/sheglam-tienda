@@ -1,8 +1,152 @@
 ---
-// Fase 5d: plazos de reserva, topes, cuotas, comisiones, WhatsApp, datos bancarios, envíos, emails.
+/**
+ * /admin/configuracion — todo lo operativo de la tienda sin tocar código (preferencia de la dueña): pagos y
+ * precios (con "Recalcular precios de lista"), datos bancarios, WhatsApp, envíos, plazos y topes (isla
+ * Configuracion, cada sección se guarda sola con admin_guardar_configuracion). Abajo, solo lectura: el estado
+ * de las integraciones (si cada variable del servidor está cargada: sí/no, NUNCA su valor), las tareas
+ * automáticas (estado_cron) y los últimos cambios hechos en el panel (admin_eventos).
+ */
+import {
+  CRON_SECRET,
+  MP_ACCESS_TOKEN,
+  MP_WEBHOOK_SECRET,
+  PEDIDOS_HMAC_SECRET,
+  PUBLIC_TURNSTILE_SITE_KEY,
+  RESEND_API_KEY,
+  TURNSTILE_SECRET_KEY,
+} from 'astro:env/server';
 import Admin from '../../layouts/Admin.astro';
-import Proximamente from '../../components/admin/Proximamente.astro';
+import ConfiguracionIsla from '../../components/admin/configuracion/Configuracion';
+import { ConfiguracionSchema, estadoIntegraciones, type Configuracion } from '../../lib/admin/configuracion';
+import { formatearFechaCorta } from '../../lib/admin/resumen';
+import { esWhatsappValido } from '../../lib/whatsapp';
+
+const admin = Astro.locals.admin;
+let datos: Configuracion | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_configuracion');
+  const validado = error ? null : ConfiguracionSchema.safeParse(data);
+  if (validado?.success) datos = validado.data;
+  else {
+    console.error(`admin/configuracion: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const integraciones = estadoIntegraciones({
+  MP_ACCESS_TOKEN,
+  MP_WEBHOOK_SECRET,
+  RESEND_API_KEY,
+  PUBLIC_TURNSTILE_SITE_KEY,
+  TURNSTILE_SECRET_KEY,
+  PEDIDOS_HMAC_SECRET,
+  CRON_SECRET,
+});
+const ENTIDAD: Record<string, string> = {
+  producto: 'Producto',
+  variante: 'Talle/color',
+  imagen: 'Foto',
+  pedido: 'Pedido',
+  banner: 'Banner',
+  anuncio: 'Anuncio',
+  look: 'Look',
+  instagram: 'Instagram',
+  foto_clienta: 'Foto de clienta',
+  guia_talles: 'Guía de talles',
+  coleccion: 'Colección',
+  conjunto: 'Conjunto',
+  categoria: 'Categoría',
+  relaciones: 'Relacionados',
+  cupon: 'Cupón',
+  promo: 'Promo',
+  configuracion: 'Configuración',
+};
 ---
 <Admin titulo="Configuración" seccion="configuracion">
-  <Proximamente descripcion="Acá vas a poder cambiar los plazos de reserva, los envíos, los datos bancarios, el WhatsApp y el resto de la configuración, sin tocar código." />
+  <nav aria-label="Secciones de la configuración" class="mb-6 flex flex-wrap gap-2 text-sm">
+    {
+      [
+        ['pagos', 'Pagos y precios'],
+        ['banco', 'Datos bancarios'],
+        ['whatsapp', 'WhatsApp'],
+        ['envios', 'Envíos'],
+        ['plazos', 'Plazos y topes'],
+        ['integraciones', 'Integraciones'],
+      ].map(([id, texto]) => (
+        <a href={`#${id}`} class="inline-flex min-h-11 items-center rounded-full bg-white px-4 shadow-suave hover:bg-cream">
+          {texto}
+        </a>
+      ))
+    }
+  </nav>
+  {
+    datos ? (
+      <ConfiguracionIsla client:load datos={datos} />
+    ) : (
+      <p role="alert" class="rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar la configuración. Probá de nuevo en un rato.
+      </p>
+    )
+  }
+
+  <section id="integraciones" aria-labelledby="titulo-integraciones" class="mt-6 scroll-mt-20 rounded-lg bg-white p-4 shadow-suave md:p-6" data-integraciones>
+    <h2 id="titulo-integraciones" class="text-2xl">Estado de las integraciones</h2>
+    <p class="mt-1 text-sm text-gris">Solo para mirar: se cargan en Cloudflare (las claves nunca se muestran acá).</p>
+    <ul class="mt-4 divide-y divide-cream">
+      {
+        integraciones.map((i) => (
+          <li class="flex items-start justify-between gap-3 py-2" data-integracion={i.nombre}>
+            <span>
+              <span class="block font-medium">{i.nombre}</span>
+              <span class="block text-sm text-gris">{i.detalle}</span>
+            </span>
+            <span class:list={['shrink-0 rounded-full px-3 py-1 text-sm font-semibold', i.configurada ? 'bg-cream' : 'bg-blush-ink text-white']}>
+              {i.configurada ? 'Sí' : 'No'}
+            </span>
+          </li>
+        ))
+      }
+      {
+        datos && (
+          <li class="flex items-start justify-between gap-3 py-2" data-integracion="whatsapp">
+            <span>
+              <span class="block font-medium">WhatsApp de la tienda</span>
+              <span class="block text-sm text-gris">Sin un número válido, en producción la tienda no toma pedidos.</span>
+            </span>
+            <span class:list={['shrink-0 rounded-full px-3 py-1 text-sm font-semibold', esWhatsappValido(datos.settings.whatsapp) ? 'bg-cream' : 'bg-blush-ink text-white']}>
+              {esWhatsappValido(datos.settings.whatsapp) ? 'Sí' : 'No'}
+            </span>
+          </li>
+        )
+      }
+    </ul>
+    {
+      datos && (
+        <div class="mt-4 rounded-md bg-cream-claro p-3 text-sm" data-cron-config>
+          <p class="font-semibold">Tareas automáticas: {datos.cron.ok ? 'funcionando' : 'con problemas'}</p>
+          {!datos.cron.ok && <p class="mt-1">{datos.cron.mensaje}</p>}
+        </div>
+      )
+    }
+  </section>
+
+  {
+    datos && datos.historial.length > 0 && (
+      <section aria-labelledby="titulo-historial" class="mt-6 rounded-lg bg-white p-4 shadow-suave md:p-6" data-historial-panel>
+        <h2 id="titulo-historial" class="text-2xl">Últimos cambios en el panel</h2>
+        <ul class="mt-3 divide-y divide-cream text-sm">
+          {datos.historial.map((h) => (
+            <li class="flex flex-wrap justify-between gap-2 py-2">
+              <span>
+                <span class="font-medium">{ENTIDAD[h.entidad] ?? h.entidad}</span> · {h.accion.replaceAll('_', ' ')}
+              </span>
+              <span class="text-gris">
+                {formatearFechaCorta(h.created_at)}
+                {h.quien && ` · ${h.quien}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
 </Admin>

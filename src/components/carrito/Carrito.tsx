@@ -13,12 +13,12 @@ import {
   quitar,
   reemplazarVariante,
 } from '../../stores/carrito';
-import { urlWhatsApp } from '../../config/site';
+import { urlWhatsApp } from '../../lib/whatsapp';
 import { MENSAJE_MAX_UNIDADES } from '../../lib/checkout/limites';
 import { formatearPrecio } from '../../lib/formato/moneda';
 import { totalesVistaPrevia, useCupon, useDatosCarrito, type LineaConCantidad } from './useDatosCarrito';
 
-export default function Carrito() {
+export default function Carrito({ whatsapp = null }: { whatsapp?: string | null }) {
   const abierto = useStore($carritoAbierto);
   const dialogo = useRef<HTMLDialogElement>(null);
   const { datos, lineas, items, cargando, error } = useDatosCarrito();
@@ -173,7 +173,7 @@ export default function Carrito() {
                   <p className="text-gris">
                     {errorCupon}{' '}
                     {/* La vista previa respondió 429: igual hay salida (se valida al confirmar, o por WhatsApp). */}
-                    <a href={urlWhatsApp()} target="_blank" rel="noopener" className="underline" data-whatsapp-cupon>
+                    <a href={whatsapp ? urlWhatsApp(whatsapp) : '/'} target="_blank" rel="noopener" className="underline" data-whatsapp-cupon>
                       ¿Dudas? Escribinos por WhatsApp<span className="solo-lectores"> (abre en una pestaña nueva)</span>
                     </a>
                   </p>

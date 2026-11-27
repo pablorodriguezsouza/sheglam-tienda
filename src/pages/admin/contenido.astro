@@ -1,8 +1,59 @@
 ---
-// Fase 5d: banners, anuncios, shop the look, Instagram, "Ustedes", guías de talles, colecciones, cupones.
+/**
+ * /admin/contenido — las secciones del contenido de la tienda (banners, anuncios, shop the look, Instagram,
+ * "Ustedes", guías de talles, colecciones, conjuntos, categorías, relacionados, cupones y promos), con cuántos
+ * hay en cada una (admin_contenido_resumen con el JWT de la admin). Cada una abre /admin/contenido/<sección>.
+ */
 import Admin from '../../layouts/Admin.astro';
-import Proximamente from '../../components/admin/Proximamente.astro';
+import { ResumenContenidoSchema, SECCIONES } from '../../lib/admin/contenido';
+
+const admin = Astro.locals.admin;
+let cantidades: Record<string, number> | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_contenido_resumen');
+  const validado = error ? null : ResumenContenidoSchema.safeParse(data);
+  if (validado?.success) cantidades = validado.data;
+  else {
+    console.error(`admin/contenido: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const grupos = [
+  { titulo: 'Portada y vidriera', secciones: ['banners', 'anuncios', 'looks', 'instagram', 'ustedes'] },
+  { titulo: 'Catálogo', secciones: ['categorias', 'colecciones', 'conjuntos', 'relacionados', 'guias'] },
+  { titulo: 'Descuentos', secciones: ['cupones', 'promos'] },
+] as const;
 ---
 <Admin titulo="Contenido" seccion="contenido">
-  <Proximamente descripcion="Acá vas a cambiar los banners, los anuncios, las colecciones y los cupones de la tienda." />
+  <p class="text-gris">Lo que se ve en la tienda además de los productos. Los cambios se ven enseguida (en producción, en menos de medio minuto).</p>
+  {
+    !cantidades && (
+      <p role="alert" class="mt-4 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar el contenido. Probá de nuevo en un rato.
+      </p>
+    )
+  }
+  {
+    grupos.map((g, i) => (
+      <section class="mt-6" aria-labelledby={`grupo-${String(i)}`}>
+        <h2 id={`grupo-${String(i)}`} class="text-xl">{g.titulo}</h2>
+        <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+          {g.secciones.map((id) => {
+            const s = SECCIONES[id];
+            return (
+              <li>
+                <a href={`/admin/contenido/${id}`} class="flex min-h-20 flex-col justify-center rounded-lg bg-white p-4 shadow-suave hover:bg-cream-claro" data-seccion-contenido={id}>
+                  <span class="flex items-center justify-between gap-2 font-semibold">
+                    {s.titulo}
+                    {cantidades && <span class="rounded-full bg-cream px-2 py-0.5 text-sm">{cantidades[id] ?? 0}</span>}
+                  </span>
+                  <span class="mt-1 text-sm text-gris">{s.descripcion}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))
+  }
 </Admin>

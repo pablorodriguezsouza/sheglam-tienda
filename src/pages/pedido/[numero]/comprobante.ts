@@ -25,7 +25,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies, locals }) 
     return rechazar(rechazo.status, rechazo.status === 413 ? 'El archivo pesa más de 5 MB' : rechazo.motivo);
   }
 
-  const servidor = crearServidorPedidos('comprobante', url);
+  const servidor = await crearServidorPedidos('comprobante', url);
   if (!servidor) {
     return rechazar(503, 'No pudimos subir el comprobante. Probá de nuevo o mandalo por WhatsApp.');
   }
@@ -41,6 +41,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies, locals }) 
     {
       repo: servidor.repo,
       secreto: servidor.secreto,
+      whatsapp: servidor.whatsapp,
       ip: ipDe(request),
       // Aviso a la admin de cada comprobante (si está settings.email_avisos_admin).
       email: crearEnviadorResend(RESEND_API_KEY),

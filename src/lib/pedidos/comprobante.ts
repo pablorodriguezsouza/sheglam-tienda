@@ -34,7 +34,7 @@ import {
 import type { EnviadorEmail } from '../email/resend';
 import { parsearNumeroPedido } from '../formato/numeroPedido';
 import { avisarComprobanteSubido } from './avisos';
-import { WHATSAPP_TIENDA } from './http';
+import { WHATSAPP_RESPALDO } from './http';
 import type { RepositorioPedidos, ResultadoRegistrarComprobante } from './repositorio';
 import {
   TOKEN_VALIDO,
@@ -98,13 +98,15 @@ export interface DepsComprobante {
   email?: EnviadorEmail | null | undefined;
   /** Origen absoluto del sitio (link al panel en el aviso). */
   origen?: string | undefined;
+  /** Link de WhatsApp de la tienda (settings) para los 429; si falta, el respaldo de desarrollo. */
+  whatsapp?: string | undefined;
   /** ctx.waitUntil (el aviso sigue después de responder). */
   enSegundoPlano?: ((tarea: Promise<unknown>) => void) | undefined;
 }
 
 const rechazo = (status: number, motivo: string): RespuestaComprobante => ({ status, cuerpo: { ok: false, motivo } });
 /** Todo 429 trae el link de WhatsApp de la tienda (la clienta nunca queda sin salida). */
-const limite = (motivo: string): RespuestaComprobante => ({ status: 429, cuerpo: { ok: false, motivo, whatsapp: WHATSAPP_TIENDA } });
+const limite = (motivo: string, whatsapp = WHATSAPP_RESPALDO): RespuestaComprobante => ({ status: 429, cuerpo: { ok: false, motivo, whatsapp } });
 
 const NO_ENCONTRADO = rechazo(404, 'No encontramos el pedido. Abrí el link que te dimos al confirmar la compra.');
 const YA_NO_NECESITA = rechazo(409, 'Este pedido ya no necesita comprobante');
@@ -113,7 +115,6 @@ const SIN_LUGAR = rechazo(
   `Ya subiste ${String(MAX_COMPROBANTES)} comprobantes para este pedido. Si necesitás cambiarlo, mandalo por WhatsApp 🤎`,
 );
 const MUY_GRANDE = rechazo(413, 'El archivo pesa más de 5 MB. Probá con una captura de pantalla.');
-const SIN_PRESUPUESTO = limite(MENSAJE_PRESUPUESTO_BYTES);
 const ERROR_SUBIDA = rechazo(500, 'No pudimos subir el comprobante. Probá de nuevo o mandalo por WhatsApp.');
 
 /** Por qué este pedido no admite (más) comprobantes, o null si sí. */
@@ -144,7 +145,7 @@ export async function procesarComprobante(
     if (deps.ip !== undefined) {
       claves = await clavesServidor(deps.secreto);
       const espera = await repo.limitarTasas(await limitesPorIp(claves, 'comprobante', deps.ip, LIMITES_IP.comprobante, 'individual'));
-      if (espera > 0) return limite(mensajeMuchosIntentos(espera));
+      if (espera > 0) return limite(mensajeMuchosIntentos(espera), deps.whatsapp);
     }
     /** Clave HMAC del presupuesto de bytes (conexión individual): se arma con el pedido ya identificado. */
     const presupuesto: { clave: string | null } = { clave: null };
@@ -172,7 +173,7 @@ export async function procesarComprobante(
       const motivo = noAdmite(pedido);
       if (motivo) return motivo;
       // Presupuesto de bytes del día: si ya no queda nada, ni se lee el cuerpo (hasta 5 MB).
-      if (!(await entranBytes(0))) return SIN_PRESUPUESTO;
+      if (!(await entranBytes(0))) return limite(MENSAJE_PRESUPUESTO_BYTES, deps.whatsapp);
     }
 
     // 3) El cuerpo, acotado.
@@ -202,7 +203,7 @@ export async function procesarComprobante(
     const tipo = detectarTipoArchivo(bytes);
     if (!tipo) return rechazo(415, 'Subí una foto (JPG, PNG o WebP) o un PDF');
     // Si no entra en el presupuesto del día, ni se sube (solo se mira: se descuenta al registrarlo).
-    if (!(await entranBytes(bytes.byteLength))) return SIN_PRESUPUESTO;
+    if (!(await entranBytes(bytes.byteLength))) return limite(MENSAJE_PRESUPUESTO_BYTES, deps.whatsapp);
 
     // 6) Subir, registrar (y descontar los bytes, en la misma transacción) y limpiar.
     const path = `pedidos/${String(numero)}/${crypto.randomUUID()}.${tipo.ext}`;
@@ -223,7 +224,7 @@ export async function procesarComprobante(
     if (!registro.ok) {
       // No quedó registrado: no se descontó nada; se borra lo subido.
       await borrarSinFallar(repo, path);
-      if (registro.error === 'bytes') return SIN_PRESUPUESTO;
+      if (registro.error === 'bytes') return limite(MENSAJE_PRESUPUESTO_BYTES, deps.whatsapp);
       return registro.error === 'limite' ? SIN_LUGAR : YA_NO_NECESITA;
     }
     await avisarComprobanteSubido(deps, {

@@ -10,9 +10,11 @@ interface Props {
   pedido: PedidoCliente;
   /** ?cancelacion=… que deja POST /pedido/[numero]/cancelar (solo se muestra si coincide con el estado). */
   cancelacion?: string | null;
+  /** WhatsApp de la tienda ya resuelto (settings.whatsapp: whatsappTienda()). null = no se ofrece. */
+  whatsapp?: string | null;
 }
 // El token NO va en el HTML: la subida del comprobante y la cancelación usan la cookie HttpOnly del pedido.
-const { pedido: p, cancelacion = null } = Astro.props;
+const { pedido: p, cancelacion = null, whatsapp: numeroWhatsapp = null } = Astro.props;
 
 const pendiente = p.estado === 'pendiente_pago';
 const esTransferencia = p.metodoPago === 'transferencia';
@@ -20,7 +22,7 @@ const esTransferencia = p.metodoPago === 'transferencia';
 // (y si no hubiera ninguno que se vea, "¡Gracias!" a secas).
 const saludo = saludoGracias(p.nombre);
 const cancelable = puedeCancelarCliente(p);
-const urlWhatsAppSimple = p.whatsapp ? `https://wa.me/${p.whatsapp}` : null;
+const urlWhatsAppSimple = numeroWhatsapp ? `https://wa.me/${numeroWhatsapp}` : null;
 const avisoCancelacion =
   cancelacion === 'ok' && p.estado === 'cancelado'
     ? 'Listo: cancelamos el pedido y liberamos los productos reservados. Si fue un error, escribinos por WhatsApp 🤎'
@@ -41,7 +43,7 @@ const envioTexto = {
 const mensajeWhatsApp = esTransferencia
   ? `¡Hola! Te mando el comprobante del pedido ${p.numero}. Soy ${p.nombre}, total ${formatearPrecio(p.total)} 🤎`
   : `¡Hola! Hice el pedido ${p.numero} (${p.nombre}, total ${formatearPrecio(p.total)}) para pagar en efectivo. ¿Coordinamos? 🤎`;
-const urlWhatsApp = p.whatsapp ? `https://wa.me/${p.whatsapp}?text=${encodeURIComponent(mensajeWhatsApp)}` : null;
+const urlWhatsApp = numeroWhatsapp ? `https://wa.me/${numeroWhatsapp}?text=${encodeURIComponent(mensajeWhatsApp)}` : null;
 
 const datosBancarios = p.datosBancarios
   ? [

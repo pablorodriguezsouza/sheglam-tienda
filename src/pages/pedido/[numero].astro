@@ -2,10 +2,11 @@
 import Tienda from '../../layouts/Tienda.astro';
 import AbriendoPedido from '../../components/pedido/AbriendoPedido.astro';
 import ConfirmacionPedido from '../../components/pedido/ConfirmacionPedido.astro';
-import { site } from '../../config/site';
 import { parsearNumeroPedido } from '../../lib/formato/numeroPedido';
 import { nombreCookiePedido, obtenerPedidoCliente, opcionesCookiePedido, rutaPedido } from '../../lib/pedidos/consulta';
 import { crearRepositorioSupabase, entornoPedidosPermitido } from '../../lib/pedidos/repositorio-supabase';
+import { whatsappTienda } from '../../lib/catalogo/whatsapp-tienda';
+import { WHATSAPP_PLACEHOLDER } from '../../lib/whatsapp';
 
 export const prerender = false;
 
@@ -44,18 +45,20 @@ const pedido = await obtenerPedidoCliente(String(numero), Astro.cookies.get(cook
 // pantalla mínima (404: no dice si el pedido existe) con un script que canjea el token por la cookie.
 if (!pedido) Astro.response.status = 404;
 const cancelacion = Astro.url.searchParams.get('cancelacion');
+// El WhatsApp único de la tienda (settings; en desarrollo, el de respaldo).
+const whatsapp = await whatsappTienda();
 ---
 {
   pedido ? (
     <Tienda titulo={`Pedido ${pedido.numero}`} noIndexar>
       <div class="contenedor py-8 md:py-12">
-        <ConfirmacionPedido pedido={pedido} cancelacion={cancelacion} />
+        <ConfirmacionPedido pedido={pedido} cancelacion={cancelacion} whatsapp={whatsapp} />
       </div>
     </Tienda>
   ) : (
     <Tienda titulo="Tu pedido" noIndexar>
       <div class="contenedor py-16 md:py-24">
-        <AbriendoPedido ruta={rutaPedido(numero)} whatsapp={site.whatsapp} />
+        <AbriendoPedido ruta={rutaPedido(numero)} whatsapp={whatsapp ?? WHATSAPP_PLACEHOLDER} />
       </div>
     </Tienda>
   )

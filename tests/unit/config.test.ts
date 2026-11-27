@@ -165,18 +165,20 @@ describe('/checkout: ¿se ofrece el formulario?', () => {
   });
 });
 
-describe('B7: WhatsApp de ejemplo en los 429 (site.whatsapp)', () => {
-  it('en producción, el número de ejemplo falla cerrado (503 + error en el log); el real o en desarrollo, no', () => {
+describe('B7: WhatsApp de la tienda en los 429 (settings.whatsapp, el único)', () => {
+  it('en producción, sin número, con el de ejemplo o uno inválido falla cerrado (503 + error en el log); el real o en desarrollo, no', () => {
     expect(WHATSAPP_PLACEHOLDER).toBe('59800000000');
-    expect(errorWhatsappTienda({ produccion: true, whatsapp: WHATSAPP_PLACEHOLDER })).toMatch(/site\.whatsapp.*número de ejemplo 59800000000.*503/);
-    expect(errorWhatsappTienda({ produccion: true, whatsapp: ` ${WHATSAPP_PLACEHOLDER} ` })).not.toBeNull();
+    for (const malo of [null, WHATSAPP_PLACEHOLDER, ` ${WHATSAPP_PLACEHOLDER} `, '5989912345', '099123456']) {
+      expect(errorWhatsappTienda({ produccion: true, whatsapp: malo }), String(malo)).toMatch(/settings.whatsapp.*503.*Configuración/);
+    }
     expect(errorWhatsappTienda({ produccion: true, whatsapp: '59899123456' })).toBeNull();
     expect(errorWhatsappTienda({ produccion: false, whatsapp: WHATSAPP_PLACEHOLDER })).toBeNull();
+    expect(errorWhatsappTienda({ produccion: false, whatsapp: null })).toBeNull();
     // /checkout tampoco se ofrece (junta el error con los demás).
     const completo = { hmacSecret: SECRETO, turnstileSiteKey: 'site', turnstileSecreto: 'sec' };
-    expect(disponibilidadCheckout({ produccion: true, ...completo, whatsapp: WHATSAPP_PLACEHOLDER })).toEqual({
+    expect(disponibilidadCheckout({ produccion: true, ...completo, whatsapp: null })).toEqual({
       ok: false,
-      errores: [expect.stringMatching(/site\.whatsapp/)],
+      errores: [expect.stringMatching(/settings.whatsapp/)],
     });
     expect(disponibilidadCheckout({ produccion: true, ...completo, whatsapp: '59899123456' })).toEqual({ ok: true, turnstileSiteKey: 'site' });
     expect(disponibilidadCheckout({ produccion: false, whatsapp: WHATSAPP_PLACEHOLDER })).toEqual({ ok: true, turnstileSiteKey: null });

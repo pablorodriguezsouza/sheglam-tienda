@@ -22,7 +22,7 @@ import { ValidarCuponSchema, type ValidarCuponRespuesta } from '../checkout/cont
 import { LIMITES_IP, MAX_CUPONES_FALLIDOS_HORA } from '../checkout/limites';
 import type { EnviadorEmail } from '../email/resend';
 import { avisarAlerta } from './avisos';
-import { WHATSAPP_TIENDA } from './http';
+import { WHATSAPP_RESPALDO } from './http';
 import type { RepositorioPedidos } from './repositorio';
 import { clavesServidor, describirError, limitesPorIp } from './seguridad';
 
@@ -46,6 +46,8 @@ export async function validarCuponPreview(
     repo: RepositorioPedidos;
     ip: string;
     secreto: string;
+    /** Link de WhatsApp de la tienda (settings) para los 429; si falta, el respaldo de desarrollo. */
+    whatsapp?: string | undefined;
     /** Para tests: tope global de validaciones fallidas por hora. */
     maxFallidosHora?: number | undefined;
     /** Para el email de alerta a la admin (si además está settings.email_avisos_admin). */
@@ -63,7 +65,7 @@ export async function validarCuponPreview(
     const claves = await clavesServidor(deps.secreto);
     const espera = await deps.repo.limitarTasas(await limitesPorIp(claves, 'cupon', deps.ip, LIMITES_IP.cupon));
     if (espera > 0) {
-      return { status: 429, cuerpo: { ok: false, error: 'limite', reintentarEnSegundos: espera, whatsapp: WHATSAPP_TIENDA } };
+      return { status: 429, cuerpo: { ok: false, error: 'limite', reintentarEnSegundos: espera, whatsapp: deps.whatsapp ?? WHATSAPP_RESPALDO } };
     }
 
     const resultado = await deps.repo.validarCupon(parseo.data.codigo, deps.maxFallidosHora ?? MAX_CUPONES_FALLIDOS_HORA);
@@ -74,7 +76,7 @@ export async function validarCuponPreview(
       await avisarAlerta(deps, 'alerta-cupones');
       return {
         status: 429,
-        cuerpo: { ok: false, error: 'limite_global', reintentarEnSegundos: ESPERA_CUPONES_GLOBAL_SEGUNDOS, whatsapp: WHATSAPP_TIENDA },
+        cuerpo: { ok: false, error: 'limite_global', reintentarEnSegundos: ESPERA_CUPONES_GLOBAL_SEGUNDOS, whatsapp: deps.whatsapp ?? WHATSAPP_RESPALDO },
       };
     }
     return { status: 200, cuerpo: resultado };

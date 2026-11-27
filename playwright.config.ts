@@ -10,6 +10,9 @@ const MP_FALSO = {
   secretoWebhook: 'e2e-secreto-del-webhook-de-mercado-pago',
 };
 
+/** Tests que cambian la configuración global (proyectos config-*). */
+const CONFIG_GLOBAL = /admin-configuracion\.spec\.ts/;
+
 /** El sitio corre contra un "Supabase" local (PGlite + RPC + storage) sin Docker. */
 const ENTORNO_LOCAL = {
   PUBLIC_SUPABASE_URL: `http://localhost:${PUERTO_SUPABASE}`,
@@ -41,8 +44,12 @@ export default defineConfig({
     locale: 'es-UY',
   },
   projects: [
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: CONFIG_GLOBAL },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testIgnore: CONFIG_GLOBAL },
+    // Cambian la configuración GLOBAL de la tienda (WhatsApp, comisiones, precios de lista): corren al final,
+    // solas y una detrás de la otra, para no cambiarle los precios ni el WhatsApp a los demás tests.
+    { name: 'config-mobile', use: { ...devices['Pixel 7'] }, testMatch: CONFIG_GLOBAL, dependencies: ['mobile', 'desktop'] },
+    { name: 'config-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testMatch: CONFIG_GLOBAL, dependencies: ['config-mobile'] },
   ],
   // reuseExistingServer: false en los dos: un `npm run dev` o un Supabase local que ya estén corriendo
   // pueden apuntar a otra base (o no tener /__test/*), y los tests escribirían ahí. Si el puerto está

@@ -2,13 +2,16 @@
 import Tienda from '../layouts/Tienda.astro';
 import Listado from '../components/listado/Listado.astro';
 import Migas from '../components/ui/Migas.astro';
+import BannerContenido from '../components/layout/BannerContenido.astro';
 import { obtenerCatalogo } from '../lib/catalogo/fuente';
 import { productosEnPromo, textoPromo, urlCategoria } from '../lib/catalogo/consultas';
 
 const catalogo = await obtenerCatalogo();
 const promos = catalogo.promociones;
+const banners = catalogo.banners.filter((b) => b.ubicacion === 'promo');
 ---
 <Tienda titulo="Promo" descripcion="Promos de SHE GLAM: 2x en tops y shorts, precios especiales y más.">
+  {banners.map((b) => <BannerContenido banner={b} />)}
   <div class="contenedor py-6 md:py-10">
     <Migas items={[{ nombre: 'Promo' }]} />
     <h1 class="mb-4 mt-3 text-4xl">Promo 💘</h1>

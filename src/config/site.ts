@@ -8,9 +8,8 @@ export const site = {
   descripcion: 'Tu ropa deportiva favorita ⭐ Conjuntos, tops, calzas, shorts y chaquetas. Envíos a todo Uruguay.',
   locale: 'es-UY',
   instagram: 'https://www.instagram.com/sheglam.uy/',
-  // TODO(marca): número real, formato internacional sin "+" ni espacios (ej. 59899123456). En producción,
-  // con este número de ejemplo los endpoints de pedidos responden 503 (errorWhatsappTienda, B7).
-  // TODO(fase 5): unificar con settings.whatsapp.
+  // Solo RESPALDO DE DESARROLLO: el WhatsApp de la tienda es settings.whatsapp (panel → Configuración;
+  // src/lib/whatsapp.ts). En producción este número no se usa nunca.
   whatsapp: '59800000000',
   // TODO(marca): email de atención.
   email: 'hola@sheglam.uy',
@@ -65,8 +64,3 @@ export const enlacesFooter = {
     { nombre: 'Privacidad', href: '/privacidad' },
   ],
 } as const;
-
-export function urlWhatsApp(mensaje?: string): string {
-  const base = `https://wa.me/${site.whatsapp}`;
-  return mensaje ? `${base}?text=${encodeURIComponent(mensaje)}` : base;
-}

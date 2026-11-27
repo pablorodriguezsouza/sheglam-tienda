@@ -18,9 +18,10 @@ import {
   SUPABASE_SERVICE_ROLE_KEY,
   TURNSTILE_SECRET_KEY,
 } from 'astro:env/server';
-import { site } from '../../config/site';
 import { crearClienteMercadoPago, type ClienteMercadoPago } from '../mercadopago/api';
 import { resolverMercadoPago } from '../mercadopago/config';
+import { whatsappTienda } from '../catalogo/whatsapp-tienda';
+import { urlWhatsApp } from '../whatsapp';
 import {
   disponibilidadCheckout,
   errorEntornoPedidos,
@@ -47,6 +48,8 @@ export interface ServidorPedidos {
   repo: RepositorioPedidos;
   /** Secreto del que se derivan (HKDF) las claves HMAC de rate limit, tokens e idempotencia. */
   secreto: string;
+  /** Link de WhatsApp de la tienda (settings.whatsapp) para los 429: pasarlo en deps.whatsapp. */
+  whatsapp: string;
 }
 
 /**
@@ -77,7 +80,7 @@ export function crearRepositorioSupabase(origen: string, url: URL): RepositorioP
  * si falta Supabase o, en producción, PEDIDOS_HMAC_SECRET: el endpoint responde 503. `origen` identifica
  * el endpoint en el log; `url` es la de la request.
  */
-export function crearServidorPedidos(origen: string, url: URL): ServidorPedidos | null {
+export async function crearServidorPedidos(origen: string, url: URL): Promise<ServidorPedidos | null> {
   if (!entornoPedidosPermitido(origen, url)) return null;
   const repo = crearRepositorioSupabase(origen, url);
   if (!repo) {
@@ -93,14 +96,15 @@ export function crearServidorPedidos(origen: string, url: URL): ServidorPedidos 
     console.error(`${origen}: ${secreto.error}`);
     return null;
   }
-  // B7: el WhatsApp que acompaña a todo 429. TODO(fase 5): unificar con settings.whatsapp.
-  const whatsapp = errorWhatsappTienda({ produccion: import.meta.env.PROD, whatsapp: site.whatsapp });
-  if (whatsapp) {
-    console.error(`${origen}: ${whatsapp}`);
+  // B7: el WhatsApp que acompaña a todo 429 es el de settings (en producción, sin uno válido: 503).
+  const numero = await whatsappTienda();
+  const errorWhatsapp = errorWhatsappTienda({ produccion: import.meta.env.PROD, whatsapp: numero });
+  if (errorWhatsapp || !numero) {
+    console.error(`${origen}: ${errorWhatsapp ?? 'no hay WhatsApp de la tienda'}`);
     return null;
   }
   avisarUnaVez(origen, secreto.aviso);
-  return { repo, secreto: secreto.secreto };
+  return { repo, secreto: secreto.secreto, whatsapp: urlWhatsApp(numero) };
 }
 
 /** Turnstile del checkout. ok:false (y error en el log) si en producción falta alguna clave. */
@@ -115,8 +119,11 @@ export function turnstileServidor(origen: string): TurnstileResuelto {
   return turnstile;
 }
 
-/** Para /checkout: ¿se muestra el formulario? (y con qué site key de Turnstile, leída en runtime). */
-export function disponibilidadCheckoutServidor(origen: string, url: URL): DisponibilidadCheckout {
+/**
+ * Para /checkout: ¿se muestra el formulario? (y con qué site key de Turnstile, leída en runtime). `whatsapp`:
+ * el de la tienda ya resuelto (whatsappTienda()).
+ */
+export function disponibilidadCheckoutServidor(origen: string, url: URL, whatsapp: string | null): DisponibilidadCheckout {
   const disponibilidad = disponibilidadCheckout({
     produccion: import.meta.env.PROD,
     hostname: url.hostname,
@@ -124,7 +131,7 @@ export function disponibilidadCheckoutServidor(origen: string, url: URL): Dispon
     serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
     turnstileSiteKey: PUBLIC_TURNSTILE_SITE_KEY,
     turnstileSecreto: TURNSTILE_SECRET_KEY,
-    whatsapp: site.whatsapp,
+    whatsapp,
   });
   if (!disponibilidad.ok) for (const error of disponibilidad.errores) console.error(`${origen}: ${error}`);
   return disponibilidad;

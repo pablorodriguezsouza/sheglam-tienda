@@ -68,7 +68,7 @@ import { normalizarCedula, normalizarTelefonoUY } from '../validacion/uruguay';
 import { avisarAlerta, avisarCuotaEmails } from './avisos';
 import { rutaPedido, urlPedidoConToken } from './consulta';
 import { camposFaltantesEnvio, resolverEnvio, type DatosEnvioPedido } from './envio';
-import { WHATSAPP_TIENDA } from './http';
+import { WHATSAPP_RESPALDO } from './http';
 import type { DatosCheckout, ItemPedidoNuevo, PedidoNuevo, RepositorioPedidos } from './repositorio';
 import {
   claveTasaIndividual,
@@ -92,6 +92,8 @@ export interface DepsCheckout {
   ip: string;
   /** Secreto del servidor (PEDIDOS_HMAC_SECRET): de acá salen, con HKDF, las claves HMAC. */
   secreto: string;
+  /** Link de WhatsApp de la tienda (settings) para los 429; si falta, el respaldo de desarrollo. */
+  whatsapp?: string | undefined;
   /** Si está, se exige un token de Turnstile válido antes de tocar el stock. */
   turnstile?: ConfigTurnstile | null | undefined;
   /** Host de la request ('sheglam.uy'): Turnstile exige que el token sea de este sitio. */
@@ -174,9 +176,9 @@ const errorTurnstile = (): RespuestaCheckout => ({
   cuerpo: { ok: false, error: 'turnstile', motivo: MENSAJE_TURNSTILE },
 });
 
-const limite = (reintentarEnSegundos: number): RespuestaCheckout => ({
+const limite = (reintentarEnSegundos: number, whatsapp = WHATSAPP_RESPALDO): RespuestaCheckout => ({
   status: 429,
-  cuerpo: { ok: false, error: 'limite', reintentarEnSegundos, whatsapp: WHATSAPP_TIENDA },
+  cuerpo: { ok: false, error: 'limite', reintentarEnSegundos, whatsapp },
 });
 
 /** El cupón no sirve (o la conexión ya probó demasiados): el MISMO mensaje, no revela si el código existe. */
@@ -441,7 +443,7 @@ export async function crearPedidoCheckout(
   //    Los niveles amplios NO cuentan acá: diez IPs de un /24 con tokens basura no bloquean a su red.
   if (deps.turnstile && s.turnstile) {
     const esperaTurnstile = await antesDeSiteverify(deps, claves);
-    if (esperaTurnstile > 0) return no(limite(esperaTurnstile));
+    if (esperaTurnstile > 0) return no(limite(esperaTurnstile, deps.whatsapp));
     const verificado = await verificarTurnstile(s.turnstile, { ip: deps.ip, hostname: deps.hostname ?? '' }, deps.turnstile);
     if (!verificado) return no(errorTurnstile());
   }
@@ -450,7 +452,7 @@ export async function crearPedidoCheckout(
   //    corta en el primero bloqueado (sin contar los demás; a un nivel amplio bloqueado no le suma). Claves
   //    con HMAC: la IP no queda en claro ni es reversible.
   const espera = await deps.repo.limitarTasas(await limitesPorIp(claves, 'checkout', deps.ip, LIMITES_IP.checkout));
-  if (espera > 0) return no(limite(espera));
+  if (espera > 0) return no(limite(espera, deps.whatsapp));
 
   // 5) Cupón (B3: el checkout no es un oráculo de códigos). Si esta conexión ya probó demasiados cupones que
   //    no sirven, el 422 genérico SIN validar el código (aunque sea bueno).
@@ -547,7 +549,7 @@ export async function crearPedidoCheckout(
       case 'pendientes':
         return no({
           status: 429,
-          cuerpo: { ok: false, error: 'pendientes', motivo: MENSAJE_PENDIENTES_CONEXION, whatsapp: WHATSAPP_TIENDA },
+          cuerpo: { ok: false, error: 'pendientes', motivo: MENSAJE_PENDIENTES_CONEXION, whatsapp: deps.whatsapp ?? WHATSAPP_RESPALDO },
         });
       case 'idempotencia':
         return no(conflictoIdempotencia());

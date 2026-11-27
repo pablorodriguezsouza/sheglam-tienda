@@ -4,6 +4,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ANCHOS_FOTO, type AnchoFoto, type TipoFoto } from './imagenes';
+import { BUCKET_CONTENIDO, PATH_CONTENIDO } from './contenido';
 import { BUCKET_PRODUCTOS, PATH_FOTO, archivosDeFoto } from './productos';
 
 /** Un año: cada foto tiene un path nuevo (uuid), nunca se reemplaza. */
@@ -18,12 +19,21 @@ export async function borrarFotos(supabase: SupabaseClient, paths: readonly stri
   if (error) console.error(`${origen}: no se pudieron borrar ${String(archivos.length)} archivos de fotos (${error.message})`);
 }
 
-/** Sube los 3 tamaños de una foto ya validada. Si falla alguno, borra los que se subieron. */
+/** Imágenes del contenido (bucket "contenido", fase 5d): los 3 tamaños de cada una. Best effort. */
+export async function borrarImagenesContenido(supabase: SupabaseClient, paths: readonly string[], origen: string): Promise<void> {
+  const archivos = paths.filter((p) => PATH_CONTENIDO.test(p)).flatMap((p) => archivosDeFoto(p));
+  if (archivos.length === 0) return;
+  const { error } = await supabase.storage.from(BUCKET_CONTENIDO).remove(archivos);
+  if (error) console.error(`${origen}: no se pudieron borrar ${String(archivos.length)} archivos de contenido (${error.message})`);
+}
+
+/** Sube los 3 tamaños de una foto ya validada (al bucket de productos o de contenido). Si falla alguno, borra los que se subieron. */
 export async function subirFoto(
   supabase: SupabaseClient,
   path: string,
   archivos: readonly { ancho: AnchoFoto; bytes: Uint8Array; tipo: TipoFoto }[],
   origen: string,
+  bucket: string = BUCKET_PRODUCTOS,
 ): Promise<{ ok: true } | { ok: false; status: 403 | 503 }> {
   const subidos: string[] = [];
   for (const ancho of ANCHOS_FOTO) {
@@ -31,11 +41,11 @@ export async function subirFoto(
     if (!archivo) return { ok: false, status: 503 };
     const nombre = `${path}-${String(ancho)}.webp`;
     const { error } = await supabase.storage
-      .from(BUCKET_PRODUCTOS)
+      .from(bucket)
       .upload(nombre, archivo.bytes, { contentType: archivo.tipo, upsert: false, cacheControl: CACHE_FOTOS });
     if (error) {
       console.error(`${origen}: falló la subida de ${nombre} (${error.message})`);
-      if (subidos.length > 0) await supabase.storage.from(BUCKET_PRODUCTOS).remove(subidos);
+      if (subidos.length > 0) await supabase.storage.from(bucket).remove(subidos);
       const status = 'statusCode' in error && String(error.statusCode) === '403' ? 403 : 503;
       return { ok: false, status };
     }

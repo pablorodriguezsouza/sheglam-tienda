@@ -53,7 +53,7 @@ import { obtenerPedidoCliente, rutaPedido } from '../../src/lib/pedidos/consulta
 import { ESPERA_CUPONES_GLOBAL_SEGUNDOS, validarCuponPreview } from '../../src/lib/pedidos/cupones';
 import { costoEnvio, resolverEnvio } from '../../src/lib/pedidos/envio';
 import {
-  WHATSAPP_TIENDA,
+  WHATSAPP_RESPALDO,
   enSegundoPlanoDe,
   ipDe,
   leerCuerpoAcotado,
@@ -328,7 +328,7 @@ describe('M1 / M2: pedidos esperando el pago por conexión (solo rechaza la cone
   const pedir = (ip: string, cambios: Partial<Solicitud> = {}) =>
     procesarCheckout(solicitud([{ varianteId: calzaId, cantidad: 1 }], 1591, cambios), deps({ ip }));
   // M1 (c): todo 429 trae el link de WhatsApp de la tienda.
-  const bloqueado = { status: 429, cuerpo: { ok: false, error: 'pendientes', motivo: MENSAJE_PENDIENTES_CONEXION, whatsapp: WHATSAPP_TIENDA } };
+  const bloqueado = { status: 429, cuerpo: { ok: false, error: 'pendientes', motivo: MENSAJE_PENDIENTES_CONEXION, whatsapp: WHATSAPP_RESPALDO } };
   let calzaId = '';
   const [v6_64, v6_56, v6_48] = NIVELES_IP.ipv6.map((n) => n.maxPendientes) as [number, number, number];
   const [v4_32, v4_24] = NIVELES_IP.ipv4.map((n) => n.maxPendientes) as [number, number];
@@ -971,7 +971,7 @@ describe('B3: el checkout no es un oráculo de cupones', () => {
     // …y la vista previa, que comparte el contador, corta.
     expect(await validarCuponPreview({ codigo: 'BIENVENIDA10' }, { repo, ip: ipNueva(), secreto: SECRETO_TEST, maxFallidosHora: maxCuponesFallidosHora })).toMatchObject({
       status: 429,
-      cuerpo: { error: 'limite_global', whatsapp: WHATSAPP_TIENDA },
+      cuerpo: { error: 'limite_global', whatsapp: WHATSAPP_RESPALDO },
     });
   });
 });
@@ -1263,7 +1263,7 @@ describe('M1 / B2 / #1: rate limit de intentos por IP (jerárquico)', () => {
     for (let i = 0; i < 300; i++) {
       const r = await intento(ella, calza);
       expect(r.status).toBe(429);
-      expect(r.cuerpo).toMatchObject({ error: 'limite', whatsapp: WHATSAPP_TIENDA }); // M1 (c)
+      expect(r.cuerpo).toMatchObject({ error: 'limite', whatsapp: WHATSAPP_RESPALDO }); // M1 (c)
     }
     // Todo lo sumó SU conexión; el /24 no creció (antes llegaba a 600 y quedaba bloqueado otra ventana más).
     expect(await contador(k24)).toBe(v4_24.maxIntentos);
@@ -1441,7 +1441,7 @@ describe('A1 / #3 / B1 / B5: Cloudflare Turnstile', () => {
     for (let i = 0; i < max['v6-64']; i++) expect(await intento(`2001:db8:7e57:1::${(i + 1).toString(16)}`)).toEqual(esperado);
     expect(rechazo.llamadas).toHaveLength(max['v6-64']);
     const r = await intento('2001:db8:7e57:1::ffff');
-    expect(r).toEqual({ status: 429, cuerpo: { ok: false, error: 'limite', reintentarEnSegundos: expect.any(Number), whatsapp: WHATSAPP_TIENDA } });
+    expect(r).toEqual({ status: 429, cuerpo: { ok: false, error: 'limite', reintentarEnSegundos: expect.any(Number), whatsapp: WHATSAPP_RESPALDO } });
     expect(rechazo.llamadas).toHaveLength(max['v6-64']);
     // Otras conexiones del mismo /56 (y /48): cada una con su propio contador; los tokens basura no suman en la red.
     for (let i = 2; i < 30; i++) expect(await intento(`2001:db8:7e57:${i.toString(16)}::1`)).toEqual(esperado);
@@ -2108,7 +2108,7 @@ describe('comprobante de transferencia', () => {
     await base.db.query(`update public.bytes_comprobantes set bytes = $2 where clave = $1`, [clave, MAX_BYTES_COMPROBANTES_DIA - 10]);
     const antes = repo.archivos.size;
     const lleno = await procesarComprobante(entrada(pedido.numero, formulario(pedido.token, PDF)), depsC({ ip }));
-    expect(lleno).toEqual({ status: 429, cuerpo: { ok: false, motivo: MENSAJE_PRESUPUESTO_BYTES, whatsapp: WHATSAPP_TIENDA } });
+    expect(lleno).toEqual({ status: 429, cuerpo: { ok: false, motivo: MENSAJE_PRESUPUESTO_BYTES, whatsapp: WHATSAPP_RESPALDO } });
     expect(MENSAJE_PRESUPUESTO_BYTES).toContain('Probá de nuevo mañana o mandalo por WhatsApp');
     expect(repo.archivos.size).toBe(antes);
     // Lleno del todo: ni se lee el cuerpo (otra dirección del mismo /64 es la misma conexión).
@@ -2171,7 +2171,7 @@ describe('comprobante de transferencia', () => {
     const pedido = await pedidoTransferencia();
     const sinBytes: RepositorioPedidos = { ...repo, registrarComprobante: () => Promise.resolve({ ok: false, error: 'bytes' }) };
     const r = await procesarComprobante(entrada(pedido.numero, formulario(pedido.token, PDF)), { repo: sinBytes, secreto: SECRETO_TEST, ip: ipNueva() });
-    expect(r).toEqual({ status: 429, cuerpo: { ok: false, motivo: MENSAJE_PRESUPUESTO_BYTES, whatsapp: WHATSAPP_TIENDA } });
+    expect(r).toEqual({ status: 429, cuerpo: { ok: false, motivo: MENSAJE_PRESUPUESTO_BYTES, whatsapp: WHATSAPP_RESPALDO } });
     expect(delPedido(pedido.numero)).toEqual([]);
   });
 
@@ -2338,7 +2338,7 @@ describe('comprobante de transferencia', () => {
     const e = entrada('SG-1', new FormData());
     const r = await procesarComprobante(e, depsC({ ip }));
     expect(r.status).toBe(429);
-    expect(r.cuerpo).toEqual({ ok: false, motivo: expect.stringMatching(/muchos intentos.*escribinos por WhatsApp/), whatsapp: WHATSAPP_TIENDA });
+    expect(r.cuerpo).toEqual({ ok: false, motivo: expect.stringMatching(/muchos intentos.*escribinos por WhatsApp/), whatsapp: WHATSAPP_RESPALDO });
     expect(e.lecturas.n).toBe(0);
   });
 
@@ -2423,7 +2423,7 @@ describe('#6: canje del token del link del email por la cookie (POST /pedido/[nu
     const pedidoCliente = vi.spyOn(repo, 'pedidoCliente');
     const r = await procesarSesion({ numero: 'SG-1', cuerpo: { token: generarToken() } }, depsS({ ip }));
     expect(r.status).toBe(429);
-    expect(r.cuerpo).toEqual({ ok: false, motivo: expect.stringMatching(/muchos intentos.*escribinos por WhatsApp/), whatsapp: WHATSAPP_TIENDA });
+    expect(r.cuerpo).toEqual({ ok: false, motivo: expect.stringMatching(/muchos intentos.*escribinos por WhatsApp/), whatsapp: WHATSAPP_RESPALDO });
     expect(pedidoCliente).not.toHaveBeenCalled();
   });
 
@@ -2631,7 +2631,7 @@ describe('M1 (a) / B6: sesión, cancelar y comprobante: solo cuenta la conexión
       const r = await e.basura(conexion(c));
       expect(estado(r)).toBe(429);
       // M1 (c): con la salida de WhatsApp (cancelar la pone el endpoint, en su página de 429).
-      if ('cuerpo' in r) expect(r.cuerpo).toMatchObject({ whatsapp: WHATSAPP_TIENDA, motivo: expect.stringMatching(/escribinos por WhatsApp/) });
+      if ('cuerpo' in r) expect(r.cuerpo).toMatchObject({ whatsapp: WHATSAPP_RESPALDO, motivo: expect.stringMatching(/escribinos por WhatsApp/) });
     }
     expect(estado(await e.valida(clienta, pedido))).toBe(200);
   });
@@ -2668,7 +2668,10 @@ describe('vista previa de cupón', () => {
     for (let i = 0; i < LIMITES_IP.cupon.max['v4-32']; i++) await validarCuponPreview({ codigo: `PRUEBA${String(i)}` }, depsCupon(ip));
     const r = await validarCuponPreview({ codigo: 'BIENVENIDA10' }, depsCupon(ip));
     expect(r.status).toBe(429);
-    expect(r.cuerpo).toMatchObject({ ok: false, error: 'limite', whatsapp: WHATSAPP_TIENDA });
+    expect(r.cuerpo).toMatchObject({ ok: false, error: 'limite', whatsapp: WHATSAPP_RESPALDO });
+    // 5d: con el WhatsApp de settings (lo que pasan los endpoints en deps.whatsapp), el 429 trae ESE.
+    const conSettings = await validarCuponPreview({ codigo: 'BIENVENIDA10' }, { ...depsCupon(ip), whatsapp: 'https://wa.me/59899123456' });
+    expect(conSettings.cuerpo).toMatchObject({ ok: false, error: 'limite', whatsapp: 'https://wa.me/59899123456' });
   });
 
   it(`M3: jerárquico: ${String(LIMITES_IP.cupon.max['v6-64'])} por /64 y ${String(LIMITES_IP.cupon.max['v6-56'])} por /56 (rotar el /64 dentro del propio bloque no sirve)`, async () => {
@@ -2700,7 +2703,7 @@ describe('vista previa de cupón', () => {
     // N2: distinto del 429 por conexión ('limite'): el carrito lo guarda como "se valida al confirmar".
     const bloqueado = {
       status: 429,
-      cuerpo: { ok: false, error: 'limite_global', reintentarEnSegundos: ESPERA_CUPONES_GLOBAL_SEGUNDOS, whatsapp: WHATSAPP_TIENDA },
+      cuerpo: { ok: false, error: 'limite_global', reintentarEnSegundos: ESPERA_CUPONES_GLOBAL_SEGUNDOS, whatsapp: WHATSAPP_RESPALDO },
     };
     await conSetting('email_avisos_admin', EMAIL_ADMIN, async () => {
       expect(await validar('NOEXISTE3')).toEqual(bloqueado);

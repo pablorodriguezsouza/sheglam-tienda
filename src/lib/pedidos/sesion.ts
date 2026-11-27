@@ -14,7 +14,7 @@ import type { SesionPedidoRespuesta } from '../checkout/contrato';
 import { LIMITES_IP, mensajeMuchosIntentos } from '../checkout/limites';
 import { parsearNumeroPedido } from '../formato/numeroPedido';
 import { obtenerPedidoCliente } from './consulta';
-import { WHATSAPP_TIENDA } from './http';
+import { WHATSAPP_RESPALDO } from './http';
 import type { RepositorioPedidos } from './repositorio';
 import { TOKEN_VALIDO, clavesServidor, describirError, limitesPorIp } from './seguridad';
 /** { "token": "<43 caracteres>" } pesa ~60 bytes. */
@@ -37,14 +37,14 @@ const noEncontrado = (): RespuestaSesion => ({
   cuerpo: { ok: false, motivo: MENSAJE_SESION_NO_ENCONTRADO },
 });
 
-const limite = (espera: number): RespuestaSesion => ({
+const limite = (espera: number, whatsapp = WHATSAPP_RESPALDO): RespuestaSesion => ({
   status: 429,
-  cuerpo: { ok: false, motivo: mensajeMuchosIntentos(espera), whatsapp: WHATSAPP_TIENDA },
+  cuerpo: { ok: false, motivo: mensajeMuchosIntentos(espera), whatsapp },
 });
 
 export async function procesarSesion(
   entrada: { numero: string; cuerpo: unknown },
-  deps: { repo: RepositorioPedidos; secreto: string; ip?: string | undefined },
+  deps: { repo: RepositorioPedidos; secreto: string; ip?: string | undefined; whatsapp?: string | undefined },
 ): Promise<RespuestaSesion> {
   try {
     const numero = parsearNumeroPedido(entrada.numero);
@@ -54,7 +54,7 @@ export async function procesarSesion(
     const claves = deps.ip === undefined ? null : await clavesServidor(deps.secreto);
     if (claves && deps.ip !== undefined) {
       const espera = await deps.repo.limitarTasas(await limitesPorIp(claves, 'sesion-pedido', deps.ip, LIMITES_IP.sesion, 'individual'));
-      if (espera > 0) return limite(espera);
+      if (espera > 0) return limite(espera, deps.whatsapp);
     }
 
     const pedido = await obtenerPedidoCliente(String(numero), cuerpo.data.token, deps.repo);

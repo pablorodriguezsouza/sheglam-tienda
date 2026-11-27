@@ -1,8 +1,126 @@
 ---
-// Fase 5b: listado con búsqueda y acciones masivas, formulario con fotos y generador de variantes.
+/**
+ * /admin/productos — listado con búsqueda (nombre o SKU), filtros (estado, categoría, stock) y páginas, por
+ * GET (el link se puede guardar). Los datos los arma admin_listar_productos() con el JWT de la admin; la
+ * selección múltiple y las acciones masivas son una isla React.
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import Admin from '../../../layouts/Admin.astro';
-import Proximamente from '../../../components/admin/Proximamente.astro';
+import ListaProductos from '../../../components/admin/productos/ListaProductos';
+import { ListadoSchema, type Listado } from '../../../lib/admin/productos';
+import { CLASE_CAMPO, CLASE_ETIQUETA } from '../../../components/admin/productos/comun';
+
+const POR_PAGINA = 24;
+const ESTADOS = [
+  ['activos', 'Activos (sin archivados)'],
+  ['publicado', 'Publicados'],
+  ['borrador', 'Borradores'],
+  ['archivado', 'Archivados'],
+  ['todos', 'Todos'],
+] as const;
+const STOCK = [
+  ['', 'Todos'],
+  ['agotado', 'Agotados'],
+  ['bajo', 'Stock bajo'],
+] as const;
+
+const params = Astro.url.searchParams;
+const busqueda = (params.get('q') ?? '').trim().slice(0, 100);
+const estado = ESTADOS.some(([v]) => v === params.get('estado')) ? (params.get('estado') as string) : 'activos';
+const categoria = /^[0-9a-f-]{36}$/i.test(params.get('categoria') ?? '') ? (params.get('categoria') as string) : '';
+const stock = params.get('stock') === 'agotado' || params.get('stock') === 'bajo' ? (params.get('stock') as string) : '';
+const paginaPedida = Number(params.get('pagina') ?? '1');
+const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= 10000 ? paginaPedida : 1;
+
+const admin = Astro.locals.admin;
+let listado: Listado | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_listar_productos', {
+    p_busqueda: busqueda || null,
+    p_estado: estado,
+    p_categoria: categoria || null,
+    p_stock: stock || null,
+    p_pagina: pagina,
+    p_por_pagina: POR_PAGINA,
+  });
+  const validado = error ? null : ListadoSchema.safeParse(data);
+  if (validado?.success) listado = validado.data;
+  else {
+    console.error(`admin/productos: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const paginas = listado ? Math.max(1, Math.ceil(listado.total / POR_PAGINA)) : 1;
+const urlPagina = (n: number) => {
+  const u = new URL(Astro.url);
+  u.searchParams.delete('aviso');
+  u.searchParams.set('pagina', String(n));
+  return u.pathname + u.search;
+};
+const hayFiltros = busqueda !== '' || estado !== 'activos' || categoria !== '' || stock !== '';
 ---
 <Admin titulo="Productos" seccion="productos">
-  <Proximamente descripcion="Acá vas a cargar productos con sus fotos, talles, colores y stock, y publicarlos en la tienda." />
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-gris" data-total-productos>
+      {listado ? `${String(listado.total)} ${listado.total === 1 ? 'producto' : 'productos'}` : ''}
+    </p>
+    <a href="/admin/productos/nuevo" class="btn btn-primario">Nuevo producto</a>
+  </div>
+
+  <form method="get" role="search" aria-label="Buscar y filtrar productos" class="mt-4 grid gap-3 rounded-lg bg-white p-4 shadow-suave sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end">
+    <div>
+      <label for="q" class={CLASE_ETIQUETA}>Buscar</label>
+      <input id="q" name="q" type="search" value={busqueda} maxlength="100" placeholder="Nombre o SKU" class={CLASE_CAMPO} />
+    </div>
+    <div>
+      <label for="estado" class={CLASE_ETIQUETA}>Estado</label>
+      <select id="estado" name="estado" class={CLASE_CAMPO}>
+        {ESTADOS.map(([valor, texto]) => <option value={valor} selected={valor === estado}>{texto}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for="categoria" class={CLASE_ETIQUETA}>Categoría</label>
+      <select id="categoria" name="categoria" class={CLASE_CAMPO}>
+        <option value="">Todas</option>
+        {listado?.categorias.map((c) => <option value={c.id} selected={c.id === categoria}>{c.nombre}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for="stock" class={CLASE_ETIQUETA}>Stock</label>
+      <select id="stock" name="stock" class={CLASE_CAMPO}>
+        {STOCK.map(([valor, texto]) => <option value={valor} selected={valor === stock}>{texto}</option>)}
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn btn-secundario flex-1">Filtrar</button>
+      {hayFiltros && <a href="/admin/productos" class="btn flex-1 underline">Limpiar</a>}
+    </div>
+  </form>
+
+  {
+    !listado ? (
+      <p role="alert" class="mt-6 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar los productos. Probá de nuevo en un rato.
+      </p>
+    ) : listado.productos.length === 0 ? (
+      <div class="mt-6 rounded-lg bg-white p-6 shadow-suave" data-sin-productos>
+        <p class="font-medium">{hayFiltros ? 'No hay productos con esos filtros.' : 'Todavía no cargaste productos.'}</p>
+        <a href={hayFiltros ? '/admin/productos' : '/admin/productos/nuevo'} class="btn btn-secundario mt-4">
+          {hayFiltros ? 'Ver todos' : 'Cargar el primero'}
+        </a>
+      </div>
+    ) : (
+      <ListaProductos client:load productos={listado.productos} config={listado.config} supabaseUrl={PUBLIC_SUPABASE_URL} />
+    )
+  }
+
+  {
+    listado && paginas > 1 && (
+      <nav aria-label="Páginas" class="mt-6 flex items-center justify-between gap-3">
+        {pagina > 1 ? <a href={urlPagina(pagina - 1)} class="btn btn-secundario">Anterior</a> : <span />}
+        <p class="text-sm">Página {pagina} de {paginas}</p>
+        {pagina < paginas ? <a href={urlPagina(pagina + 1)} class="btn btn-secundario">Siguiente</a> : <span />}
+      </nav>
+    )
+  }
 </Admin>

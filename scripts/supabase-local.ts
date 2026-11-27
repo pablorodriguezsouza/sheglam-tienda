@@ -8,6 +8,8 @@
  *   DELETE /storage/v1/object/:bucket      → { prefixes: [paths] } (lo que usa supabase-js `remove`);
  *                                            devuelve los objetos borrados (los que no existen se ignoran).
  *   DELETE /storage/v1/object/:bucket/*    → borra uno; 404 si no existe.
+ *   GET    /storage/v1/object/public/:bucket/*  → el archivo (solo buckets públicos, sin credenciales), para
+ *                                            que las fotos que sube el panel se vean en la tienda local.
  *
  *   /auth/v1/*                              → lo mínimo de Supabase Auth (scripts/supabase-local-auth.ts):
  *                                            login con contraseña, refresh, user, logout, recover, verify.
@@ -548,6 +550,31 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
           );
           return;
         }
+      }
+
+      // Lectura pública (como la URL pública de Supabase): solo buckets public, sin credenciales.
+      if ((req.method === 'GET' || req.method === 'HEAD') && ruta.startsWith('/storage/v1/object/public/')) {
+        const [bucket = '', ...partes] = ruta.slice('/storage/v1/object/public/'.length).split('/');
+        let path: string;
+        try {
+          path = partes.map((p) => decodeURIComponent(p)).join('/');
+        } catch {
+          throw errorStorage(400, '400', 'InvalidKey', 'Nombre de archivo inválido');
+        }
+        if (!/^[a-z0-9_-]+$/.test(bucket) || !pathValido(path)) throw errorStorage(400, '400', 'InvalidKey', 'Nombre de archivo inválido');
+        const publico = await enExclusiva(async () => {
+          const { rows } = await base.db.query<{ public: boolean | null }>(`select public from storage.buckets where id = $1`, [bucket]);
+          return rows[0]?.public === true;
+        });
+        const objeto = objetos.get(`${bucket}/${path}`);
+        if (!publico || !objeto) throw errorStorage(404, '404', 'not_found', 'Object not found');
+        res.writeHead(200, {
+          'content-type': objeto.contentType,
+          'content-length': String(objeto.bytes.length),
+          'cache-control': 'no-cache',
+        });
+        res.end(req.method === 'HEAD' ? undefined : objeto.bytes);
+        return;
       }
 
       const esRpc = ruta.startsWith('/rest/v1/rpc/');

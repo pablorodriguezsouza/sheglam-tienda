@@ -58,3 +58,23 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - La migración `20261127000001_admin.sql` agrega la política de **lectura** de `storage.objects` para la admin en `productos` y `contenido`: Supabase exige SELECT para `remove()` y para el `upsert` (5b/5d la necesitan para borrar o reemplazar fotos).
 - "Para revisar" del resumen no tiene todavía cómo marcarse como revisado (5c): hoy cuenta los pedidos en curso con `para_revisar` / evento `revisar: …` y los cancelados con una ALERTA de Mercado Pago de los últimos 30 días.
 - Cambiar la contraseña estando logueada (sin pasar por el email) y una pantalla de sesiones abiertas: no están (se puede usar *¿Olvidaste tu contraseña?*).
+
+## Fase 5b — productos en el panel
+
+### Decisiones (para revisar si hiciera falta)
+- **Variantes con pedidos o reservas no se borran: se archivan** (`product_variants.archivada_at`). Un trigger mantiene `stock = stock_reservado` en las archivadas (disponible 0 siempre, aunque después venza o se pague un pedido), así `crear_pedido`, `datos_checkout` y `reactivar_pedido` las ven sin stock sin tocarlos; la política de lectura las oculta de la tienda y el resumen no las cuenta en "stock bajo". Reactivar un pedido vencido de una variante archivada falla por falta de stock (hay que reactivar la variante antes).
+- **Stock por diferencia** sobre lo que vio la admin (`stock_visto`), con la variante bloqueada: una venta concurrente no se pisa. Los demás campos del producto: gana el último que guarda (una sola admin; con dos pestañas abiertas, la última pisa a la primera).
+- **Cambio de precio masivo**: el tachado (`precio_anterior`) no se escala (es el precio real de antes); si deja de ser mayor, se quita. El redondeo es siempre hacia arriba a …90, también al bajar.
+- **Duplicar** copia fotos (mismos archivos: no se borran de Storage mientras otro producto los use), relaciones y variantes con stock 0; no copia colecciones.
+
+### Seguridad / robustez (baja)
+- **La base no verifica que el archivo de una foto exista en Storage** al guardarla (solo que el path sea `<producto>/<uuid>`): leer `storage.objects` desde una función `SECURITY DEFINER` depende de los permisos del rol dueño en el Supabase real y no se puede probar en local. Un path inventado por la propia admin solo da una foto rota.
+- **El servidor valida las fotos por su cabecera** (WebP VP8/VP8L/VP8X o JPEG, medidas exactas, ≤ 2 MB), no las decodifica (no hay librería de imágenes en el Worker). Alguien con sesión de admin podría subir bytes que no son una imagen completa con una cabecera válida; no se ejecutan (content-type de imagen, bucket público de solo lectura).
+- **Fotos huérfanas en Storage**: si se suben fotos a un producto nuevo que nunca se guarda (o falla el borrado en Storage), los archivos quedan sin usar. Limpieza posible (fase 8): listar `productos/` y borrar lo que no esté en `product_images` y tenga más de un día.
+- **Safari / iPhone**: no codifica WebP con canvas → las fotos se guardan como JPEG con nombre `.webp` (content-type correcto). Probar en un iPhone real (también HEIC: con "Más compatible" el iPhone ya entrega JPEG).
+- `admin_eventos` se escribe pero todavía no se muestra en el panel (5d: historial de cambios).
+
+### Para fases siguientes
+- **5c:** al reactivar un pedido vencido cuya variante está archivada, explicar que hay que reactivar la variante (volver a cargarla en el producto).
+- **5d:** "Recalcular precios de lista" desde Configuración puede reusar `admin_productos_masivo('precio')` o `precioListaDesdeNeto`; relaciones "Completá el look" / "También te puede gustar" y colecciones desde el formulario (hoy se ven y se copian al duplicar, pero no se editan).
+- **Fase 8:** probar la subida de fotos contra el Storage real (políticas con `es_admin()`, `cacheControl` de un año) y el tiempo de compresión en el celular de la dueña.

@@ -157,7 +157,7 @@ Para usarlo con `npm run dev`, en `.env`: `PUBLIC_SUPABASE_URL=http://127.0.0.1:
 
 ## Panel de administración (`/admin`)
 
-Fase 5a: acceso, layout y resumen (productos, pedidos y configuración llegan en 5b/5c/5d; por ahora sus páginas dicen *Próximamente*). Arquitectura: [`docs/admin-arquitectura.md`](docs/admin-arquitectura.md).
+Fase 5a: acceso, layout y resumen. Fase 5b: productos (abajo). Pedidos y configuración llegan en 5c/5d (por ahora sus páginas dicen *Próximamente*). Arquitectura: [`docs/admin-arquitectura.md`](docs/admin-arquitectura.md).
 
 **Crear la admin real** (una vez, desde una máquina de confianza: usa la service role):
 
@@ -187,6 +187,27 @@ Crea la usuaria en Supabase Auth (confirmada) y le pone `profiles.rol = 'admin'`
 | Contraseña | `prueba-local-sheglam` |
 
 Entrá en `http://localhost:4321/admin`. El "email" de recuperación no se manda: el link aparece en la consola de `dev:local`. `create-admin` no funciona contra el Supabase local (no emula `/auth/v1/admin`): no hace falta.
+
+### Productos: cómo cargarlos (`/admin/productos`)
+
+**Listado**: buscá por nombre o SKU (sin importar tildes), filtrá por estado (por defecto no muestra los archivados), categoría (incluye sus subcategorías) y stock (*Agotados*, *Stock bajo* = algún talle con disponible ≤ `settings.stock_bajo_umbral`). Cada fila muestra foto, estado, precio de lista y con transferencia, y stock disponible (AGOTADO y "stock bajo" resaltados). Marcá varios (o *Elegir todos los de esta página*) para **acciones masivas**: publicar, pasar a borrador, archivar o **cambiar el precio por %** (por ejemplo `10` sube un 10 %, `-15` baja un 15 %). El cambio de precio muestra antes una **vista previa** calculada por la base (redondeo hacia arriba a …90, también al bajar) y se aplica solo si los precios no cambiaron desde esa vista previa. El precio anterior (tachado) no se toca: si deja de ser mayor que el nuevo, se quita.
+
+**Nuevo producto** → el formulario (en el celular, una columna):
+
+1. **Datos**: nombre, categoría, descripción (markdown simple: `**negrita**`, `*itálica*`, listas con `- `, links `[texto](https://…)`; con *Ver cómo queda*), composición, cuidados, modelo (con frunce, sin frunce, tiro alto, con soporte: son los filtros de la tienda), otras etiquetas, destacado, nuevo y orden. La dirección (`/producto/…`) se arma sola con el nombre si la dejás vacía; al editar no cambia aunque cambies el nombre (para no romper links).
+2. **Precio**, en dos modos: *Cargo el precio de lista* (lo que paga con tarjeta) o *Cargo lo que quiero cobrar (neto)* (lo que querés recibir con transferencia: el precio de lista sale de `precioListaDesdeNeto`, redondeado a …90). En los dos se ven **lado a lado** el precio de lista (y las cuotas) y lo que queda con transferencia / efectivo, con los % de Configuración. Precio anterior (tachado) opcional.
+3. **Fotos**: arrastralas o tocá *Elegir fotos* (en el celular también *Sacar una foto*). Se validan tipo (JPG, PNG, WebP, HEIC) y tamaño (≤ 25 MB) antes de procesar; el navegador las recorta a 4:5 centradas y las comprime a 480, 960 y 1600 px (la grande ~200 KB), y se suben con tu sesión a `productos/<producto>/<uuid>-{480,960,1600}.webp`. El servidor revisa que sean WebP/JPEG de verdad con esas medidas. Ordenalas arrastrando o con ↑ ↓ (la primera es la de la card), escribí el **texto alternativo** (obligatorio) y, si querés, asociala a un color. Borrar pide confirmación y es inmediato. En el iPhone (Safari no sabe generar WebP) se guardan como JPEG con el mismo nombre.
+4. **Talles, colores y stock**: tocá los talles (XS–XXL) o agregá otros (36, 38, Único…), agregá colores (nombre + color) y cargá el stock en cada celda. Si la variante ya existe, ves las unidades reservadas por pedidos pendientes y las disponibles. El SKU lo genera la base.
+5. **Vista previa** de la card como en la tienda (mismas funciones de precios y etiquetas).
+6. **Guardar borrador** (no se ve en la tienda) o **Publicar** (exige al menos una foto y un talle × color). Ya publicado: *Guardar cambios* o *Pasar a borrador*. También **Duplicar** (copia en borrador con dirección `…-copia`, mismos datos, fotos y variantes con stock 0) y **Archivar** (deja de verse; los pedidos no cambian).
+
+Mientras editás, los cambios se **autoguardan en ese navegador**: si cerrás o recargás sin guardar, al volver te ofrece *Recuperar cambios* o *Descartarlos*.
+
+**Stock y pedidos**: el stock que cargás es el físico (incluye lo reservado). Nunca se puede dejar por debajo de lo reservado por pedidos pendientes. Si mientras editabas se vendió o reservó algo, se aplica la **diferencia** que hiciste sobre el stock actual (viste 5, pusiste 8, se vendió 1 → queda 7) y te avisa. Una variante (talle × color) que sacás **se borra si nunca tuvo pedidos**; si tiene pedidos o unidades reservadas **se archiva**: no se ve ni se vende en la tienda, lo reservado sigue reservado para esos pedidos y el historial queda intacto. Si la volvés a cargar, se reactiva.
+
+**¿Cuándo se ve en la tienda?** Enseguida en desarrollo (el catálogo no se cachea). En producción el catálogo se cachea **30 segundos** en cada Worker (`src/lib/catalogo/fuente.ts`): un producto publicado, un precio o un stock nuevo pueden tardar hasta medio minuto en verse. El checkout siempre revalida precio y stock contra la base, así que nunca se cobra un precio viejo.
+
+**Cómo está hecho**: funciones `admin_listar_productos`, `admin_obtener_producto`, `admin_guardar_producto` (producto + variantes + fotos en una transacción), `admin_duplicar_producto`, `admin_productos_masivo`, `admin_borrar_imagen` y `admin_borrar_variante` en [`20261127000002_admin_productos.sql`](supabase/migrations/20261127000002_admin_productos.sql) (`SECURITY DEFINER`, `es_admin()` o 42501, solo `authenticated`), llamadas con el JWT de la admin desde `/api/admin/productos/{guardar,masivo,duplicar,fotos}` (Zod en el servidor y otra vez en la base). Cada cambio queda en `admin_eventos` (quién, qué, antes y después). El Supabase local sirve las fotos subidas en `/storage/v1/object/public/…`, así que en `dev:local` se ven en la tienda.
 
 ## Mercado Pago (tarjeta)
 

@@ -1,0 +1,37 @@
+---
+/**
+ * /admin/productos/nuevo — formulario vacío. El id del producto lo genera el servidor acá (las fotos se suben
+ * a productos/<id>/… antes de guardar; si se reintenta el primer guardado, edita en vez de duplicar).
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import Admin from '../../../layouts/Admin.astro';
+import FormularioProducto from '../../../components/admin/productos/FormularioProducto';
+import { DatosFormularioSchema, type DatosFormulario } from '../../../lib/admin/productos';
+
+const admin = Astro.locals.admin;
+let datos: DatosFormulario | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_obtener_producto', {});
+  const validado = error ? null : DatosFormularioSchema.safeParse(data);
+  if (validado?.success) datos = validado.data;
+  else {
+    console.error(`admin/productos/nuevo: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const idNuevo = crypto.randomUUID();
+---
+<Admin titulo="Nuevo producto" seccion="productos" bajada="Productos">
+  <a href="/admin/productos" class="inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a productos</a>
+  {
+    datos ? (
+      <div class="mt-4">
+        <FormularioProducto client:load datos={datos} idNuevo={idNuevo} supabaseUrl={PUBLIC_SUPABASE_URL} />
+      </div>
+    ) : (
+      <p role="alert" class="mt-4 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos abrir el formulario. Probá de nuevo en un rato.
+      </p>
+    )
+  }
+</Admin>

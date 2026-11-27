@@ -214,6 +214,14 @@ describe('RPC y Storage con el JWT de la usuaria', () => {
     expect(rows[0]!.owner).toBe(idAdmin);
     // upsert (SELECT + UPDATE)
     expect((await admin.cliente.storage.from('productos').upload('test/a.webp', WEBP, { contentType: 'image/webp', upsert: true })).error).toBeNull();
+    // URL pública (sin credenciales): los buckets públicos sí; los privados y lo que no existe, 404.
+    const publica = await fetch(admin.cliente.storage.from('productos').getPublicUrl('test/a.webp').data.publicUrl);
+    expect(publica.status).toBe(200);
+    expect(publica.headers.get('content-type')).toBe('image/webp');
+    expect(new Uint8Array(await publica.arrayBuffer())).toEqual(new Uint8Array(WEBP));
+    expect((await fetch(`${local.url}/storage/v1/object/public/productos/test/no-existe.webp`)).status).toBe(404);
+    expect((await fetch(`${local.url}/storage/v1/object/public/comprobantes/test/a.webp`)).status).toBe(404);
+    expect((await fetch(`${local.url}/storage/v1/object/public/productos/..%2Fx`)).status).toBe(400);
 
     const clienta = await logueado(CLIENTA.email, CLIENTA.password);
     const prohibida = await clienta.cliente.storage.from('productos').upload('test/b.webp', WEBP, { contentType: 'image/webp' });

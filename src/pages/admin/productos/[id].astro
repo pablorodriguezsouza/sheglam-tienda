@@ -1,0 +1,41 @@
+---
+/**
+ * /admin/productos/[id] — editar un producto (admin_obtener_producto con el JWT de la admin). Un id que no
+ * existe (o mal formado) es 404.
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import Admin from '../../../layouts/Admin.astro';
+import FormularioProducto from '../../../components/admin/productos/FormularioProducto';
+import { DatosFormularioSchema, type DatosFormulario } from '../../../lib/admin/productos';
+
+const id = Astro.params['id'] ?? '';
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+  return Astro.rewrite('/404');
+}
+const admin = Astro.locals.admin;
+let datos: DatosFormulario | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_obtener_producto', { p_id: id.toLowerCase() });
+  const validado = error ? null : DatosFormularioSchema.safeParse(data);
+  if (validado?.success) datos = validado.data;
+  else {
+    console.error(`admin/productos/[id]: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+if (datos && !datos.producto) return Astro.rewrite('/404');
+---
+<Admin titulo={datos?.producto?.nombre ?? 'Producto'} seccion="productos" bajada="Productos">
+  <a href="/admin/productos" class="inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a productos</a>
+  {
+    datos ? (
+      <div class="mt-4">
+        <FormularioProducto client:load datos={datos} idNuevo={id.toLowerCase()} supabaseUrl={PUBLIC_SUPABASE_URL} />
+      </div>
+    ) : (
+      <p role="alert" class="mt-4 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos abrir el producto. Probá de nuevo en un rato.
+      </p>
+    )
+  }
+</Admin>

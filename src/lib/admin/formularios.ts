@@ -75,6 +75,9 @@ export const AVISOS: Readonly<Record<string, Aviso>> = {
   'sesion-cerrada': { tipo: 'exito', texto: 'Cerraste la sesión.' },
   'contrasena-cambiada': { tipo: 'exito', texto: 'Listo: cambiaste tu contraseña. Cerramos las sesiones abiertas en otros dispositivos.' },
   'contrasena-igual': { tipo: 'info', texto: 'Esa ya era tu contraseña: no cambió nada.' },
+  'producto-duplicado': { tipo: 'exito', texto: 'Listo: esta es la copia, en borrador y con stock 0. Revisala antes de publicarla.' },
+  'productos-actualizados': { tipo: 'exito', texto: 'Listo: actualizamos los productos elegidos.' },
+  'producto-archivado': { tipo: 'exito', texto: 'Archivaste el producto: ya no se ve en la tienda.' },
 };
 
 export function avisoDe(codigo: string | null | undefined): Aviso | undefined {

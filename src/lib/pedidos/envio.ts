@@ -2,7 +2,7 @@
  * Reglas de envío del checkout (puras): qué datos pide cada método, si está habilitado, si se puede
  * pagar en efectivo y cuánto cuesta. La configuración sale de settings (leída fresca de la base).
  */
-import type { ConfigEnvios, MetodoEnvio, MetodoPagoManual } from '../checkout/contrato';
+import type { ConfigEnvios, MetodoEnvio, MetodoPago } from '../checkout/contrato';
 import type { Departamento } from '../validacion/uruguay';
 
 /** El envío de la solicitud ya validada por CheckoutSolicitudSchema (textos recortados, vacíos → undefined). */
@@ -76,7 +76,7 @@ export function costoEnvio(metodo: MetodoEnvio, envios: ConfigEnvios): number {
 /** Valida el envío contra la config y arma lo que se guarda en el pedido (solo los datos necesarios). */
 export function resolverEnvio(
   envio: SolicitudEnvio,
-  metodoPago: MetodoPagoManual,
+  metodoPago: MetodoPago,
   config: ConfigEnvioCheckout,
 ): ResultadoEnvio {
   const faltantes = camposFaltantesEnvio(envio);

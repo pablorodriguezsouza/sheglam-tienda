@@ -226,7 +226,32 @@ export const PLAZOS_RESERVA_POR_DEFECTO = {
   redCompartida: 6,
   /** settings.horas_reserva_revisar_contacto: muchos pendientes con el mismo email o teléfono. */
   revisarContacto: 12,
+  /** settings.horas_reserva_mercadopago: pago con Mercado Pago (la order vence a la par). */
+  mercadoPago: 2,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Mercado Pago: reconciliación de pedidos vencidos (POST /api/mercadopago/reconciliar, por cron)
+// ---------------------------------------------------------------------------
+/**
+ * Un pedido de Mercado Pago con la reserva vencida hace más que esto se consulta a Mercado Pago y, si nadie
+ * pagó, se cancela (la order vence a la par de la reserva: el margen cubre un pago que se está procesando).
+ */
+export const GRACIA_RECONCILIACION_MP_MINUTOS = 15;
+/** Pedidos por corrida (el resto queda para la siguiente). */
+export const MAX_RECONCILIAR_MP_POR_CORRIDA = 25;
+/**
+ * Si a la reserva le quedan menos minutos que esto, no se crea la order (la clienta no llegaría a pagar):
+ * solo pasa en un reintento muy tardío de un intento que no terminó.
+ */
+export const MIN_MINUTOS_ORDER_MP = 10;
+/**
+ * /pago/resultado consulta la order a Mercado Pago si el pedido sigue pendiente y la última consulta fue hace
+ * más que esto (recargar la página no martilla la API).
+ */
+export const INTERVALO_SINCRONIZAR_RESULTADO_SEGUNDOS = 5;
+/** Alertas de Mercado Pago a la admin por hora (pagos que no coinciden, sin stock, reembolsos…). */
+export const MAX_ALERTAS_MP_HORA = 3;
 
 // ---------------------------------------------------------------------------
 // Emails de confirmación (registrar_email_pedido)

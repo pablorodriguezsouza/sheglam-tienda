@@ -7,6 +7,10 @@
  * Si la respuesta se pierde (red, 5xx, límite) o Turnstile no verificó, se reusa la misma clave y el
  * servidor devuelve el MISMO pedido en lugar de crear otro (lo busca antes de pedir Turnstile). Con una
  * respuesta definitiva (creado o rechazado por los datos) se descarta.
+ *
+ * Tarjeta con Mercado Pago: POST /api/checkout/mercadopago (mismo cuerpo) devuelve checkoutUrl y el navegador
+ * va a Mercado Pago SIN vaciar el carrito (si el pago no sale, la clienta vuelve y paga con transferencia); lo
+ * vacía /pago/resultado cuando el pago está aprobado.
  */
 import { cloneElement, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { costoEnvio } from '../../lib/pedidos/envio';
@@ -20,11 +24,12 @@ import {
   MENSAJE_NOMBRE,
   MENSAJE_NOMBRE_CARACTERES,
   normalizarNombre,
+  type CheckoutMercadoPagoRespuesta,
   type CheckoutRespuesta,
   type CheckoutSolicitud,
   type ConfigEnvios,
   type MetodoEnvio,
-  type MetodoPagoManual,
+  type MetodoPago,
   type Totales,
 } from '../../lib/checkout/contrato';
 import { vaciar } from '../../stores/carrito';
@@ -39,11 +44,14 @@ interface Props {
   /** WhatsApp de la tienda (E.164 sin "+"), para los avisos que piden escribirnos. */
   whatsapp?: string | null;
   /** Plazos de reserva en horas (settings, vía la config pública), para explicarlos antes de confirmar. */
-  plazos?: { transferencia: number; conComprobante: number; efectivo: number } | null;
+  plazos?: { transferencia: number; conComprobante: number; efectivo: number; mercadoPago: number } | null;
 }
 
 /** Cómo sigue la reserva según el método de pago elegido (los plazos salen de settings). */
-function textoReserva(metodo: MetodoPagoManual | '', plazos: Props['plazos']): string {
+function textoReserva(metodo: MetodoPago | '', plazos: Props['plazos']): string {
+  if (plazos && metodo === 'mercadopago') {
+    return `Te llevamos a Mercado Pago para pagar con tarjeta. Te reservamos el pedido ${String(plazos.mercadoPago)} h mientras pagás. No necesitás crear una cuenta.`;
+  }
   if (plazos && metodo === 'transferencia') {
     return `Te reservamos el pedido ${String(plazos.transferencia)} h para que transfieras y subas el comprobante. Cuando lo subas, te lo guardamos ${String(plazos.conComprobante)} h más mientras lo confirmamos. No necesitás crear una cuenta.`;
   }
@@ -64,7 +72,7 @@ interface Formulario {
   direccion: string;
   agencia: string;
   notas: string;
-  metodoPago: MetodoPagoManual | '';
+  metodoPago: MetodoPago | '';
   aceptaTerminos: boolean;
 }
 
@@ -128,27 +136,41 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
   const [totalConfirmado, setTotalConfirmado] = useState<number | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const intento = useRef<string | null>(null);
+  /** Contenido de la compra con el que se usó la clave actual. */
+  const firmaIntento = useRef<string | null>(null);
   const turnstile = useTurnstile(turnstileSiteKey);
 
-  /** Clave del intento de compra actual: la misma en todos los reintentos hasta una respuesta definitiva. */
-  function claveDeIntento(): string {
-    if (intento.current) return intento.current;
+  /**
+   * Clave del intento de compra actual: la misma en todos los reintentos de la MISMA compra (así un
+   * reintento, o volver "atrás" desde Mercado Pago, nunca crea un segundo pedido). Si cambió el contenido
+   * (método de pago, carrito, datos), es otra compra: clave nueva.
+   */
+  function claveDeIntento(firma: string): string {
+    if (!intento.current) {
+      try {
+        const guardada = JSON.parse(sessionStorage.getItem(CLAVE_INTENTO) ?? 'null') as { clave?: unknown; firma?: unknown } | null;
+        if (guardada && typeof guardada.clave === 'string' && UUID_V4.test(guardada.clave) && typeof guardada.firma === 'string') {
+          intento.current = guardada.clave;
+          firmaIntento.current = guardada.firma;
+        }
+      } catch {
+        /* sin storage o formato viejo: se crea una nueva */
+      }
+    }
+    if (!intento.current || firmaIntento.current !== firma) {
+      intento.current = crypto.randomUUID();
+      firmaIntento.current = firma;
+    }
     try {
-      const guardada = sessionStorage.getItem(CLAVE_INTENTO);
-      if (guardada && UUID_V4.test(guardada)) intento.current = guardada;
+      sessionStorage.setItem(CLAVE_INTENTO, JSON.stringify({ clave: intento.current, firma }));
     } catch {
       /* sin storage: vive en memoria mientras dure la página */
-    }
-    intento.current ??= crypto.randomUUID();
-    try {
-      sessionStorage.setItem(CLAVE_INTENTO, intento.current);
-    } catch {
-      /* sin storage */
     }
     return intento.current;
   }
   function terminarIntento() {
     intento.current = null;
+    firmaIntento.current = null;
     try {
       sessionStorage.removeItem(CLAVE_INTENTO);
     } catch {
@@ -217,6 +239,10 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
   useEffect(() => {
     if (f.metodoPago === 'efectivo' && !efectivoPermitido) setF((x) => ({ ...x, metodoPago: '' }));
   }, [efectivoPermitido, f.metodoPago]);
+  // Un borrador con Mercado Pago elegido, cuando Mercado Pago no está disponible.
+  useEffect(() => {
+    if (f.metodoPago === 'mercadopago' && !mercadoPagoDisponible) setF((x) => ({ ...x, metodoPago: '' }));
+  }, [mercadoPagoDisponible, f.metodoPago]);
 
   const totales: Totales | null = totalesVistaPrevia(
     datos,
@@ -264,6 +290,13 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
     const e = validarLocal();
     setErrores(e);
     if (Object.keys(e).length > 0 || !totales || !f.metodoEnvio || !f.metodoPago) {
+      // Aviso visible junto al botón: los errores de cada campo pueden quedar fuera de la vista.
+      const cantidad = Object.keys(e).length;
+      setAviso(
+        cantidad > 0
+          ? `Falta completar ${cantidad === 1 ? '1 dato' : `${String(cantidad)} datos`}: ${Object.values(e).join(' · ')}.`
+          : 'Revisá los datos del pedido.',
+      );
       enfocarPrimerError(e);
       return;
     }
@@ -272,7 +305,8 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
       return;
     }
 
-    const solicitud: CheckoutSolicitud = {
+    // Contenido de la compra (sin la clave ni el token de Turnstile): define si es "la misma compra".
+    const contenido = {
       items: items.map((i) => ({ varianteId: i.varianteId, cantidad: i.cantidad })),
       contacto: { nombre: f.nombre, email: f.email.trim(), telefono: f.telefono, ...(f.cedula.trim() ? { cedula: f.cedula } : {}) },
       envio: {
@@ -291,7 +325,10 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
       ...(cupon && totales.cupon?.aplicado ? { cupon: cupon.codigo } : !cupon && alConfirmar ? { cupon: alConfirmar } : {}),
       aceptaTerminos: true,
       totalEsperado: totalConfirmado ?? totales.total,
-      claveIdempotencia: claveDeIntento(),
+    } satisfies Omit<CheckoutSolicitud, 'claveIdempotencia' | 'turnstile'>;
+    const solicitud: CheckoutSolicitud = {
+      ...contenido,
+      claveIdempotencia: claveDeIntento(JSON.stringify(contenido)),
       ...(turnstile.token ? { turnstile: turnstile.token } : {}),
     };
     // Misma validación que el servidor, para no hacer un viaje en vano
@@ -312,16 +349,29 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
 
     setEnviando(true);
     try {
-      const r = await fetch('/api/checkout', {
+      const conTarjeta = solicitud.metodoPago === 'mercadopago';
+      const r = await fetch(conTarjeta ? '/api/checkout/mercadopago' : '/api/checkout', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(solicitud),
       });
-      const cuerpo = (await r.json()) as CheckoutRespuesta;
+      const cuerpo = (await r.json()) as CheckoutRespuesta | CheckoutMercadoPagoRespuesta;
       // Respuesta definitiva (se creó o se rechazó por los datos): el próximo intento lleva otra clave. Con
       // 'limite', 'interno' o 'turnstile' no se sabe si un intento anterior llegó a crearlo: se reusa la
       // misma (el servidor busca la clave antes de pedir Turnstile) para no duplicar el pedido.
-      if (cuerpo.ok || (cuerpo.error !== 'limite' && cuerpo.error !== 'interno' && cuerpo.error !== 'turnstile')) terminarIntento();
+      // Excepción, Mercado Pago creado: la clave se CONSERVA. Si la clienta vuelve "atrás" desde Mercado Pago y
+      // confirma de nuevo con los mismos datos, el servidor devuelve el MISMO pedido y la misma checkoutUrl
+      // (no se crea un segundo pedido pagable). Si cambió algo, el servidor responde error y recién ahí se
+      // descarta la clave.
+      const esPagoMercadoPago = cuerpo.ok && 'checkoutUrl' in cuerpo;
+      if (!esPagoMercadoPago && (cuerpo.ok || (cuerpo.error !== 'limite' && cuerpo.error !== 'interno' && cuerpo.error !== 'turnstile'))) {
+        terminarIntento();
+      }
+      if (cuerpo.ok && 'checkoutUrl' in cuerpo) {
+        // Mercado Pago: el carrito y el borrador quedan (si el pago no sale, se vuelve a usar).
+        window.location.assign(cuerpo.checkoutUrl);
+        return;
+      }
       if (cuerpo.ok) {
         vaciar();
         try {
@@ -418,6 +468,10 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
             </span>,
           );
           break;
+        case 'mercadopago':
+          // El pedido se canceló (y se liberó la reserva): se puede reintentar o elegir transferencia.
+          setAviso(<span data-aviso-mercadopago>{cuerpo.motivo}.</span>);
+          break;
         default:
           setAviso('Tuvimos un problema al crear tu pedido. Probá de nuevo o escribinos por WhatsApp.');
       }
@@ -444,6 +498,15 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
   const ahorroEfectivo = totales ? totales.totalPorMetodo.mercadopago - totales.totalPorMetodo.efectivo : 0;
   const pctTransferencia = datos ? descuentoTransferenciaPct(datos.config) : 0;
   const pctEfectivo = datos ? descuentoEfectivoPct(datos.config) : 0;
+  const cuotas = datos?.config.cuotas_sin_interes_max ?? 1;
+  const totalTarjeta = totales?.totalPorMetodo.mercadopago ?? 0;
+  const detalleTarjeta = !mercadoPagoDisponible
+    ? 'Muy pronto: contado o en cuotas sin interés'
+    : totales && cuotas > 1
+      ? `Hasta ${String(cuotas)} cuotas sin interés de ${formatearPrecio(Math.ceil(totalTarjeta / cuotas))}`
+      : totales
+        ? 'Contado con tarjeta de crédito o débito'
+        : 'Contado o en cuotas sin interés';
 
   return (
     <form ref={formRef} onSubmit={confirmar} noValidate className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12" data-checkout>
@@ -576,12 +639,12 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
               <Opcion
                 nombre="metodoPago"
                 valor="mercadopago"
-                elegido={false}
-                onElegir={() => undefined}
+                elegido={f.metodoPago === 'mercadopago'}
+                onElegir={() => cambiar('metodoPago', 'mercadopago')}
                 titulo="Tarjeta con Mercado Pago"
-                detalle={mercadoPagoDisponible ? 'Contado o en cuotas sin interés' : 'Muy pronto: contado o en cuotas sin interés'}
-                derecha={totales ? formatearPrecio(totales.totalPorMetodo.mercadopago) : ''}
-                deshabilitada
+                detalle={detalleTarjeta}
+                derecha={totales ? formatearPrecio(totalTarjeta) : ''}
+                deshabilitada={!mercadoPagoDisponible}
               />
             </div>
             {errores.metodoPago && <ErrorCampo id="error-metodoPago" texto={errores.metodoPago} />}
@@ -659,7 +722,9 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
           )}
 
           <button type="submit" className="btn btn-primario w-full text-base" disabled={enviando || cargando || !totales} data-confirmar>
-            {enviando ? 'Confirmando…' : `Confirmar pedido${totales ? ` · ${formatearPrecio(totales.total)}` : ''}`}
+            {enviando
+              ? 'Confirmando…'
+              : `${f.metodoPago === 'mercadopago' ? 'Pagar con Mercado Pago' : 'Confirmar pedido'}${totales ? ` · ${formatearPrecio(totales.total)}` : ''}`}
           </button>
           <p className="text-center text-xs text-gris" data-plazo-checkout>
             {textoReserva(f.metodoPago, plazos)}

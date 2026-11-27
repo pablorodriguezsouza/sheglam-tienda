@@ -36,12 +36,15 @@
 import type { z } from 'zod';
 import {
   CheckoutSolicitudSchema,
+  METODOS_PAGO_MANUALES,
   MENSAJE_CUPON_NO_DISPONIBLE,
+  MENSAJE_TOTAL_SIN_TARJETA,
   MENSAJE_NOMBRE,
   MENSAJE_PENDIENTES_CONEXION,
   MENSAJE_TALLE_RESERVADO,
   type CheckoutRespuesta,
   type LineaTotales,
+  type MetodoPago,
   type MetodoPagoManual,
   type Totales,
 } from '../checkout/contrato';
@@ -348,188 +351,238 @@ function creado(numero: number, token: string, total: number, metodoPago: Metodo
 /** Errores que pueden ser de un reintento que perdió la carrera contra su propio primer intento. */
 const POSIBLE_CARRERA = new Set(['stock', 'cupon', 'precio_cambio']);
 
+const esManual = (m: MetodoPago): m is MetodoPagoManual => (METODOS_PAGO_MANUALES as readonly string[]).includes(m);
+
+/** El pedido que quedó creado (o que ya existía con esa clave de idempotencia). */
+export interface PedidoCheckout {
+  id: string;
+  numero: number;
+  total: number;
+  metodoPago: MetodoPago;
+  /** Token del link del pedido (sale de la clave de idempotencia: un reintento recibe el mismo). */
+  token: string;
+  tokenHash: string;
+  /** true: la clave ya tenía este pedido (no se creó nada nuevo: no se vuelve a mandar el email). */
+  repetido: boolean;
+  /** Email de la clienta (para el email de confirmación o el payer de Mercado Pago). Nunca al log. */
+  email: string;
+  /** Clave de idempotencia del navegador, en minúsculas (de acá sale la X-Idempotency-Key de Mercado Pago). */
+  claveIdempotencia: string;
+  claves: ClavesServidor;
+}
+
+export type ResultadoCrearPedidoCheckout = { ok: true; pedido: PedidoCheckout } | { ok: false; respuesta: RespuestaCheckout };
+
+/**
+ * Pasos 1 a 6 (validación, idempotencia, Turnstile, rate limits, cupón, totales y crear_pedido) para los
+ * métodos `metodos` (otro método → 400 metodoPago). Lo usan /api/checkout (transferencia y efectivo) y
+ * /api/checkout/mercadopago. Puede tirar (error de infraestructura): quien llama responde 500.
+ */
+export async function crearPedidoCheckout(
+  entrada: unknown,
+  deps: DepsCheckout,
+  { metodos }: { metodos: readonly MetodoPago[] },
+): Promise<ResultadoCrearPedidoCheckout> {
+  const ahora = deps.ahora ?? new Date();
+  const no = (respuesta: RespuestaCheckout): ResultadoCrearPedidoCheckout => ({ ok: false, respuesta });
+
+  // 1) Forma de la solicitud (no toca la base: no consume cupo de rate limit).
+  const parseo = CheckoutSolicitudSchema.safeParse(entrada);
+  if (!parseo.success) return no(validacion(camposDeZod(parseo.error)));
+  const s = parseo.data;
+  if (!metodos.includes(s.metodoPago)) return no(validacion({ metodoPago: MENSAJES['metodoPago'] ?? '' }));
+
+  // Validaciones de Uruguay y datos obligatorios del envío.
+  const campos: Record<string, string> = {};
+  const telefono = normalizarTelefonoUY(s.contacto.telefono);
+  if (!telefono) campos['contacto.telefono'] = 'Revisá el teléfono: un celular (09X XXX XXX) o un fijo de Uruguay';
+  const cedula = s.contacto.cedula ? normalizarCedula(s.contacto.cedula) : null;
+  if (s.contacto.cedula && !cedula) campos['contacto.cedula'] = 'Revisá la cédula (con el dígito verificador)';
+  Object.assign(campos, camposFaltantesEnvio(s.envio));
+  if (!telefono || Object.keys(campos).length > 0) return no(validacion(campos));
+  // Con Turnstile, una solicitud sin token no llega a la base (ni a la consulta de idempotencia): el
+  // navegador siempre manda uno (también en los reintentos, con un token nuevo).
+  if (deps.turnstile && !s.turnstile) return no(errorTurnstile());
+
+  // 2) Idempotencia, ANTES de Turnstile y del rate limit: un reintento de un pedido que ya se creó
+  //    recibe ese pedido aunque su token de Turnstile ya se haya usado (no crea nada nuevo). El token
+  //    del link sale de la clave (no se guarda), así el reintento recibe el mismo link.
+  const claves = await clavesServidor(deps.secreto);
+  const niveles = nivelesIp(deps.ip);
+  const claveIdempotencia = s.claveIdempotencia.toLowerCase();
+  const [claveHash, solicitudHash, token] = await Promise.all([
+    hashClaveIdempotencia(claves, claveIdempotencia),
+    hashSolicitud(s, telefono, cedula),
+    tokenDePedido(claves, claveIdempotencia),
+  ]);
+  const tokenHash = await sha256Hex(token);
+  const pedidoCheckout = (p: { id: string; numero: number; total: number }, repetido: boolean): ResultadoCrearPedidoCheckout => ({
+    ok: true,
+    pedido: { ...p, metodoPago: s.metodoPago, token, tokenHash, repetido, email: s.contacto.email, claveIdempotencia, claves },
+  });
+  const yaCreado = async (): Promise<ResultadoCrearPedidoCheckout | null> => {
+    const previo = await deps.repo.pedidoIdempotente(claveHash);
+    if (!previo) return null;
+    if (previo.solicitud_hash !== solicitudHash) return no(conflictoIdempotencia());
+    return pedidoCheckout(previo, true);
+  };
+  /** Un rechazo que pudo ser por la carrera con el primer intento: si ese pedido existe, gana él. */
+  const rechazo = async (respuesta: RespuestaCheckout): Promise<ResultadoCrearPedidoCheckout> => {
+    const error = respuesta.cuerpo.ok ? null : respuesta.cuerpo.error;
+    if (error && POSIBLE_CARRERA.has(error)) return (await yaCreado()) ?? no(respuesta);
+    return no(respuesta);
+  };
+
+  const previo = await yaCreado();
+  if (previo) return previo;
+
+  // 3) Turnstile: antes de siteverify, un contador barato de la conexión individual (nadie usa el servidor
+  //    para martillar a Cloudflare; el global solo alerta); después, el token tiene que ser de este sitio y acción.
+  //    Los niveles amplios NO cuentan acá: diez IPs de un /24 con tokens basura no bloquean a su red.
+  if (deps.turnstile && s.turnstile) {
+    const esperaTurnstile = await antesDeSiteverify(deps, claves);
+    if (esperaTurnstile > 0) return no(limite(esperaTurnstile));
+    const verificado = await verificarTurnstile(s.turnstile, { ip: deps.ip, hostname: deps.hostname ?? '' }, deps.turnstile);
+    if (!verificado) return no(errorTurnstile());
+  }
+
+  // 4) Rate limit por IP, del nivel más específico al menos (con el captcha ya verificado): limitar_tasas
+  //    corta en el primero bloqueado (sin contar los demás; a un nivel amplio bloqueado no le suma). Claves
+  //    con HMAC: la IP no queda en claro ni es reversible.
+  const espera = await deps.repo.limitarTasas(await limitesPorIp(claves, 'checkout', deps.ip, LIMITES_IP.checkout));
+  if (espera > 0) return no(limite(espera));
+
+  // 5) Cupón (B3: el checkout no es un oráculo de códigos). Si esta conexión ya probó demasiados cupones que
+  //    no sirven, el 422 genérico SIN validar el código (aunque sea bueno).
+  const claveCupon = s.cupon ? await claveTasaIndividual(claves, 'cupon-checkout', deps.ip) : null;
+  if (claveCupon) {
+    const lim = LIMITE_CUPONES_FALLIDOS_CHECKOUT;
+    if ((await deps.repo.consultarTasa(claveCupon, lim.max[nivelIndividual(deps.ip).nivel], lim.ventanaSegundos)) > 0) {
+      return await rechazo(cuponNoDisponible());
+    }
+  }
+  /** Datos frescos + totales; un cupón que no sirve suma en la conexión y en el global (sin cortar). */
+  const calcularContando = async (): Promise<Calculo> => {
+    const c = await calcular(s, deps.repo);
+    if (!c.ok && c.cuponFallido && claveCupon) await registrarCuponFallido(deps, claveCupon);
+    return c;
+  };
+
+  // Datos frescos de la base + totales recalculados.
+  const calculo = await calcularContando();
+  if (!calculo.ok) return await rechazo(calculo.respuesta);
+  const { datos, envio, lineas, totales } = calculo;
+  if (totales.total !== s.totalEsperado) {
+    return await rechazo(precioCambio(calculo));
+  }
+  // Mercado Pago no cobra $ 0 (p. ej. un cupón que cubre todo): ese pedido va por otro método.
+  if (s.metodoPago === 'mercadopago' && totales.total < 1) {
+    return no(validacion({ metodoPago: MENSAJE_TOTAL_SIN_TARJETA }, 422));
+  }
+
+  // 6) Crear el pedido (bloquea, revalida stock/precio/cupón y pendientes, y reserva en una transacción).
+  const pedido: PedidoNuevo = {
+    email: s.contacto.email,
+    nombre: s.contacto.nombre,
+    telefono,
+    cedula,
+    departamento: envio.departamento,
+    localidad: envio.localidad,
+    direccion: envio.direccion,
+    notas_cliente: envio.notas,
+    metodo_envio: envio.metodo,
+    agencia: envio.agencia,
+    metodo_pago: s.metodoPago,
+    subtotal: totales.subtotal,
+    descuento_promos: totales.descuentoPromos,
+    descuento_cupon: totales.descuentoCupon,
+    descuento_metodo_pago: totales.descuentoMetodoPago,
+    costo_envio: totales.costoEnvio,
+    total: totales.total,
+    cupon_codigo: datos.cupon?.codigo ?? null,
+    cupon: datos.cupon,
+    precios_snapshot: {
+      calculado_at: ahora.toISOString(),
+      config: datos.config,
+      envio: { metodo: envio.metodo, costo: totales.costoEnvio },
+      envio_gratis_umbral: datos.envio_gratis_umbral,
+      promos: datos.promos.filter((p) => totales.promosAplicadas.some((a) => a.id === p.id)),
+      cupon: datos.cupon,
+      totales,
+    },
+    token_consulta_hash: tokenHash,
+    clave_idempotencia_hash: claveHash,
+    solicitud_hash: solicitudHash,
+    ip_niveles: await Promise.all(
+      niveles.map(async (n) => ({
+        hash: await hashIp(claves, n.nivel, n.bloque),
+        max: n.maxPendientes,
+        rechaza: n.rechazaPendientes,
+        // TODOS los pendientes del nivel (con o sin comprobante): la conexión individual rechaza; una red
+        // amplia degrada (un PDF falso no esquiva la marca de red compartida).
+        max_total: n.maxPendientesTotales,
+      })),
+    ),
+  };
+  const itemsPedido: ItemPedidoNuevo[] = lineas.map((l) => ({
+    variante_id: l.varianteId,
+    cantidad: l.cantidad,
+    precio_unitario: l.precioLista,
+  }));
+  const resultado = await deps.repo.crearPedido(pedido, itemsPedido);
+  if (!resultado.ok) {
+    switch (resultado.error) {
+      case 'stock':
+        return await rechazo({
+          status: 409,
+          cuerpo: {
+            ok: false,
+            error: 'stock',
+            variantes: resultado.variantes,
+            ...(resultado.motivo === 'reservado_pendientes' ? { motivo: MENSAJE_TALLE_RESERVADO } : {}),
+          },
+        });
+      case 'cupon':
+        return await rechazo({ status: 422, cuerpo: { ok: false, error: 'cupon', motivo: resultado.motivo } });
+      case 'pendientes':
+        return no({
+          status: 429,
+          cuerpo: { ok: false, error: 'pendientes', motivo: MENSAJE_PENDIENTES_CONEXION, whatsapp: WHATSAPP_TIENDA },
+        });
+      case 'idempotencia':
+        return no(conflictoIdempotencia());
+      case 'precio': {
+        // Cambió un precio o el cupón entre el cálculo y la reserva → totales nuevos.
+        const nuevo = await calcularContando();
+        if (!nuevo.ok) return await rechazo(nuevo.respuesta);
+        return await rechazo(precioCambio(nuevo));
+      }
+    }
+  }
+
+  if (resultado.revisar) {
+    console.warn(`checkout: ${formatearNumeroPedido(resultado.numero)} queda para revisar (muchos pendientes con el mismo contacto)`);
+  }
+  if (resultado.red_compartida) {
+    console.warn(`checkout: ${formatearNumeroPedido(resultado.numero)} queda para revisar (muchos pendientes desde la misma red)`);
+  }
+  // Un reintento que ganó la carrera dentro de crear_pedido viene con repetido: no se vuelve a mandar el email.
+  return pedidoCheckout(resultado, resultado.repetido);
+}
+
 // ---------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------
 export async function procesarCheckout(entrada: unknown, deps: DepsCheckout): Promise<RespuestaCheckout> {
-  const ahora = deps.ahora ?? new Date();
   try {
-    // 1) Forma de la solicitud (no toca la base: no consume cupo de rate limit).
-    const parseo = CheckoutSolicitudSchema.safeParse(entrada);
-    if (!parseo.success) return validacion(camposDeZod(parseo.error));
-    const s = parseo.data;
-
-    // Validaciones de Uruguay y datos obligatorios del envío.
-    const campos: Record<string, string> = {};
-    const telefono = normalizarTelefonoUY(s.contacto.telefono);
-    if (!telefono) campos['contacto.telefono'] = 'Revisá el teléfono: un celular (09X XXX XXX) o un fijo de Uruguay';
-    const cedula = s.contacto.cedula ? normalizarCedula(s.contacto.cedula) : null;
-    if (s.contacto.cedula && !cedula) campos['contacto.cedula'] = 'Revisá la cédula (con el dígito verificador)';
-    Object.assign(campos, camposFaltantesEnvio(s.envio));
-    if (!telefono || Object.keys(campos).length > 0) return validacion(campos);
-    // Con Turnstile, una solicitud sin token no llega a la base (ni a la consulta de idempotencia): el
-    // navegador siempre manda uno (también en los reintentos, con un token nuevo).
-    if (deps.turnstile && !s.turnstile) return errorTurnstile();
-
-    // 2) Idempotencia, ANTES de Turnstile y del rate limit: un reintento de un pedido que ya se creó
-    //    recibe ese pedido aunque su token de Turnstile ya se haya usado (no crea nada nuevo). El token
-    //    del link sale de la clave (no se guarda), así el reintento recibe el mismo link.
-    const claves = await clavesServidor(deps.secreto);
-    const niveles = nivelesIp(deps.ip);
-    const claveIdempotencia = s.claveIdempotencia.toLowerCase();
-    const [claveHash, solicitudHash, token] = await Promise.all([
-      hashClaveIdempotencia(claves, claveIdempotencia),
-      hashSolicitud(s, telefono, cedula),
-      tokenDePedido(claves, claveIdempotencia),
-    ]);
-    const yaCreado = async (): Promise<RespuestaCheckout | null> => {
-      const previo = await deps.repo.pedidoIdempotente(claveHash);
-      if (!previo) return null;
-      if (previo.solicitud_hash !== solicitudHash) return conflictoIdempotencia();
-      return creado(previo.numero, token, previo.total, s.metodoPago);
-    };
-    /** Un rechazo que pudo ser por la carrera con el primer intento: si ese pedido existe, gana él. */
-    const rechazo = async (respuesta: RespuestaCheckout): Promise<RespuestaCheckout> => {
-      const error = respuesta.cuerpo.ok ? null : respuesta.cuerpo.error;
-      if (error && POSIBLE_CARRERA.has(error)) return (await yaCreado()) ?? respuesta;
-      return respuesta;
-    };
-
-    const previo = await yaCreado();
-    if (previo) return previo;
-
-    // 3) Turnstile: antes de siteverify, un contador barato de la conexión individual (nadie usa el servidor
-    //    para martillar a Cloudflare; el global solo alerta); después, el token tiene que ser de este sitio y acción.
-    //    Los niveles amplios NO cuentan acá: diez IPs de un /24 con tokens basura no bloquean a su red.
-    if (deps.turnstile && s.turnstile) {
-      const esperaTurnstile = await antesDeSiteverify(deps, claves);
-      if (esperaTurnstile > 0) return limite(esperaTurnstile);
-      const verificado = await verificarTurnstile(s.turnstile, { ip: deps.ip, hostname: deps.hostname ?? '' }, deps.turnstile);
-      if (!verificado) return errorTurnstile();
+    const r = await crearPedidoCheckout(entrada, deps, { metodos: METODOS_PAGO_MANUALES });
+    if (!r.ok) return r.respuesta;
+    const p = r.pedido;
+    // 7) Listo. Un reintento (repetido) no vuelve a mandar el email.
+    if (!p.repetido) {
+      await programarEmail(deps, { id: p.id, numero: p.numero, tokenHash: p.tokenHash, token: p.token, para: p.email });
     }
-
-    // 4) Rate limit por IP, del nivel más específico al menos (con el captcha ya verificado): limitar_tasas
-    //    corta en el primero bloqueado (sin contar los demás; a un nivel amplio bloqueado no le suma). Claves
-    //    con HMAC: la IP no queda en claro ni es reversible.
-    const espera = await deps.repo.limitarTasas(await limitesPorIp(claves, 'checkout', deps.ip, LIMITES_IP.checkout));
-    if (espera > 0) return limite(espera);
-
-    // 5) Cupón (B3: el checkout no es un oráculo de códigos). Si esta conexión ya probó demasiados cupones que
-    //    no sirven, el 422 genérico SIN validar el código (aunque sea bueno).
-    const claveCupon = s.cupon ? await claveTasaIndividual(claves, 'cupon-checkout', deps.ip) : null;
-    if (claveCupon) {
-      const lim = LIMITE_CUPONES_FALLIDOS_CHECKOUT;
-      if ((await deps.repo.consultarTasa(claveCupon, lim.max[nivelIndividual(deps.ip).nivel], lim.ventanaSegundos)) > 0) {
-        return await rechazo(cuponNoDisponible());
-      }
-    }
-    /** Datos frescos + totales; un cupón que no sirve suma en la conexión y en el global (sin cortar). */
-    const calcularContando = async (): Promise<Calculo> => {
-      const c = await calcular(s, deps.repo);
-      if (!c.ok && c.cuponFallido && claveCupon) await registrarCuponFallido(deps, claveCupon);
-      return c;
-    };
-
-    // Datos frescos de la base + totales recalculados.
-    const calculo = await calcularContando();
-    if (!calculo.ok) return await rechazo(calculo.respuesta);
-    const { datos, envio, lineas, totales } = calculo;
-    if (totales.total !== s.totalEsperado) {
-      return await rechazo(precioCambio(calculo));
-    }
-
-    // 6) Crear el pedido (bloquea, revalida stock/precio/cupón y pendientes, y reserva en una transacción).
-    const tokenHash = await sha256Hex(token);
-    const pedido: PedidoNuevo = {
-      email: s.contacto.email,
-      nombre: s.contacto.nombre,
-      telefono,
-      cedula,
-      departamento: envio.departamento,
-      localidad: envio.localidad,
-      direccion: envio.direccion,
-      notas_cliente: envio.notas,
-      metodo_envio: envio.metodo,
-      agencia: envio.agencia,
-      metodo_pago: s.metodoPago,
-      subtotal: totales.subtotal,
-      descuento_promos: totales.descuentoPromos,
-      descuento_cupon: totales.descuentoCupon,
-      descuento_metodo_pago: totales.descuentoMetodoPago,
-      costo_envio: totales.costoEnvio,
-      total: totales.total,
-      cupon_codigo: datos.cupon?.codigo ?? null,
-      cupon: datos.cupon,
-      precios_snapshot: {
-        calculado_at: ahora.toISOString(),
-        config: datos.config,
-        envio: { metodo: envio.metodo, costo: totales.costoEnvio },
-        envio_gratis_umbral: datos.envio_gratis_umbral,
-        promos: datos.promos.filter((p) => totales.promosAplicadas.some((a) => a.id === p.id)),
-        cupon: datos.cupon,
-        totales,
-      },
-      token_consulta_hash: tokenHash,
-      clave_idempotencia_hash: claveHash,
-      solicitud_hash: solicitudHash,
-      ip_niveles: await Promise.all(
-        niveles.map(async (n) => ({
-          hash: await hashIp(claves, n.nivel, n.bloque),
-          max: n.maxPendientes,
-          rechaza: n.rechazaPendientes,
-          // TODOS los pendientes del nivel (con o sin comprobante): la conexión individual rechaza; una red
-          // amplia degrada (un PDF falso no esquiva la marca de red compartida).
-          max_total: n.maxPendientesTotales,
-        })),
-      ),
-    };
-    const itemsPedido: ItemPedidoNuevo[] = lineas.map((l) => ({
-      variante_id: l.varianteId,
-      cantidad: l.cantidad,
-      precio_unitario: l.precioLista,
-    }));
-    const resultado = await deps.repo.crearPedido(pedido, itemsPedido);
-    if (!resultado.ok) {
-      switch (resultado.error) {
-        case 'stock':
-          return await rechazo({
-            status: 409,
-            cuerpo: {
-              ok: false,
-              error: 'stock',
-              variantes: resultado.variantes,
-              ...(resultado.motivo === 'reservado_pendientes' ? { motivo: MENSAJE_TALLE_RESERVADO } : {}),
-            },
-          });
-        case 'cupon':
-          return await rechazo({ status: 422, cuerpo: { ok: false, error: 'cupon', motivo: resultado.motivo } });
-        case 'pendientes':
-          return {
-            status: 429,
-            cuerpo: { ok: false, error: 'pendientes', motivo: MENSAJE_PENDIENTES_CONEXION, whatsapp: WHATSAPP_TIENDA },
-          };
-        case 'idempotencia':
-          return conflictoIdempotencia();
-        case 'precio': {
-          // Cambió un precio o el cupón entre el cálculo y la reserva → totales nuevos.
-          const nuevo = await calcularContando();
-          if (!nuevo.ok) return await rechazo(nuevo.respuesta);
-          return await rechazo(precioCambio(nuevo));
-        }
-      }
-    }
-
-    // 7) Listo. Un reintento que ganó la carrera dentro de crear_pedido no vuelve a mandar el email.
-    if (resultado.revisar) {
-      console.warn(`checkout: ${formatearNumeroPedido(resultado.numero)} queda para revisar (muchos pendientes con el mismo contacto)`);
-    }
-    if (resultado.red_compartida) {
-      console.warn(`checkout: ${formatearNumeroPedido(resultado.numero)} queda para revisar (muchos pendientes desde la misma red)`);
-    }
-    if (!resultado.repetido) {
-      await programarEmail(deps, { id: resultado.id, numero: resultado.numero, tokenHash, token, para: s.contacto.email });
-    }
-    return creado(resultado.numero, token, resultado.total, s.metodoPago);
+    return creado(p.numero, p.token, p.total, esManual(p.metodoPago) ? p.metodoPago : 'transferencia');
   } catch (error) {
     console.error(`checkout: error interno (${describirError(error)})`);
     return { status: 500, cuerpo: { ok: false, error: 'interno' } };

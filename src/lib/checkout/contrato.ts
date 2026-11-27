@@ -17,7 +17,7 @@ export {
 
 export const METODOS_PAGO = ['mercadopago', 'transferencia', 'efectivo'] as const;
 export type MetodoPago = (typeof METODOS_PAGO)[number];
-/** Métodos que se procesan en /api/checkout (Mercado Pago tiene su endpoint en la fase 4). */
+/** Métodos que se procesan en /api/checkout (Mercado Pago tiene su endpoint: /api/checkout/mercadopago). */
 export const METODOS_PAGO_MANUALES = ['transferencia', 'efectivo'] as const;
 export type MetodoPagoManual = (typeof METODOS_PAGO_MANUALES)[number];
 
@@ -237,7 +237,11 @@ export const CheckoutSolicitudSchema = z.object({
     agencia: textoOpcional(40),
     notas: textoOpcional(300),
   }),
-  metodoPago: z.enum(METODOS_PAGO_MANUALES),
+  /**
+   * /api/checkout acepta transferencia y efectivo; /api/checkout/mercadopago, solo 'mercadopago' (el mismo
+   * cuerpo). Otro método → 400 validacion { metodoPago }.
+   */
+  metodoPago: z.enum(METODOS_PAGO),
   /**
    * Código del cupón. Puede ir uno que la vista previa no pudo validar (429 'limite' o 'limite_global'):
    * el servidor lo valida igual en datos_checkout (con Turnstile). En ese caso totalEsperado se calcula SIN
@@ -305,6 +309,35 @@ export type CheckoutRespuesta =
   | { ok: false; error: 'pendientes'; motivo: string; whatsapp: string }
   /** 503 si en producción falta la configuración de seguridad (Turnstile, PEDIDOS_HMAC_SECRET). */
   | { ok: false; error: 'interno' };
+
+// ---------------------------------------------------------------------------
+// POST /api/checkout/mercadopago — misma solicitud que /api/checkout, con metodoPago 'mercadopago'.
+// El servidor recalcula todo (precio de lista: calcularTotales con 'mercadopago'), crea el pedido (reserva de
+// settings.horas_reserva_mercadopago) y la order de Mercado Pago (Checkout Pro, API de Orders), y devuelve
+// el link de pago. Un reintento con la misma claveIdempotencia recibe la MISMA checkoutUrl.
+// 201: además, Set-Cookie del pedido (como /api/checkout) y sg_pago_<numero> con el mismo token y
+// Path=/pago/resultado (la página de vuelta de Mercado Pago, que muestra el estado REAL del pago).
+// El navegador NO vacía el carrito al ir a Mercado Pago: si el pago no sale, la clienta vuelve y puede pagar
+// con transferencia. Lo vacía /pago/resultado cuando el pago está aprobado.
+// ---------------------------------------------------------------------------
+export type CheckoutMercadoPagoRespuesta =
+  | {
+      ok: true;
+      pedido: { numero: string; token: string; total: number; metodoPago: 'mercadopago'; urlConfirmacion: string };
+      /** A dónde mandar a la clienta: el checkout de Mercado Pago (o /pago/resultado si el pedido ya está pago). */
+      checkoutUrl: string;
+    }
+  | Exclude<CheckoutRespuesta, { ok: true }>
+  /**
+   * 502: no se pudo crear el pago en Mercado Pago (caído, timeout): el pedido se canceló y la reserva se liberó.
+   * Es una respuesta definitiva: el próximo intento lleva otra claveIdempotencia. 503 'interno' si Mercado Pago
+   * no está configurado (MP_ACCESS_TOKEN).
+   */
+  | { ok: false; error: 'mercadopago'; motivo: string };
+
+export const MENSAJE_MP_NO_DISPONIBLE = 'No pudimos conectar con Mercado Pago. Probá de nuevo o pagá con transferencia';
+/** 422 metodoPago: Mercado Pago no cobra $ 0 (p. ej. un cupón que cubre todo el pedido). */
+export const MENSAJE_TOTAL_SIN_TARJETA = 'Con este total no hace falta pagar con tarjeta: elegí transferencia o efectivo';
 
 export const MENSAJE_PENDIENTES_CONEXION =
   'Hay varios pedidos esperando el pago desde tu conexión. Escribinos por WhatsApp si necesitás ayuda 🤎';

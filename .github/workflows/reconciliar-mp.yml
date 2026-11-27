@@ -1,0 +1,30 @@
+# Concilia contra Mercado Pago los pedidos con tarjeta cuya reserva venció (expirar_reservas no los toca:
+# puede haber un pago en vuelo): cancela los que nadie pagó y confirma los que se pagaron sin webhook.
+# Ver README → Mercado Pago. Secrets: SITE_URL (https://…, sin barra final) y CRON_SECRET (el mismo valor que
+# la variable CRON_SECRET del Worker, 32 caracteres o más). Sin ellos no hace nada.
+# Nota: GitHub puede atrasar los cron unos minutos y desactiva los programados tras 60 días sin actividad.
+name: Reconciliar Mercado Pago
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  reconciliar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: POST /api/mercadopago/reconciliar
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "SITE_URL / CRON_SECRET no configurados; nada que hacer."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 120 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/mercadopago/reconciliar"
+          echo

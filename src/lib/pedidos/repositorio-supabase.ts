@@ -9,12 +9,18 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import {
+  CRON_SECRET,
+  MP_ACCESS_TOKEN,
+  MP_API_URL,
+  MP_WEBHOOK_SECRET,
   PEDIDOS_HMAC_SECRET,
   PUBLIC_TURNSTILE_SITE_KEY,
   SUPABASE_SERVICE_ROLE_KEY,
   TURNSTILE_SECRET_KEY,
 } from 'astro:env/server';
 import { site } from '../../config/site';
+import { crearClienteMercadoPago, type ClienteMercadoPago } from '../mercadopago/api';
+import { resolverMercadoPago } from '../mercadopago/config';
 import {
   disponibilidadCheckout,
   errorEntornoPedidos,
@@ -122,4 +128,35 @@ export function disponibilidadCheckoutServidor(origen: string, url: URL): Dispon
   });
   if (!disponibilidad.ok) for (const error of disponibilidad.errores) console.error(`${origen}: ${error}`);
   return disponibilidad;
+}
+
+export interface ServidorMercadoPago {
+  cliente: ClienteMercadoPago;
+  /** MP_WEBHOOK_SECRET (obligatorio en producción; en desarrollo puede faltar y el webhook responde 503). */
+  webhookSecret: string | null;
+}
+
+/**
+ * Mercado Pago (MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET y, solo fuera de producción, MP_API_URL), leído en runtime.
+ * null si no está configurado (la opción no se ofrece y la API responde 503): sin ruido en el log si
+ * simplemente no se cargó el token; ERROR en cada request si está mal configurado.
+ */
+export function mercadoPagoServidor(origen: string): ServidorMercadoPago | null {
+  const mp = resolverMercadoPago({
+    produccion: import.meta.env.PROD,
+    token: MP_ACCESS_TOKEN,
+    webhookSecret: MP_WEBHOOK_SECRET,
+    apiUrl: MP_API_URL,
+  });
+  if (!mp.ok) {
+    if (mp.error) console.error(`${origen}: ${mp.error}`);
+    return null;
+  }
+  avisarUnaVez(origen, mp.aviso);
+  return { cliente: crearClienteMercadoPago({ token: mp.config.token, apiUrl: mp.config.apiUrl }), webhookSecret: mp.config.webhookSecret };
+}
+
+/** CRON_SECRET (Bearer del endpoint de reconciliación); null si no está. */
+export function secretoCron(): string | null {
+  return CRON_SECRET?.trim() || null;
 }

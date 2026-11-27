@@ -36,6 +36,7 @@
     "horas_reserva_transferencia_inicial": 12,
     "horas_reserva_con_comprobante": 48,
     "horas_reserva_efectivo": 72,
+    "horas_reserva_mercadopago": 2,
     "efectivo_metodos_envio": [
       "retiro_salinas",
       "entrega_montevideo"

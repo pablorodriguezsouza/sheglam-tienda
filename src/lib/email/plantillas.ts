@@ -89,7 +89,40 @@ export function emailPedidoRecibido(p: PedidoCliente, { urlPedido, urlCancelar }
     pasos.push('Apenas se acredite el pago te avisamos por acá.');
   }
 
-  const asunto = `Recibimos tu pedido ${p.numero} 🤎`;
+  return armarEmailPedido(p, {
+    asunto: `Recibimos tu pedido ${p.numero} 🤎`,
+    intro: `Recibimos tu pedido ${p.numero}.`,
+    introHtml: `Recibimos tu pedido <strong>${escapar(p.numero)}</strong>.`,
+    pasos,
+    urlPedido,
+    cancelar,
+  });
+}
+
+/** "Recibimos tu pago" (Mercado Pago): sale una vez, cuando Mercado Pago confirma el pago acreditado. */
+export function emailPagoRecibido(p: PedidoCliente, { urlPedido }: { urlPedido: string }): Email {
+  return armarEmailPedido(p, {
+    asunto: `Recibimos tu pago: pedido ${p.numero} 🤎`,
+    intro: `Recibimos el pago de tu pedido ${p.numero} con Mercado Pago.`,
+    introHtml: `Recibimos el pago de tu pedido <strong>${escapar(p.numero)}</strong> con Mercado Pago.`,
+    pasos: ['Ahora preparamos tu pedido y te escribimos para coordinar la entrega.'],
+    urlPedido,
+    cancelar: null,
+  });
+}
+
+interface PartesEmailPedido {
+  asunto: string;
+  intro: string;
+  /** La misma intro en HTML (ya escapada). */
+  introHtml: string;
+  pasos: string[];
+  urlPedido: string;
+  cancelar: string | null;
+}
+
+function armarEmailPedido(p: PedidoCliente, { asunto, intro, introHtml, pasos, urlPedido, cancelar }: PartesEmailPedido): Email {
+  const total = formatearPrecio(p.total);
   const items = p.items.map((i) => ({
     detalle: `${i.nombre} — ${i.talle} / ${i.color} × ${String(i.cantidad)}`,
     precio: formatearPrecio(i.subtotal),
@@ -98,7 +131,7 @@ export function emailPedidoRecibido(p: PedidoCliente, { urlPedido, urlCancelar }
   const texto = [
     '¡Hola!',
     '',
-    `Recibimos tu pedido ${p.numero}.`,
+    intro,
     '',
     ...items.map((i) => `· ${i.detalle}: ${i.precio}`),
     '',
@@ -121,7 +154,7 @@ export function emailPedidoRecibido(p: PedidoCliente, { urlPedido, urlCancelar }
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:${c.cream};font-family:Arial,Helvetica,sans-serif;color:${c.chocolate}">
 <div style="max-width:560px;margin:0 auto;padding:24px">
 <h1 style="font-size:22px;margin:0 0 8px">¡Hola!</h1>
-<p style="margin:0 0 16px">Recibimos tu pedido <strong>${escapar(p.numero)}</strong>.</p>
+<p style="margin:0 0 16px">${introHtml}</p>
 <table style="width:100%;border-collapse:collapse;background:#ffffff;border-radius:12px;padding:16px">
 ${items.map((i) => fila(i.detalle, i.precio)).join('\n')}
 ${lineasTotales(p)

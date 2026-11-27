@@ -68,3 +68,26 @@ export function opcionesCookiePedido(url: URL, numero: number): OpcionesCookiePe
   const local = url.protocol === 'http:' && HOSTS_LOCALES.has(url.hostname);
   return { httpOnly: true, secure: !local, sameSite: 'lax', path: rutaPedido(numero), maxAge: DURACION_COOKIE_PEDIDO };
 }
+
+// ---------------------------------------------------------------------------
+// Vuelta de Mercado Pago (/pago/resultado?pedido=SG-000123). La cookie del pedido tiene Path=/pedido/<numero>
+// y no llega a esa ruta: POST /api/checkout/mercadopago deja OTRA con el mismo token, con otro nombre
+// (sg_pago_<numero>: dos cookies con el mismo nombre se pisarían en Astro) y Path=/pago/resultado.
+// SameSite=Lax: la vuelta desde mercadopago.com es una navegación GET de primer nivel, así que viaja.
+// ---------------------------------------------------------------------------
+export const RUTA_RESULTADO_PAGO = '/pago/resultado';
+
+/** 'sg_pago_123'. */
+export function nombreCookiePago(numero: number): string {
+  return `sg_pago_${String(numero)}`;
+}
+
+/** '/pago/resultado?pedido=SG-000123' (las back URLs de la order). */
+export function rutaResultadoPago(numero: number): string {
+  return `${RUTA_RESULTADO_PAGO}?pedido=${formatearNumeroPedido(numero)}`;
+}
+
+export function opcionesCookiePago(url: URL): OpcionesCookiePedido {
+  const local = url.protocol === 'http:' && HOSTS_LOCALES.has(url.hostname);
+  return { httpOnly: true, secure: !local, sameSite: 'lax', path: RUTA_RESULTADO_PAGO, maxAge: DURACION_COOKIE_PEDIDO };
+}

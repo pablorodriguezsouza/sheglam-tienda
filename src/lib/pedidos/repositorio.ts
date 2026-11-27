@@ -15,6 +15,7 @@ import {
   type MetodoPago,
   type PedidoCliente,
 } from '../checkout/contrato';
+import type { ResumenOrderMp } from '../mercadopago/api';
 
 // ---------------------------------------------------------------------------
 // Formas que devuelven las funciones SQL
@@ -172,11 +173,13 @@ export const ResultadoCancelarPedidoSchema = z.union([
 ]);
 export type ResultadoCancelarPedido = z.infer<typeof ResultadoCancelarPedidoSchema>;
 
-const ESTADOS = ['pendiente_pago', 'pagado', 'preparando', 'enviado', 'entregado', 'cancelado'] as const;
+export const ESTADOS_PEDIDO = ['pendiente_pago', 'pagado', 'preparando', 'enviado', 'entregado', 'cancelado'] as const;
+/** Estados en los que el pedido ya está pago. */
+export const ESTADOS_PAGADOS: ReadonlySet<string> = new Set(['pagado', 'preparando', 'enviado', 'entregado']);
 
 export const PedidoClienteSchema = z.object({
   numero: z.string(),
-  estado: z.enum(ESTADOS),
+  estado: z.enum(ESTADOS_PEDIDO),
   creadoAt: z.string(),
   reservaVenceAt: z.string().nullable(),
   metodoPago: z.enum(METODOS_PAGO),
@@ -254,6 +257,92 @@ export type ResultadoAvisoAdmin = z.infer<typeof ResultadoAvisoAdminSchema>;
 /** consultar_bytes_comprobante (solo mira): ok si entra en el presupuesto del día (o, con 0 bytes, si queda algo). */
 export const ResultadoBytesComprobanteSchema = z.object({ ok: z.boolean(), usados: z.number().int().nonnegative() });
 export type ResultadoBytesComprobante = z.infer<typeof ResultadoBytesComprobanteSchema>;
+
+// ---------------------------------------------------------------------------
+// Mercado Pago (20261117000001_mercadopago.sql)
+// ---------------------------------------------------------------------------
+const estadoPedido = z.enum(ESTADOS_PEDIDO);
+const idOrderMp = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/** pedido_mp: lo que hace falta para crear (o devolver) la order de un pedido. */
+export const PedidoMpSchema = z.object({
+  id: uuid,
+  numero: z.number().int().positive(),
+  estado: estadoPedido,
+  metodo_pago: z.enum(METODOS_PAGO),
+  total: z.number().int().nonnegative(),
+  reserva_vence_at: z.string().nullable(),
+  /** reserva_vence_at − created_at, en minutos (la order vence a la par). */
+  vigencia_minutos: z.number().int().nonnegative(),
+  cuotas_max: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(9), z.literal(12)]),
+  mp_order_id: idOrderMp.nullable(),
+  mp_checkout_url: z.string().nullable(),
+  mp_estado: z.string().nullable(),
+});
+export type PedidoMp = z.infer<typeof PedidoMpSchema>;
+
+/** pedido_pago_cliente: la página de vuelta (/pago/resultado), solo con el token del pedido. */
+export const PedidoPagoClienteSchema = PedidoMpSchema.omit({ vigencia_minutos: true, cuotas_max: true }).extend({
+  mp_estado_detalle: z.string().nullable(),
+  mp_sincronizado_at: z.string().nullable(),
+});
+export type PedidoPagoCliente = z.infer<typeof PedidoPagoClienteSchema>;
+
+export const ResultadoRegistrarOrderMpSchema = z.union([
+  z.object({ ok: z.literal(true), mp_order_id: idOrderMp, checkout_url: z.string() }),
+  z.object({ ok: z.literal(false), error: z.enum(['no_encontrado', 'metodo']) }),
+  z.object({ ok: z.literal(false), error: z.literal('estado'), estado: estadoPedido }),
+  z.object({ ok: z.literal(false), error: z.literal('distinta'), mp_order_id: idOrderMp, checkout_url: z.string().nullable() }),
+]);
+export type ResultadoRegistrarOrderMp = z.infer<typeof ResultadoRegistrarOrderMpSchema>;
+
+export const ACCIONES_ORDER_MP = [
+  'pagado',
+  'pagado_tardio',
+  'ya_pagado',
+  'monto_no_coincide',
+  'pago_sin_stock',
+  'pago_cancelado',
+  'reembolso',
+  'contracargo',
+  'revisar',
+  'cancelado',
+  'vencido',
+  'en_proceso',
+  'sin_cambios',
+] as const;
+export type AccionOrderMp = (typeof ACCIONES_ORDER_MP)[number];
+
+export const ResultadoAplicarOrderMpSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    accion: z.enum(ACCIONES_ORDER_MP),
+    /** Primera vez que se ve esta order con este estado (las alertas salen solo con nuevo). */
+    nuevo: z.boolean(),
+    numero: z.number().int().positive(),
+    estado: estadoPedido,
+    total: z.number().int().nonnegative(),
+    variantes: z.array(z.unknown()).optional(),
+  }),
+  z.object({ ok: z.literal(false), error: z.literal('no_encontrado') }),
+  z.object({ ok: z.literal(false), error: z.enum(['metodo', 'referencia']), numero: z.number().int().positive() }),
+  z.object({ ok: z.literal(false), error: z.literal('order_distinta'), numero: z.number().int().positive(), alerta: z.boolean() }),
+]);
+export type ResultadoAplicarOrderMp = z.infer<typeof ResultadoAplicarOrderMpSchema>;
+
+export const ResultadoRegistrarEmailPagoSchema = z.union([
+  z.object({ ok: z.literal(true), email: z.string().min(3), alerta_cuota: z.boolean() }),
+  z.object({ ok: z.literal(false), motivo: z.enum(['no_encontrado', 'estado', 'ya_enviado', 'cuota_dia']) }),
+]);
+export type ResultadoRegistrarEmailPago = z.infer<typeof ResultadoRegistrarEmailPagoSchema>;
+
+export const PedidosMpParaReconciliarSchema = z.array(
+  z.object({ id: uuid, numero: z.number().int().positive(), mp_order_id: idOrderMp.nullable() }),
+);
+export type PedidoMpParaReconciliar = z.infer<typeof PedidosMpParaReconciliarSchema>[number];
+
+/** Resumen de la order (src/lib/mercadopago/api.ts → resumirOrder) que se le pasa a aplicar_order_mp. */
+export type ResumenOrderParaBase = ResumenOrderMp;
 
 /** registrar_cupon_fallido: si la conexión o el contador global de cupones fallidos se pasaron. */
 export const ResultadoCuponFallidoSchema = z.object({ conexion_superada: z.boolean(), global_superado: z.boolean() });
@@ -385,6 +474,26 @@ export interface RepositorioPedidos {
   subirComprobante(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
   /** Borra un comprobante del bucket privado (no falla si ya no existe). */
   borrarComprobante(path: string): Promise<void>;
+
+  // --- Mercado Pago ---
+  pedidoMp(orderId: string): Promise<PedidoMp | null>;
+  /** Con el hash del token del pedido (el del checkout o el del email de pago); null si no coincide. */
+  pedidoPagoCliente(numero: number, tokenHash: string): Promise<PedidoPagoCliente | null>;
+  /** Guarda la order creada (una por pedido: si ya tenía otra, devuelve la guardada). */
+  registrarOrderMp(orderId: string, mpOrderId: string, checkoutUrl: string): Promise<ResultadoRegistrarOrderMp>;
+  /** Aplica el estado REAL de la order (leído con GET /v1/orders/{id}). Atómica e idempotente. */
+  aplicarOrderMp(
+    orderId: string,
+    resumen: ResumenOrderParaBase,
+    opciones?: { cancelarCreadaVencida?: boolean; graciaMinutos?: number },
+  ): Promise<ResultadoAplicarOrderMp>;
+  /** No se pudo crear la order: libera la reserva si el pedido sigue pendiente y SIN order guardada. */
+  cancelarPedidoMpSinOrder(orderId: string): Promise<boolean>;
+  /** Pedido de Mercado Pago sin order con la reserva vencida hace más de `graciaMinutos`: lo cancela. */
+  expirarReservaMp(orderId: string, graciaMinutos: number): Promise<boolean>;
+  pedidosMpParaReconciliar(limite: number, graciaMinutos: number): Promise<PedidoMpParaReconciliar[]>;
+  /** ¿Se manda "Recibimos tu pago"? (una vez, solo pagados de Mercado Pago); guarda el hash del token del link. */
+  registrarEmailPago(orderId: string, tokenHash: string): Promise<ResultadoRegistrarEmailPago>;
 }
 
 /** Error de infraestructura (base o storage). El mensaje nunca incluye datos de la clienta. */
@@ -494,5 +603,42 @@ export function repositorioDesdeRpc(rpc: LlamarRpc, almacen: AlmacenComprobantes
     },
     subirComprobante: almacen.subir,
     borrarComprobante: almacen.borrar,
+    async pedidoMp(orderId) {
+      const datos = await rpc('pedido_mp', { p_order_id: orderId });
+      return datos === null ? null : PedidoMpSchema.parse(datos);
+    },
+    async pedidoPagoCliente(numero, tokenHash) {
+      const datos = await rpc('pedido_pago_cliente', { p_numero: numero, p_token_hash: tokenHash });
+      return datos === null ? null : PedidoPagoClienteSchema.parse(datos);
+    },
+    async registrarOrderMp(orderId, mpOrderId, checkoutUrl) {
+      return ResultadoRegistrarOrderMpSchema.parse(
+        await rpc('registrar_order_mp', { p_order_id: orderId, p_mp_order_id: mpOrderId, p_checkout_url: checkoutUrl }),
+      );
+    },
+    async aplicarOrderMp(orderId, resumen, opciones = {}) {
+      return ResultadoAplicarOrderMpSchema.parse(
+        await rpc('aplicar_order_mp', {
+          p_order_id: orderId,
+          p_mp: resumen,
+          p_cancelar_creada_vencida: opciones.cancelarCreadaVencida ?? false,
+          ...(opciones.graciaMinutos === undefined ? {} : { p_gracia_minutos: opciones.graciaMinutos }),
+        }),
+      );
+    },
+    async cancelarPedidoMpSinOrder(orderId) {
+      return z.boolean().parse(await rpc('cancelar_pedido_mp_sin_order', { p_order_id: orderId }));
+    },
+    async expirarReservaMp(orderId, graciaMinutos) {
+      return z.boolean().parse(await rpc('expirar_reserva_mp', { p_order_id: orderId, p_gracia_minutos: graciaMinutos }));
+    },
+    async pedidosMpParaReconciliar(limite, graciaMinutos) {
+      return PedidosMpParaReconciliarSchema.parse(
+        await rpc('pedidos_mp_para_reconciliar', { p_limite: limite, p_gracia_minutos: graciaMinutos }),
+      );
+    },
+    async registrarEmailPago(orderId, tokenHash) {
+      return ResultadoRegistrarEmailPagoSchema.parse(await rpc('registrar_email_pago', { p_order_id: orderId, p_token_hash: tokenHash }));
+    },
   };
 }

@@ -22,6 +22,7 @@ import { MAX_COMPROBANTES } from '../checkout/contrato';
 import {
   MAX_ALERTAS_ADMIN_DIA,
   MAX_ALERTAS_ADMIN_HORA,
+  MAX_ALERTAS_MP_HORA,
   MAX_AVISOS_COMPROBANTE_HORA,
   MAX_CUPONES_FALLIDOS_HORA,
   MAX_EMAILS_GLOBAL_HORA,
@@ -46,7 +47,7 @@ export interface DepsAviso {
 }
 
 export type TipoAlertaAdmin = 'alerta-cupones' | 'alerta-emails' | 'alerta-cuota-emails' | 'alerta-turnstile';
-export type TipoAvisoAdmin = 'comprobante' | TipoAlertaAdmin;
+export type TipoAvisoAdmin = 'comprobante' | 'alerta-mercadopago' | TipoAlertaAdmin;
 
 /** Lo que se omitió desde el último aviso del mismo tipo (para listarlo en este). */
 export interface Omitidos {
@@ -176,3 +177,82 @@ export function avisarAlerta(deps: DepsAviso, tipo: TipoAlertaAdmin): Promise<vo
     emailAlertaAdmin({ titulo: alerta.titulo, detalle: [...alerta.detalle], omitidos: omitidos.cantidad }),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Mercado Pago (src/lib/mercadopago/pago.ts): pagos que no se pudieron aplicar solos. Son reales (salen del
+// estado que devuelve la API de Mercado Pago, que nadie de afuera puede inventar), así que van por el cupo de
+// alertas críticas, con MAX_ALERTAS_MP_HORA por hora; las omitidas quedan listadas en la próxima. Además, el
+// pedido queda para revisar y con la nota en su historial (order_events).
+// ---------------------------------------------------------------------------
+export type AlertaMercadoPago =
+  | 'monto_no_coincide'
+  | 'pago_sin_stock'
+  | 'pago_cancelado'
+  | 'reembolso'
+  | 'contracargo'
+  | 'revisar'
+  | 'order_distinta';
+
+const ALERTAS_MP: Readonly<Record<AlertaMercadoPago, { titulo: string; detalle: string; urgente: boolean }>> = {
+  monto_no_coincide: {
+    titulo: 'un pago de Mercado Pago no coincide con el pedido',
+    detalle: 'Mercado Pago dice que la order está pagada, pero la moneda o el monto no coinciden con el total del pedido. NO se marcó como pagado: revisá la order en Mercado Pago.',
+    urgente: false,
+  },
+  pago_sin_stock: {
+    titulo: 'URGENTE: se pagó un pedido cancelado y no hay stock',
+    detalle: 'Se acreditó el pago de un pedido que ya se había cancelado por vencimiento, y no queda stock para reactivarlo. Reembolsá el pago en Mercado Pago o conseguí el producto y reactivalo a mano.',
+    urgente: true,
+  },
+  pago_cancelado: {
+    titulo: 'URGENTE: se pagó un pedido cancelado',
+    detalle: 'Se acreditó el pago de un pedido cancelado a mano. Reactivalo y marcalo pagado a mano, o reembolsá el pago en Mercado Pago.',
+    urgente: true,
+  },
+  reembolso: {
+    titulo: 'se reembolsó un pago de Mercado Pago',
+    detalle: 'Un pedido pagado con Mercado Pago tiene un reembolso. El stock no se tocó: si el pedido no sale, cancelalo y devolvé el stock a mano.',
+    urgente: false,
+  },
+  contracargo: {
+    titulo: 'contracargo en Mercado Pago',
+    detalle: 'La clienta desconoció un pago con tarjeta (contracargo). El stock no se tocó: revisá el pedido y el caso en Mercado Pago.',
+    urgente: true,
+  },
+  revisar: {
+    titulo: 'un pago de Mercado Pago quedó en un estado no previsto',
+    detalle: 'La order de Mercado Pago quedó en un estado que la tienda no aplica sola. No se tocó el pedido: revisalo en Mercado Pago.',
+    urgente: false,
+  },
+  order_distinta: {
+    titulo: 'URGENTE: un pago de Mercado Pago apunta a un pedido que tiene otra order',
+    detalle: 'Hay una order de Mercado Pago pagada con la referencia de un pedido que ya tenía otra order. No se tocó el pedido: revisá la order en Mercado Pago y reembolsala si corresponde.',
+    urgente: true,
+  },
+};
+
+export function avisarAlertaMercadoPago(deps: DepsAviso, alerta: { numero: number; tipo: AlertaMercadoPago }): Promise<void> {
+  const a = ALERTAS_MP[alerta.tipo];
+  const numero = formatearNumeroPedido(alerta.numero);
+  return avisar(
+    deps,
+    'alerta-mercadopago',
+    MAX_ALERTAS_MP_HORA,
+    `la alerta de Mercado Pago de ${numero}`,
+    (omitidos) => ({
+      ...emailAlertaAdmin({
+        titulo: `${a.titulo} (${numero})`,
+        detalle: [
+          `Pedido ${numero}. ${a.detalle}`,
+          'El pedido quedó marcado para revisar y el detalle está en su historial.',
+          ...(omitidos.numeros.length > 0 ? [`Alertas de Mercado Pago que no te pudimos mandar antes: ${omitidos.numeros.join(', ')}.`] : []),
+        ],
+        omitidos: omitidos.cantidad,
+      }),
+      idempotencia: `alerta-mp/${numero}/${alerta.tipo}`,
+    }),
+    alerta.numero,
+  );
+}
+
+export const ALERTA_MP_URGENTE = (tipo: AlertaMercadoPago): boolean => ALERTAS_MP[tipo].urgente;

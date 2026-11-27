@@ -3,7 +3,8 @@ import Tienda from '../layouts/Tienda.astro';
 import Checkout from '../components/checkout/Checkout.tsx';
 import { obtenerCatalogo } from '../lib/catalogo/fuente';
 import { ConfigEnviosSchema, MENSAJE_CHECKOUT_NO_DISPONIBLE } from '../lib/checkout/contrato';
-import { disponibilidadCheckoutServidor } from '../lib/pedidos/repositorio-supabase';
+import { PLAZOS_RESERVA_POR_DEFECTO } from '../lib/checkout/limites';
+import { disponibilidadCheckoutServidor, mercadoPagoServidor } from '../lib/pedidos/repositorio-supabase';
 import { site } from '../config/site';
 
 export const prerender = false;
@@ -14,6 +15,8 @@ const envios = ConfigEnviosSchema.parse(catalogo.config.envios);
 // PEDIDOS_HMAC_SECRET, no se ofrece el checkout (la API respondería 503) y queda el error en el log.
 const disponibilidad = disponibilidadCheckoutServidor('checkout (página)', Astro.url);
 const whatsapp = catalogo.config.whatsapp ?? site.whatsapp;
+// Tarjeta con Mercado Pago solo si está configurado (MP_ACCESS_TOKEN; en producción también MP_WEBHOOK_SECRET).
+const mercadoPagoDisponible = disponibilidad.ok && mercadoPagoServidor('checkout (página)') !== null;
 Astro.response.headers.set('cache-control', 'no-store');
 ---
 <Tienda titulo="Finalizá tu compra" noIndexar>
@@ -25,13 +28,14 @@ Astro.response.headers.set('cache-control', 'no-store');
           client:only="react"
           envios={envios}
           efectivoMetodosEnvio={catalogo.config.efectivo_metodos_envio}
-          mercadoPagoDisponible={false}
+          mercadoPagoDisponible={mercadoPagoDisponible}
           turnstileSiteKey={disponibilidad.turnstileSiteKey}
           whatsapp={catalogo.config.whatsapp}
           plazos={{
             transferencia: catalogo.config.horas_reserva_transferencia_inicial,
             conComprobante: catalogo.config.horas_reserva_con_comprobante,
             efectivo: catalogo.config.horas_reserva_efectivo,
+            mercadoPago: catalogo.config.horas_reserva_mercadopago ?? PLAZOS_RESERVA_POR_DEFECTO.mercadoPago,
           }}
         >
           <p slot="fallback" class="rounded-lg bg-cream-claro px-6 py-12 text-center text-gris">Cargando tu carrito…</p>

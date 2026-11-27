@@ -1,0 +1,168 @@
+---
+/**
+ * /pago/resultado?pedido=SG-000123 — la vuelta de Mercado Pago (back URLs de la order: success, failure y
+ * pending van acá). Muestra el estado REAL del pago, leído del servidor (src/lib/mercadopago/pago.ts →
+ * vistaResultadoPago): los query params que agrega Mercado Pago (status, payment_id…) se ignoran. Si el pedido
+ * sigue pendiente, consulta la order a Mercado Pago en el momento (así se confirma aunque el webhook no haya
+ * llegado). Solo con la cookie sg_pago_<numero> (la deja POST /api/checkout/mercadopago): sin ella, un mensaje
+ * genérico (404) que no dice si el pedido existe.
+ */
+import { RESEND_API_KEY } from 'astro:env/server';
+import Tienda from '../../layouts/Tienda.astro';
+import { site } from '../../config/site';
+import { crearEnviadorResend } from '../../lib/email/resend';
+import { formatearPrecio } from '../../lib/formato/moneda';
+import { formatearNumeroPedido, parsearNumeroPedido } from '../../lib/formato/numeroPedido';
+import { vistaResultadoPago, type VistaPago } from '../../lib/mercadopago/pago';
+import { nombreCookiePago, rutaPedido } from '../../lib/pedidos/consulta';
+import { enSegundoPlanoDe } from '../../lib/pedidos/http';
+import { crearRepositorioSupabase, entornoPedidosPermitido, mercadoPagoServidor } from '../../lib/pedidos/repositorio-supabase';
+import { describirError } from '../../lib/pedidos/seguridad';
+
+export const prerender = false;
+
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+Astro.response.headers.set('referrer-policy', 'same-origin');
+
+if (!entornoPedidosPermitido('pago resultado', Astro.url)) {
+  return new Response('Estamos con un problema técnico. Escribinos por WhatsApp.', {
+    status: 503,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+const numero = parsearNumeroPedido(Astro.url.searchParams.get('pedido') ?? '');
+const repo = crearRepositorioSupabase('pago resultado', Astro.url);
+let v: VistaPago | null = null;
+if (numero !== null && repo) {
+  const mp = mercadoPagoServidor('pago resultado');
+  try {
+    v = await vistaResultadoPago(
+      { numero: String(numero), token: Astro.cookies.get(nombreCookiePago(numero))?.value },
+      {
+        repo,
+        mp: mp?.cliente ?? null,
+        email: crearEnviadorResend(RESEND_API_KEY),
+        origen: Astro.url.origin,
+        enSegundoPlano: enSegundoPlanoDe(Astro.locals),
+      },
+    );
+  } catch (error) {
+    console.error(`pago resultado: error interno (${describirError(error)})`);
+  }
+}
+// Un pedido de transferencia o efectivo no tiene nada que hacer acá.
+if (v && !v.esMercadoPago) return Astro.redirect(rutaPedido(v.numero), 303);
+if (!v) Astro.response.status = 404;
+
+const urlWhatsApp = `https://wa.me/${site.whatsapp}`;
+const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
+---
+<Tienda titulo="Tu pago" noIndexar>
+  <div class="contenedor py-12 md:py-20">
+    <div class="mx-auto max-w-md space-y-5 rounded-lg bg-cream-claro px-6 py-10 text-center" data-resultado-pago={v?.estado ?? 'desconocido'}>
+      {
+        v?.estado === 'aprobado' && (
+          <>
+            <h1 class="text-3xl" role="status">¡Listo! Recibimos tu pago</h1>
+            <p>
+              Tu pedido <strong>{textoNumero}</strong> está pagado ({formatearPrecio(v.total)}). Te mandamos un email con el detalle 🤎
+            </p>
+            <a href={rutaPedido(v.numero)} class="btn btn-primario w-full" data-ver-pedido>
+              Ver mi pedido
+            </a>
+            <div data-vaciar-carrito hidden />
+          </>
+        )
+      }
+      {
+        v?.estado === 'en_proceso' && (
+          <>
+            <h1 class="text-3xl" role="status">Tu pago está en proceso</h1>
+            <p>
+              Mercado Pago está procesando el pago del pedido <strong>{textoNumero}</strong>. Apenas se acredite te avisamos por email (no hace
+              falta que vuelvas a pagar).
+            </p>
+            <a href={rutaPedido(v.numero)} class="btn btn-primario w-full">
+              Ver mi pedido
+            </a>
+            <a href={`/pago/resultado?pedido=${textoNumero}`} class="btn btn-secundario w-full">
+              Actualizar
+            </a>
+          </>
+        )
+      }
+      {
+        v?.estado === 'sin_pagar' && (
+          <>
+            <h1 class="text-3xl" role="status">Todavía no recibimos el pago</h1>
+            <p>
+              El pedido <strong>{textoNumero}</strong> ({formatearPrecio(v.total)}) está reservado esperando el pago. Si ya pagaste, en unos
+              minutos se actualiza.
+            </p>
+            {v.checkoutUrl && (
+              <a href={v.checkoutUrl} class="btn btn-primario w-full" data-volver-mercadopago>
+                Pagar con Mercado Pago
+              </a>
+            )}
+            <a href={`/pago/resultado?pedido=${textoNumero}`} class="btn btn-secundario w-full">
+              Ya pagué: actualizar
+            </a>
+          </>
+        )
+      }
+      {
+        v?.estado === 'no_completado' && (
+          <>
+            <h1 class="text-3xl" role="status">El pago no se completó</h1>
+            <p>
+              No pudimos cobrar el pedido <strong>{textoNumero}</strong> con Mercado Pago, así que no se hizo ningún cobro. Tu carrito sigue
+              guardado: podés intentarlo de nuevo con otra tarjeta o pagar con transferencia.
+            </p>
+            <a href="/checkout" class="btn btn-primario w-full" data-reintentar-pago>
+              Volver al checkout
+            </a>
+          </>
+        )
+      }
+      {
+        v?.estado === 'cobrado_sin_pedido' && (
+          <>
+            <h1 class="text-3xl" role="status">Recibimos tu pago</h1>
+            <p>
+              Mercado Pago nos confirmó el pago del pedido <strong>{textoNumero}</strong>, pero la reserva ya había vencido y no pudimos
+              guardarte los productos. <strong>No vuelvas a pagar:</strong> te escribimos para devolverte la plata o coordinar otra opción 🤎
+            </p>
+          </>
+        )
+      }
+      {
+        !v && (
+          <>
+            <h1 class="text-3xl">No encontramos tu pago</h1>
+            <p>Si pagaste, te llega un email de confirmación con el link de tu pedido. Si tenés dudas, escribinos por WhatsApp.</p>
+          </>
+        )
+      }
+      <a href={urlWhatsApp} class="inline-block font-semibold underline" rel="noopener" target="_blank">
+        Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span>
+      </a>
+    </div>
+  </div>
+</Tienda>
+
+<script>
+  import { vaciar } from '../../stores/carrito';
+
+  // Pago aprobado: recién ahora se vacía el carrito (si el pago no salía, la clienta lo necesitaba para
+  // volver a intentar o pagar con transferencia) y el borrador del checkout.
+  if (document.querySelector('[data-vaciar-carrito]')) {
+    vaciar();
+    try {
+      sessionStorage.removeItem('sg-checkout-borrador');
+    } catch {
+      /* sin storage */
+    }
+  }
+</script>

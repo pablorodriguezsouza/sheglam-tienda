@@ -113,6 +113,8 @@ export const ConfigPublicaSchema = z.object({
   horas_reserva_transferencia_inicial: z.number().int().positive(),
   horas_reserva_con_comprobante: z.number().int().positive(),
   horas_reserva_efectivo: z.number().int().positive(),
+  /** Opcional: los catálogos de demo generados antes de la fase 4 no lo traen (el checkout usa 2 h). */
+  horas_reserva_mercadopago: z.number().int().positive().optional(),
   efectivo_metodos_envio: z.array(z.string()),
 });
 

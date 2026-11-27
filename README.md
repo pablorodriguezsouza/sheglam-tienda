@@ -60,13 +60,14 @@ La función SQL `catalogo_publico()` devuelve el catálogo publicado entero en u
   | `horas_reserva_transferencia_inicial` | 12 h | al crear un pedido por transferencia |
   | `horas_reserva_con_comprobante` | 48 h | al subir el **primer** comprobante, **contadas desde la subida** (nunca acorta una reserva vigente más larga). Los reemplazos (hasta 3) **no** la tocan, y nunca pasa de `created_at + horas_reserva_transferencia_inicial + horas_reserva_con_comprobante` (techo absoluto) |
   | `horas_reserva_efectivo` | 72 h | pago en efectivo (al retirar o contra entrega) |
+  | `horas_reserva_mercadopago` | 2 h | pago con tarjeta por Mercado Pago (la order vence a la par; ver *Mercado Pago*) |
   | `horas_reserva_red_compartida` | 6 h | muchos pendientes desde la misma red amplia (ver abajo) |
   | `horas_reserva_revisar_contacto` | 12 h | 3+ pendientes con el mismo email o teléfono |
   | `tope_reserva_pendientes_pct` | `NULL` (sin tope, lo que decidió la dueña) | si se activa: los pedidos pendientes con la reserva vigente, **con o sin comprobante**, no pueden retener más de ese % del stock de una variante (mínimo 1 unidad); el siguiente recibe 409 `stock` con *"Ese talle está reservado por otras compras. Probá en unas horas o escribinos por WhatsApp 🤎"*. Cuenta también los que tienen comprobante (antes `tope_reserva_sin_comprobante_pct`): si no, un PDF cualquiera lo esquivaba. Ojo al activarlo: con un % bajo, un talle muy vendido puede rechazar compras reales mientras no confirmes los pagos |
   | `email_avisos_admin` | `NULL` (no se avisa) | email de la admin para los avisos automáticos mientras no existe el panel: cada comprobante subido y las alertas (ver *Avisos a la admin*) |
   | `max_emails_dia` | 90 | cuota diaria de los emails de la tienda (confirmaciones y avisos de comprobante; las alertas a la admin van por su propio cupo y **no** la gastan), por día UTC. 90 porque el plan gratis de Resend manda **100 por día**. **Si contratan un plan mayor de Resend, suban `max_emails_dia`** (lo van a poder editar desde el panel en la fase 5; mientras tanto, `update public.settings set max_emails_dia = … where id = 1`). Ver *Cuota diaria de emails* |
 
-  CHECKs: horas entre 1 y 168, porcentaje entre 1 y 100, `email_avisos_admin` un solo email, `max_emails_dia` entre 1 y 10.000. Los plazos especiales son un máximo (si el normal es más corto, queda el normal). La página del pedido y el email dicen *"Tenés hasta \<fecha> para transferir y subir el comprobante. Cuando lo subas, te guardamos el pedido 48 h más mientras lo confirmamos."* (con los valores de `settings`); al subirlo, la página muestra el vencimiento nuevo. El checkout también explica el plazo según el método de pago (la config pública expone las tres horas de transferencia/efectivo; el tope y los plazos internos no).
+  CHECKs: horas entre 1 y 168, porcentaje entre 1 y 100, `email_avisos_admin` un solo email, `max_emails_dia` entre 1 y 10.000. Los plazos especiales son un máximo (si el normal es más corto, queda el normal). La página del pedido y el email dicen *"Tenés hasta \<fecha> para transferir y subir el comprobante. Cuando lo subas, te guardamos el pedido 48 h más mientras lo confirmamos."* (con los valores de `settings`); al subirlo, la página muestra el vencimiento nuevo. El checkout también explica el plazo según el método de pago (la config pública expone las horas de transferencia, efectivo y Mercado Pago; el tope y los plazos internos no).
 - **Pedidos esperando el pago, por conexión** (para que nadie retenga stock con pedidos que no paga). Cuentan los pendientes **sin comprobante y con la reserva vigente** (`reserva_vence_at > now()`), en **todos** los niveles de la IP ([`limites.ts`](src/lib/checkout/limites.ts) → `NIVELES_IP`). La lógica: **solo se rechaza por la conexión individual; las redes amplias degradan**:
 
   | Nivel | Pendientes sin comprobante | Todos los pendientes | Al pasarse | Intentos de checkout / 10 min |
@@ -156,12 +157,44 @@ Para usarlo con `npm run dev`, en `.env`: `PUBLIC_SUPABASE_URL=http://127.0.0.1:
 - Escucha solo en loopback (`HOST` = `127.0.0.1`, `::1` o `localhost`) y rechaza pedidos con un `Host` que no sea loopback (DNS rebinding). Para exponerlo en la red: `SUPABASE_LOCAL_PERMITIR_RED=1` (no lo hagas con `/__test/*` habilitado).
 - `npm run test:e2e` levanta siempre su propio Supabase local y su propio `astro dev` (`reuseExistingServer: false`): si ya tenés `npm run dev` o `npm run supabase-local` corriendo en 4321 / 54321, cerralos antes (si no, Playwright avisa que el puerto está ocupado en lugar de correr contra otra base).
 
+## Mercado Pago (tarjeta)
+
+Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`), con `fetch` y Web Crypto (sin SDK). Código: [`src/lib/mercadopago/`](src/lib/mercadopago/) (`api.ts` cliente, `firma.ts` firma del webhook, `config.ts` variables, `pago.ts` la lógica) y la migración [`20261117000001_mercadopago.sql`](supabase/migrations/20261117000001_mercadopago.sql).
+
+**Cómo funciona**
+
+1. La clienta elige *Tarjeta con Mercado Pago* (precio de lista: contado o hasta `settings.cuotas_sin_interes_max` cuotas sin interés; **tiene que coincidir con lo configurado en la cuenta de Mercado Pago**). `POST /api/checkout/mercadopago` hace exactamente las mismas validaciones que `/api/checkout` (Zod, Turnstile, rate limits, idempotencia, totales recalculados en el servidor, `crear_pedido` con la reserva) y después crea la order: un solo ítem con el total del pedido (Σ ítems = `total_amount` exacto), `external_reference` = id del pedido, `expiration_time` = la reserva (`settings.horas_reserva_mercadopago`, 2 h de fábrica), sin Abitab / Red Pagos (`not_allowed_types: ["ticket"]`), back URLs a `/pago/resultado?pedido=SG-…` y una `X-Idempotency-Key` derivada (HMAC) de la clave de idempotencia del navegador. Un reintento recibe la **misma** `checkoutUrl`. Si Mercado Pago falla (caído, 401, 409, 429…), el pedido se cancela, la reserva se libera y la clienta ve *"No pudimos conectar con Mercado Pago. Probá de nuevo o pagá con transferencia"*. El carrito **no** se vacía al ir a Mercado Pago (se vacía cuando vuelve con el pago aprobado).
+2. **El estado del pago nunca sale del navegador ni del cuerpo del webhook**: el servidor consulta `GET /v1/orders/{id}` y `aplicar_order_mp` (en la base, bajo el lock del pedido) verifica que la order sea de ese pedido, que la moneda sea UYU y que el total, lo pagado y la suma de los pagos acreditados sean el total del pedido. Solo `processed/accredited` es pagado → `marcar_pagado(…, 'mp')` y el email *"Recibimos tu pago"* (una vez). `failed` / `canceled` → se libera la reserva. `processing` / `action_required` → nada. Monto distinto, reembolso, contracargo o una order que no es la del pedido → no se toca el pedido, queda **para revisar**, con la nota en su historial y una **alerta** a `settings.email_avisos_admin`. Es idempotente: cada order + estado se aplica una vez (`mp_events`).
+3. **Webhook** `POST /api/webhooks/mercadopago`: verifica la firma (`x-signature` + `x-request-id` + `data.id`, HMAC-SHA256 con `MP_WEBHOOK_SECRET`, comparación en tiempo constante, `ts` con tolerancia de 10 min) → 401; sin `MP_WEBHOOK_SECRET` → 503; si Mercado Pago no responde → 500 (Mercado Pago reintenta); todo lo demás → 200. No depende del `type`/`action` de la notificación.
+4. **Página de vuelta** `/pago/resultado`: muestra el estado real (aprobado / en proceso / sin pagar / no se completó) y, si el pedido sigue pendiente, consulta la order en ese momento: **el pago se confirma aunque el webhook no llegue** (por eso se puede probar en local sin URL pública). Solo con la cookie del pedido (`sg_pago_<numero>`, la deja el checkout).
+5. **Pagos tardíos / vencidos**: `expirar_reservas` no toca los pedidos de Mercado Pago. Cada 15 min, `POST /api/mercadopago/reconciliar` (Bearer `CRON_SECRET`) consulta los que tienen la reserva vencida hace más de 15 min: los que nadie pagó se cancelan y los pagados se confirman. Si un pago llega después de cancelado, el webhook **reactiva** el pedido (si hay stock) y lo marca pagado; sin stock, queda cancelado con una **alerta URGENTE** para reembolsar. Lo programa [`.github/workflows/reconciliar-mp.yml`](.github/workflows/reconciliar-mp.yml) (secrets `SITE_URL` y `CRON_SECRET`); también sirve un Cron Trigger de Cloudflare o cualquier cron que haga ese POST.
+
+**Variables** (secretos del Worker; nunca en el código):
+
+| Variable | Para qué |
+|---|---|
+| `MP_ACCESS_TOKEN` | Access token de la aplicación. Sin él, la opción de tarjeta no se ofrece y la API responde 503 |
+| `MP_WEBHOOK_SECRET` | "Clave secreta" del webhook (panel → Tus integraciones → tu aplicación → Webhooks). **Obligatoria en producción**: sin ella Mercado Pago no se ofrece |
+| `CRON_SECRET` | Bearer de `/api/mercadopago/reconciliar` (32 caracteres o más; el mismo valor en el secret de GitHub) |
+| `MP_API_URL` | **Solo fuera de producción**: otra base para la API (el MP falso). En producción se ignora |
+
+**Probar con el sandbox real** (la API de Orders **no acepta credenciales de prueba**: responde 401 `invalid_credentials`):
+
+1. En *Tus integraciones* → tu aplicación → *Cuentas de prueba*, creá dos **usuarios de prueba** de Uruguay (vendedor y comprador).
+2. Entrá con el **vendedor de prueba** a su panel de desarrolladores, creá una aplicación (Checkout Pro) y copiá sus **credenciales de producción** (`APP_USR-…`): esas van en `MP_ACCESS_TOKEN` del `.env` de desarrollo.
+3. `npm run dev:local` (o `npm run dev` contra tu Supabase), comprá con tarjeta y pagá logueado con el **comprador de prueba**. Tarjetas: Mastercard `5031 7557 3453 0604`, Visa `4509 9535 6623 3704`, Visa débito `4410 1036 7243 6886`; CVV `123`, vencimiento `11/30`, CI `12345678`. Titular **APRO** (aprobado), **OTHE** (rechazado) o **CONT** (pendiente).
+4. **Sin URL pública** (localhost) el webhook no llega, pero la vuelta a `/pago/resultado` consulta la order y confirma el pago: se prueba todo el flujo menos la notificación. Para el webhook hace falta una URL pública (el deploy de prueba o un túnel) configurada en el panel del vendedor de prueba (evento **Order**) y su clave en `MP_WEBHOOK_SECRET`; el botón *Simular notificación* del panel sirve para verificar la firma.
+
+**Producción** (fase 8): con la cuenta de Mercado Pago **de la dueña** (credenciales de producción de su aplicación), el webhook en el panel apuntando a `https://<dominio>/api/webhooks/mercadopago` con el evento **Order**, `MP_WEBHOOK_SECRET`, `CRON_SECRET` y el workflow de reconciliación. Las cuotas sin interés de la cuenta tienen que coincidir con `settings.cuotas_sin_interes_max`.
+
+**Tests sin internet**: [`tests/mp/mp-falso.ts`](tests/mp/mp-falso.ts) imita la API de Orders y el checkout (Aprobar / Rechazar / Dejar pendiente, vuelve a las back URLs y manda el webhook firmado). Vitest lo inyecta como `fetch`; Playwright lo levanta en `http://127.0.0.1:54329` (`scripts/mp-falso.ts`) y le pasa a la tienda `MP_API_URL`, un token y un secreto de mentira. Ojo: en `astro dev` el adaptador de Cloudflare (wrangler) **pisa** las variables del proceso con las del `.env`; por eso Playwright corre con `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` (el `.env` no se carga en los e2e y **ningún test usa el `MP_ACCESS_TOKEN` real**). Para probar en local contra el MP falso: `npx tsx scripts/mp-falso.ts` y, en el `.env`, `MP_API_URL=http://127.0.0.1:54329` y `MP_ACCESS_TOKEN=TEST-mp-falso-token`.
+
 ## Tests
 
 | Comando | Qué corre |
 |---|---|
 | `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
-| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (compra de punta a punta incluida) |
+| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta). Antes: los puertos 4321, 54321 y 54329 libres |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
 
 ## Marca
@@ -173,4 +206,5 @@ Después de cambiarlos: `npm run brand` (regenera `src/styles/theme.css`). Un te
 
 - **CI** (`ci.yml`): lint + typecheck + tests en cada push.
 - **Keep-alive** (`keep-alive.yml`): consulta liviana a Supabase cada 3 días. Secrets: `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`.
+- **Reconciliar Mercado Pago** (`reconciliar-mp.yml`): cada 15 min, `POST /api/mercadopago/reconciliar`. Secrets: `SITE_URL`, `CRON_SECRET` (ver *Mercado Pago*).
 - **Backup** (`backup.yml`): `pg_dump` semanal cifrado, guardado 90 días como artifact. Secrets: `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`. **El repo tiene que ser privado.**

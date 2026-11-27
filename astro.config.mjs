@@ -23,6 +23,10 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       MP_ACCESS_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
       MP_WEBHOOK_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // SOLO fuera de producción (el MP falso de los tests e2e); en producción se ignora.
+      MP_API_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Bearer de POST /api/mercadopago/reconciliar (el cron que concilia los pagos vencidos: README → Mercado Pago).
+      CRON_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       // Secreto propio de las claves HMAC de pedidos (token, idempotencia, rate limit). OBLIGATORIO en
       // producción (sin él el checkout responde 503); en desarrollo, si falta, se deriva de la service role.

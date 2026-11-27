@@ -140,10 +140,12 @@ test('checkout: valida los datos antes de enviar', async ({ page }) => {
   await page.goto('/checkout');
   await page.locator('[data-confirmar]').click();
   await expect(page.getByLabel('Nombre y apellido')).toBeFocused();
-  await expect(page.getByText('Escribí tu nombre y apellido')).toBeVisible();
+  await expect(page.locator('#error-nombre')).toHaveText('Escribí tu nombre y apellido');
+  // Aviso visible junto al botón con lo que falta (antes parecía que "no hacía nada")
+  await expect(page.getByRole('alert')).toContainText(/Falta completar \d+ datos/);
   await page.getByLabel('Celular').fill('123');
   await page.locator('[data-confirmar]').click();
-  await expect(page.getByText(/Revisá el teléfono/)).toBeVisible();
+  await expect(page.locator('#error-telefono')).toContainText('Revisá el teléfono');
 });
 
 test('compra con transferencia de punta a punta: datos bancarios, WhatsApp y comprobante', async ({ page, context }) => {
@@ -702,7 +704,9 @@ test('B1: si Turnstile no verificó, el navegador reintenta con la MISMA clave (
   });
   await page.locator('[data-confirmar]').click();
   await expect(page.locator('[data-checkout] [role="alert"]')).toHaveText(motivo);
-  expect(await page.evaluate(() => sessionStorage.getItem('sg-checkout-intento-v1'))).toBe(claves[0]);
+  // Se guarda { clave, firma del contenido }: la misma compra reusa la clave.
+  const guardada = await page.evaluate(() => JSON.parse(sessionStorage.getItem('sg-checkout-intento-v1') ?? 'null') as { clave: string } | null);
+  expect(guardada?.clave).toBe(claves[0]);
   await page.locator('[data-confirmar]').click();
   await expect(page).toHaveURL(/\/pedido\/SG-\d{6}$/);
   expect(claves).toHaveLength(2);

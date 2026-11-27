@@ -2,6 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PUERTO = 4321;
 const PUERTO_SUPABASE = 54321;
+/** "Mercado Pago falso" (tests/mp/mp-falso.ts): ningún test usa el Mercado Pago real ni el MP_ACCESS_TOKEN del .env. */
+const PUERTO_MP = 54329;
+const MP_FALSO = {
+  url: `http://127.0.0.1:${PUERTO_MP}`,
+  token: 'TEST-e2e-token-del-mp-falso',
+  secretoWebhook: 'e2e-secreto-del-webhook-de-mercado-pago',
+};
 
 /** El sitio corre contra un "Supabase" local (PGlite + RPC + storage) sin Docker. */
 const ENTORNO_LOCAL = {
@@ -13,6 +20,12 @@ const ENTORNO_LOCAL = {
   // Sin Turnstile en e2e (aunque el .env de desarrollo lo tenga): astro dev no es producción.
   PUBLIC_TURNSTILE_SITE_KEY: '',
   TURNSTILE_SECRET_KEY: '',
+  // Mercado Pago → el MP falso. En dev, el adaptador de Cloudflare (wrangler) PISA process.env con lo del .env:
+  // sin esto, el MP_ACCESS_TOKEN real del .env le ganaría al de mentira. Así el .env no se carga en los e2e.
+  CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false',
+  MP_ACCESS_TOKEN: MP_FALSO.token,
+  MP_WEBHOOK_SECRET: MP_FALSO.secretoWebhook,
+  MP_API_URL: MP_FALSO.url,
 };
 
 export default defineConfig({
@@ -41,6 +54,18 @@ export default defineConfig({
       env: { PUERTO: String(PUERTO_SUPABASE), PUERTO_ASTRO: String(PUERTO), SUPABASE_LOCAL_TEST: '1' },
       reuseExistingServer: false,
       timeout: 60_000,
+    },
+    {
+      command: `npx tsx scripts/mp-falso.ts`,
+      port: PUERTO_MP,
+      env: {
+        PUERTO: String(PUERTO_MP),
+        MP_FALSO_TOKEN: MP_FALSO.token,
+        MP_FALSO_SECRETO: MP_FALSO.secretoWebhook,
+        MP_FALSO_WEBHOOK_URL: `http://localhost:${PUERTO}/api/webhooks/mercadopago`,
+      },
+      reuseExistingServer: false,
+      timeout: 30_000,
     },
     {
       command: `npx astro dev --port ${PUERTO}`,

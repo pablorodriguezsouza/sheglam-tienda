@@ -3,7 +3,8 @@ import Icono from '../ui/Icono.astro';
 import { saludoGracias, type PedidoCliente } from '../../lib/checkout/contrato';
 import { formatearVencimiento } from '../../lib/formato/fecha';
 import { formatearPrecio } from '../../lib/formato/moneda';
-import { puedeCancelarCliente } from '../../lib/pedidos/consulta';
+import { parsearNumeroPedido } from '../../lib/formato/numeroPedido';
+import { puedeCancelarCliente, rutaResultadoPago } from '../../lib/pedidos/consulta';
 
 interface Props {
   pedido: PedidoCliente;
@@ -29,6 +30,7 @@ const avisoCancelacion =
         ? 'No pudimos cancelar el pedido. Probá de nuevo o escribinos por WhatsApp.'
         : null;
 const vence = p.reservaVenceAt ? formatearVencimiento(p.reservaVenceAt) : null;
+const numeroPedido = parsearNumeroPedido(p.numero) ?? 0;
 
 const envioTexto = {
   retiro_salinas: 'Retiro en Salinas',
@@ -148,7 +150,18 @@ const estados: Record<PedidoCliente['estado'], string> = {
     </section>
   )}
 
-  {pendiente && !esTransferencia && (
+  {pendiente && p.metodoPago === 'mercadopago' && (
+    <section class="space-y-3 rounded-lg border-2 border-chocolate p-5" aria-labelledby="titulo-mercadopago" data-pendiente-mercadopago>
+      <h2 id="titulo-mercadopago" class="text-2xl">Esperando el pago con Mercado Pago</h2>
+      <p>
+        Todavía no recibimos la confirmación del pago de {formatearPrecio(p.total)}. Si ya pagaste, te avisamos por email apenas se acredite.
+        {vence && <> Te guardamos los productos hasta el <strong>{vence}</strong>.</>}
+      </p>
+      <a href={rutaResultadoPago(numeroPedido)} class="btn btn-primario w-full">Ver el estado del pago</a>
+    </section>
+  )}
+
+  {pendiente && p.metodoPago === 'efectivo' && (
     <section class="space-y-3 rounded-lg border-2 border-chocolate p-5" aria-labelledby="titulo-efectivo">
       <h2 id="titulo-efectivo" class="text-2xl">Pagás {formatearPrecio(p.total)} en efectivo</h2>
       <p>

@@ -1,0 +1,159 @@
+---
+/**
+ * /admin/pedidos/SG-000123/remito — remito / etiqueta para imprimir y pegar en el paquete: número de pedido,
+ * datos de envío y prendas (talle, color, cantidad). Sin precios (es para el paquete); con ?precios=1, con
+ * precios y total. Página propia (sin la navegación del panel) con CSS de impresión. Datos: admin_pedido() con
+ * el JWT de la admin (el middleware protege /admin/**).
+ */
+import '@fontsource-variable/dm-sans/index.css';
+import '../../../../styles/global.css';
+import { brand } from '../../../../config/brand';
+import { DetalleSchema, ETIQUETA_METODO_ENVIO, type Detalle } from '../../../../lib/admin/pedidos';
+import { ETIQUETA_METODO_PAGO, formatearFechaCorta } from '../../../../lib/admin/resumen';
+import { formatearPrecio } from '../../../../lib/formato/moneda';
+import { formatearNumeroPedido, parsearNumeroPedido } from '../../../../lib/formato/numeroPedido';
+import { formatearTelefonoUY } from '../../../../lib/validacion/uruguay';
+
+const numero = parsearNumeroPedido(Astro.params['numero'] ?? '');
+if (numero === null) return Astro.rewrite('/404');
+const conPrecios = Astro.url.searchParams.get('precios') === '1';
+
+const admin = Astro.locals.admin;
+let detalle: Detalle | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_pedido', { p_numero: numero });
+  if (!error && data === null) return Astro.rewrite('/404');
+  const validado = error ? null : DetalleSchema.safeParse(data);
+  if (validado?.success) detalle = validado.data;
+  else {
+    console.error(`admin/pedidos/remito: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const texto = formatearNumeroPedido(numero);
+const p = detalle?.pedido;
+const unidades = detalle?.items.reduce((s, i) => s + i.cantidad, 0) ?? 0;
+---
+<!doctype html>
+<html lang="es-UY">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`Remito ${texto} · ${brand.nombre}`}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      @page {
+        size: A5;
+        margin: 12mm;
+      }
+      @media print {
+        .no-imprimir {
+          display: none !important;
+        }
+        body {
+          background: #fff !important;
+        }
+        .hoja {
+          box-shadow: none !important;
+          margin: 0 !important;
+          max-width: none !important;
+          padding: 0 !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-cream-claro text-chocolate">
+    <main class="hoja mx-auto my-6 max-w-2xl bg-white p-6 shadow-suave" data-remito={texto}>
+      <div class="no-imprimir mb-6 flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primario" data-imprimir>Imprimir</button>
+        <a href={conPrecios ? `/admin/pedidos/${texto}/remito` : `/admin/pedidos/${texto}/remito?precios=1`} class="btn btn-secundario">
+          {conPrecios ? 'Sin precios' : 'Con precios'}
+        </a>
+        <a href={`/admin/pedidos/${texto}`} class="btn underline">Volver al pedido</a>
+      </div>
+      {
+        !detalle || !p ? (
+          <p role="alert">No pudimos cargar el pedido. Probá de nuevo en un rato.</p>
+        ) : (
+          <>
+            <header class="flex items-start justify-between gap-4 border-b-2 border-chocolate pb-3">
+              <div>
+                <p class="text-sm">{brand.nombre}</p>
+                <h1 class="text-3xl font-sans not-italic">
+                  Pedido {texto}
+                </h1>
+              </div>
+              <p class="text-right text-sm">
+                {formatearFechaCorta(p.created_at)}
+                <br />
+                {unidades} {unidades === 1 ? 'prenda' : 'prendas'}
+              </p>
+            </header>
+
+            <section class="mt-4" aria-labelledby="titulo-destinataria">
+              <h2 id="titulo-destinataria" class="text-sm font-bold uppercase font-sans not-italic tracking-wide">
+                Para
+              </h2>
+              <p class="mt-1 text-2xl font-bold" data-destinataria>{p.nombre}</p>
+              <p class="text-lg">{formatearTelefonoUY(p.telefono)}</p>
+              {p.cedula && <p>Cédula: {p.cedula}</p>}
+              <p class="mt-2 text-lg font-semibold" data-envio>
+                {ETIQUETA_METODO_ENVIO[p.metodo_envio]}
+                {p.agencia && ` · ${p.agencia}`}
+              </p>
+              {(p.direccion || p.localidad || p.departamento) && <p class="text-lg">{[p.direccion, p.localidad, p.departamento].filter(Boolean).join(', ')}</p>}
+              {p.seguimiento && <p>Seguimiento: {p.seguimiento}</p>}
+              {p.notas_cliente && <p class="mt-1 text-sm">Nota: {p.notas_cliente}</p>}
+            </section>
+
+            <section class="mt-6" aria-labelledby="titulo-contenido">
+              <h2 id="titulo-contenido" class="text-sm font-bold uppercase font-sans not-italic tracking-wide">
+                Contenido
+              </h2>
+              <table class="mt-2 w-full border-collapse text-left" data-items>
+                <thead>
+                  <tr class="border-b border-chocolate text-sm">
+                    <th scope="col" class="py-1 pr-2">Prenda</th>
+                    <th scope="col" class="py-1 pr-2">Talle</th>
+                    <th scope="col" class="py-1 pr-2">Color</th>
+                    <th scope="col" class="py-1 pr-2 text-right">Cant.</th>
+                    {conPrecios && <th scope="col" class="py-1 text-right">Precio</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {detalle.items.map((i) => (
+                    <tr class="border-b border-sand">
+                      <td class="py-1.5 pr-2">{i.nombre}</td>
+                      <td class="py-1.5 pr-2">{i.talle}</td>
+                      <td class="py-1.5 pr-2">{i.color}</td>
+                      <td class="py-1.5 pr-2 text-right">{i.cantidad}</td>
+                      {conPrecios && <td class="py-1.5 text-right">{formatearPrecio(i.subtotal)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+                {conPrecios && (
+                  <tfoot>
+                    <tr>
+                      <td colspan="4" class="pt-2 pr-2 text-right font-bold">
+                        Total ({ETIQUETA_METODO_PAGO[p.metodo_pago]})
+                      </td>
+                      <td class="pt-2 text-right font-bold" data-total>
+                        {formatearPrecio(p.total)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </section>
+            <p class="mt-8 text-center text-sm">¡Gracias por tu compra! {brand.emoji}</p>
+          </>
+        )
+      }
+    </main>
+    <script>
+      document.querySelector('[data-imprimir]')?.addEventListener('click', () => window.print());
+    </script>
+  </body>
+</html>

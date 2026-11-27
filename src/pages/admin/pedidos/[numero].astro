@@ -1,13 +1,324 @@
 ---
-// Fase 5c: detalle del pedido (cambiar estado, marcar pagado, comprobantes, WhatsApp, remito).
-// El link ya lo usan el resumen y los emails de aviso a la admin (src/lib/pedidos/avisos.ts).
+/**
+ * /admin/pedidos/SG-000123 — detalle del pedido: alertas "para revisar", botones grandes según el estado (con
+ * confirmación), avisar por WhatsApp, remito, cliente, envío, prendas, totales, pago (y Mercado Pago),
+ * comprobantes (URL firmada al tocar "Ver"), notas internas e historial. Los datos: admin_pedido() con el JWT
+ * de la admin. Los formularios van a /api/admin/pedidos/* y vuelven acá con ?aviso= (toast).
+ * El link ya lo usan el resumen y los emails de aviso a la admin (src/lib/pedidos/avisos.ts).
+ */
 import Admin from '../../../layouts/Admin.astro';
-import Proximamente from '../../../components/admin/Proximamente.astro';
+import Dialogos from '../../../components/admin/Dialogos.astro';
+import EstadoPedido from '../../../components/admin/pedidos/EstadoPedido.astro';
+import Icono from '../../../components/ui/Icono.astro';
+import { CLASE_CAMPO, CLASE_ETIQUETA } from '../../../components/admin/productos/comun';
+import {
+  DetalleSchema,
+  ETIQUETA_ACTOR,
+  ETIQUETA_METODO_ENVIO,
+  accionesDisponibles,
+  estadoReserva,
+  textoFaltan,
+  urlComprobante,
+  urlWhatsAppClienta,
+  type Detalle,
+} from '../../../lib/admin/pedidos';
+import { ETIQUETA_METODO_PAGO, formatearFechaCorta } from '../../../lib/admin/resumen';
+import { formatearVencimiento } from '../../../lib/formato/fecha';
+import { formatearPrecio } from '../../../lib/formato/moneda';
 import { formatearNumeroPedido, parsearNumeroPedido } from '../../../lib/formato/numeroPedido';
+import { formatearTelefonoUY } from '../../../lib/validacion/uruguay';
 
 const numero = parsearNumeroPedido(Astro.params['numero'] ?? '');
 if (numero === null) return Astro.rewrite('/404');
+
+const admin = Astro.locals.admin;
+let detalle: Detalle | null = null;
+let fallo = false;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_pedido', { p_numero: numero });
+  if (!error && data === null) return Astro.rewrite('/404');
+  const validado = error ? null : DetalleSchema.safeParse(data);
+  if (validado?.success) detalle = validado.data;
+  else {
+    console.error(`admin/pedidos/[numero]: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+    fallo = true;
+  }
+}
+const p = detalle?.pedido;
+const texto = formatearNumeroPedido(numero);
+const acciones = p ? accionesDisponibles(p) : [];
+const whatsapp = p ? urlWhatsAppClienta(p) : null;
+const reserva = p && p.estado === 'pendiente_pago' && detalle ? estadoReserva(p.reserva_vence_at, new Date(detalle.generado_at)) : null;
+const alertasVigentes = detalle?.alertas.filter((a) => a.vigente) ?? [];
+const faltaStock = p?.estado === 'cancelado' && p.reactivable ? (detalle?.items.filter((i) => (i.disponible ?? 0) < i.cantidad) ?? []) : [];
+const tituloAccion = (accion: string) => `titulo-accion-${accion}`;
 ---
-<Admin titulo={`Pedido ${formatearNumeroPedido(numero)}`} seccion="pedidos">
-  <Proximamente descripcion="Acá vas a ver el detalle del pedido, sus comprobantes y su historial, y cambiarle el estado." />
+<Admin titulo={`Pedido ${texto}`} seccion="pedidos" bajada={p ? formatearFechaCorta(p.created_at) : undefined}>
+  <a href="/admin/pedidos" class="mb-4 inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a los pedidos</a>
+  {
+    fallo || !detalle || !p ? (
+      <p role="alert" class="rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar el pedido. Probá de nuevo en un rato.
+      </p>
+    ) : (
+      <div class="space-y-6" data-detalle-pedido data-numero={texto}>
+        <div class="flex flex-wrap items-center gap-3">
+          <EstadoPedido estado={p.estado} retiro={p.metodo_envio === 'retiro_salinas'} />
+          <span class="text-2xl font-bold">{formatearPrecio(p.total)}</span>
+          <span class="text-gris">{ETIQUETA_METODO_PAGO[p.metodo_pago]}</span>
+        </div>
+
+        {reserva && (
+          <p
+            class:list={['rounded-lg p-4 font-semibold', reserva.tipo === 'vigente' ? 'bg-white shadow-suave' : 'bg-blush-ink text-white']}
+            data-reserva={reserva.tipo}
+          >
+            {reserva.tipo === 'vencida'
+              ? 'La reserva ya venció: el stock se libera en la próxima pasada automática.'
+              : `La reserva vence ${textoFaltan(reserva.minutos)} (${formatearVencimiento(p.reserva_vence_at!)}).`}
+          </p>
+        )}
+
+        {p.para_revisar && (
+          <section aria-labelledby="titulo-revisar" class="rounded-lg border-2 border-blush-ink bg-white p-4" data-para-revisar>
+            <h2 id="titulo-revisar" class="flex items-center gap-2 text-lg">
+              <Icono nombre="alerta" clase="text-blush-ink" />
+              Para revisar
+            </h2>
+            {alertasVigentes.length > 0 ? (
+              <ul class="mt-2 list-disc space-y-1 pl-5">
+                {alertasVigentes.map((a) => (
+                  <li>
+                    {a.nota} <span class="text-sm text-gris">({formatearFechaCorta(a.created_at)})</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="mt-2">Este pedido quedó marcado para revisar (muchos pedidos del mismo contacto o de la misma red). Confirmá el pago antes de prepararlo.</p>
+            )}
+            <form method="post" action="/api/admin/pedidos/revisado" class="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+              <input type="hidden" name="numero" value={texto} />
+              <div>
+                <label for="nota-revisado" class={CLASE_ETIQUETA}>Nota (opcional)</label>
+                <input id="nota-revisado" name="nota" maxlength="300" class={CLASE_CAMPO} placeholder="Ej.: ya le devolví la plata" />
+              </div>
+              <button type="submit" class="btn btn-secundario">Marcar como revisado</button>
+            </form>
+          </section>
+        )}
+
+        <section aria-labelledby="titulo-acciones" class="rounded-lg bg-white p-4 shadow-suave">
+          <h2 id="titulo-acciones" class="text-lg">Qué hacer</h2>
+          {acciones.length === 0 && p.estado !== 'cancelado' && <p class="mt-2 text-gris">Este pedido ya está terminado.</p>}
+          {p.estado === 'cancelado' && !p.reactivable && <p class="mt-2 text-gris">El pedido está cancelado.</p>}
+          {p.metodo_pago === 'mercadopago' && p.estado === 'pendiente_pago' && !p.mp_pago_tardio && (
+            <p class="mt-2 text-sm text-gris">Los pagos con Mercado Pago se confirman solos cuando Mercado Pago avisa: no hace falta marcarlo a mano.</p>
+          )}
+          {faltaStock.length > 0 && (
+            <p class="mt-2 rounded-md bg-cream p-3 text-sm" data-falta-stock>
+              Para reactivarlo falta stock de:{' '}
+              {faltaStock.map((i) => `${i.nombre} (${i.talle} / ${i.color}): pide ${String(i.cantidad)}, hay ${String(i.disponible ?? 0)}${i.archivada ? ' — variante archivada: volvé a cargarla en el producto' : ''}`).join('; ')}.
+            </p>
+          )}
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            {acciones.map((a) => (
+              <button
+                type="button"
+                class:list={['btn w-full text-lg', a.peligro ? 'btn-secundario' : 'btn-primario']}
+                data-abrir-dialogo={`dialogo-${a.accion}`}
+                data-accion={a.accion}
+              >
+                {a.etiqueta}
+              </button>
+            ))}
+            {whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" class="btn btn-secundario w-full" data-whatsapp-clienta>
+                <Icono nombre="whatsapp" tamano={20} />
+                Avisar por WhatsApp
+              </a>
+            )}
+            <a href={`/admin/pedidos/${texto}/remito`} target="_blank" rel="noopener" class="btn btn-secundario w-full" data-remito>
+              <Icono nombre="pedidos" tamano={20} />
+              Imprimir remito
+            </a>
+          </div>
+          {acciones.map((a) => (
+            <dialog
+              id={`dialogo-${a.accion}`}
+              data-dialogo
+              aria-labelledby={tituloAccion(a.accion)}
+              class="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg p-0 backdrop:bg-chocolate/60"
+            >
+              <form method="post" action="/api/admin/pedidos/estado" class="p-6">
+                <h2 id={tituloAccion(a.accion)} class="text-xl">
+                  {a.etiqueta}: {texto}
+                </h2>
+                <p class="mt-2">{a.explicacion}</p>
+                <input type="hidden" name="numero" value={texto} />
+                <input type="hidden" name="accion" value={a.accion} />
+                <input type="hidden" name="desde" value={p.estado} />
+                {a.seguimiento && (
+                  <div class="mt-4">
+                    <label for={`seguimiento-${a.accion}`} class={CLASE_ETIQUETA}>
+                      Número de seguimiento (opcional)
+                    </label>
+                    <input id={`seguimiento-${a.accion}`} name="seguimiento" maxlength="60" autocomplete="off" class={CLASE_CAMPO} />
+                  </div>
+                )}
+                <div class="mt-4">
+                  <label for={`nota-${a.accion}`} class={CLASE_ETIQUETA}>
+                    {a.nota === 'obligatoria' ? 'Motivo (obligatorio, queda en el historial)' : 'Nota para el historial (opcional)'}
+                  </label>
+                  <textarea id={`nota-${a.accion}`} name="nota" rows="2" maxlength="300" required={a.nota === 'obligatoria'} class:list={[CLASE_CAMPO, 'py-2']} />
+                </div>
+                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button type="button" class="btn btn-secundario" data-cerrar-dialogo>
+                    No, volver
+                  </button>
+                  <button type="submit" class="btn btn-primario" data-confirmar={a.accion}>
+                    {a.confirmar}
+                  </button>
+                </div>
+              </form>
+            </dialog>
+          ))}
+        </section>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <section aria-labelledby="titulo-cliente" class="rounded-lg bg-white p-4 shadow-suave" data-cliente>
+            <h2 id="titulo-cliente" class="text-lg">Clienta</h2>
+            <dl class="mt-2 space-y-1">
+              <div>
+                <dt class="solo-lectores">Nombre</dt>
+                <dd class="font-semibold">{p.nombre}</dd>
+              </div>
+              <div>
+                <dt class="solo-lectores">Teléfono</dt>
+                <dd>{formatearTelefonoUY(p.telefono)}</dd>
+              </div>
+              <div>
+                <dt class="solo-lectores">Email</dt>
+                <dd class="break-all">
+                  <a href={`mailto:${p.email}`} class="underline">
+                    {p.email}
+                  </a>
+                </dd>
+              </div>
+              {p.cedula && (
+                <div>
+                  <dt class="inline text-gris">Cédula: </dt>
+                  <dd class="inline">{p.cedula}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+
+          <section aria-labelledby="titulo-envio" class="rounded-lg bg-white p-4 shadow-suave" data-envio>
+            <h2 id="titulo-envio" class="text-lg">Envío</h2>
+            <p class="mt-2 font-semibold">
+              {ETIQUETA_METODO_ENVIO[p.metodo_envio]}
+              {p.agencia && ` · ${p.agencia}`}
+            </p>
+            {(p.direccion || p.localidad || p.departamento) && <p>{[p.direccion, p.localidad, p.departamento].filter(Boolean).join(', ')}</p>}
+            {p.seguimiento && <p class="mt-1">Seguimiento: <span class="font-semibold">{p.seguimiento}</span></p>}
+            {p.notas_cliente && (
+              <p class="mt-2 rounded-md bg-cream-claro p-2 text-sm">
+                <span class="font-semibold">Nota de la clienta:</span> {p.notas_cliente}
+              </p>
+            )}
+          </section>
+        </div>
+
+        <section aria-labelledby="titulo-items" class="rounded-lg bg-white p-4 shadow-suave">
+          <h2 id="titulo-items" class="text-lg">Prendas</h2>
+          <ul class="mt-2 divide-y divide-cream" data-items>
+            {detalle.items.map((i) => (
+              <li class="flex items-start justify-between gap-3 py-2">
+                <span class="min-w-0">
+                  <span class="block font-medium">{i.nombre}</span>
+                  <span class="block text-sm text-gris">
+                    {i.talle} · {i.color} · {i.cantidad} × {formatearPrecio(i.precio_unitario)} · {i.sku}
+                  </span>
+                </span>
+                <span class="shrink-0 font-semibold">{formatearPrecio(i.subtotal)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl class="mt-3 space-y-1 border-t border-cream pt-3 text-sm" data-totales>
+            <div class="flex justify-between"><dt>Subtotal</dt><dd>{formatearPrecio(p.subtotal)}</dd></div>
+            {p.descuento_promos > 0 && <div class="flex justify-between"><dt>Promos</dt><dd>−{formatearPrecio(p.descuento_promos)}</dd></div>}
+            {p.descuento_cupon > 0 && <div class="flex justify-between"><dt>Cupón{p.cupon && ` ${p.cupon}`}</dt><dd>−{formatearPrecio(p.descuento_cupon)}</dd></div>}
+            {p.descuento_metodo_pago > 0 && <div class="flex justify-between"><dt>Descuento por {ETIQUETA_METODO_PAGO[p.metodo_pago].toLowerCase()}</dt><dd>−{formatearPrecio(p.descuento_metodo_pago)}</dd></div>}
+            <div class="flex justify-between"><dt>Envío</dt><dd>{p.costo_envio > 0 ? formatearPrecio(p.costo_envio) : 'Sin costo'}</dd></div>
+            <div class="flex justify-between text-base font-bold"><dt>Total</dt><dd>{formatearPrecio(p.total)}</dd></div>
+          </dl>
+        </section>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <section aria-labelledby="titulo-pago" class="rounded-lg bg-white p-4 shadow-suave" data-pago>
+            <h2 id="titulo-pago" class="text-lg">Pago</h2>
+            <dl class="mt-2 space-y-1 text-sm">
+              <div><dt class="inline text-gris">Método: </dt><dd class="inline font-medium">{ETIQUETA_METODO_PAGO[p.metodo_pago]}</dd></div>
+              {p.paid_at && <div><dt class="inline text-gris">Pagado: </dt><dd class="inline">{formatearFechaCorta(p.paid_at)}</dd></div>}
+              {p.reserva_vence_at && p.estado === 'pendiente_pago' && <div><dt class="inline text-gris">Reserva hasta: </dt><dd class="inline">{formatearVencimiento(p.reserva_vence_at)}</dd></div>}
+              {p.metodo_pago === 'mercadopago' && (
+                <>
+                  <div><dt class="inline text-gris">Order de Mercado Pago: </dt><dd class="inline break-all">{p.mp_order_id ?? 'todavía no se creó'}</dd></div>
+                  <div><dt class="inline text-gris">Estado en Mercado Pago: </dt><dd class="inline">{p.mp_estado ? `${p.mp_estado}${p.mp_estado_detalle ? ` / ${p.mp_estado_detalle}` : ''}` : 'sin datos'}</dd></div>
+                  {p.mp_sincronizado_at && <div><dt class="inline text-gris">Consultado: </dt><dd class="inline">{formatearFechaCorta(p.mp_sincronizado_at)}</dd></div>}
+                </>
+              )}
+            </dl>
+          </section>
+
+          <section aria-labelledby="titulo-comprobantes" class="rounded-lg bg-white p-4 shadow-suave" data-comprobantes>
+            <h2 id="titulo-comprobantes" class="text-lg">Comprobantes</h2>
+            {detalle.comprobantes.length === 0 ? (
+              <p class="mt-2 text-sm text-gris">{p.metodo_pago === 'transferencia' ? 'La clienta todavía no subió el comprobante (puede mandarlo por WhatsApp).' : 'No corresponde.'}</p>
+            ) : (
+              <ul class="mt-2 space-y-2">
+                {detalle.comprobantes.map((c) => (
+                  <li>
+                    <a href={urlComprobante(p.numero, c.indice)} target="_blank" rel="noopener noreferrer" class="btn btn-secundario w-full justify-between" data-comprobante={c.indice}>
+                      <span>
+                        Ver comprobante {c.indice} ({c.extension === 'pdf' ? 'PDF' : 'imagen'})
+                      </span>
+                      {c.vigente && <span class="text-sm font-normal">el último</span>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {detalle.comprobantes.length > 0 && <p class="mt-2 text-xs text-gris">Antes de marcarlo como pagado, fijate en el banco que la plata haya entrado: el archivo solo no alcanza.</p>}
+          </section>
+        </div>
+
+        <section aria-labelledby="titulo-notas" class="rounded-lg bg-white p-4 shadow-suave">
+          <h2 id="titulo-notas" class="text-lg">Notas internas</h2>
+          <form method="post" action="/api/admin/pedidos/nota" class="mt-2">
+            <input type="hidden" name="numero" value={texto} />
+            <label for="notas-admin" class={CLASE_ETIQUETA}>Solo las ves vos (la clienta no)</label>
+            <textarea id="notas-admin" name="nota" rows="3" maxlength="2000" class:list={[CLASE_CAMPO, 'py-2']}>{p.notas_admin ?? ''}</textarea>
+            <button type="submit" class="btn btn-secundario mt-2">Guardar nota</button>
+          </form>
+        </section>
+
+        <section aria-labelledby="titulo-historial" class="rounded-lg bg-white p-4 shadow-suave">
+          <h2 id="titulo-historial" class="text-lg">Historial</h2>
+          <ol class="mt-2 space-y-3" data-historial>
+            {[...detalle.eventos].reverse().map((e) => (
+              <li class="border-l-2 border-sand pl-3">
+                <p class="text-sm text-gris">
+                  {formatearFechaCorta(e.created_at)} · {ETIQUETA_ACTOR[e.actor]}
+                </p>
+                <p>{e.nota ?? '—'}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    )
+  }
+  <Dialogos />
 </Admin>

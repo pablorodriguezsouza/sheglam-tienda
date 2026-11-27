@@ -65,7 +65,7 @@ const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n ===
           <h2 id="titulo-pedidos" class="text-xl">Pedidos</h2>
           <ul class="mt-3 grid gap-3 sm:grid-cols-3">
             <li>
-              <a href="/admin/pedidos?estado=pendiente_pago" class="block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand" data-tarjeta="pendientes">
+              <a href="/admin/pedidos?vista=pendientes" class="block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand" data-tarjeta="pendientes">
                 <p class="text-sm font-medium text-gris">Esperando el pago</p>
                 <p class="mt-1 text-3xl font-bold">{resumen.pendientes_pago.cantidad}</p>
                 <p class="text-sm text-gris">
@@ -74,7 +74,7 @@ const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n ===
               </a>
             </li>
             <li>
-              <a href="/admin/pedidos?estado=pagado" class="block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand" data-tarjeta="preparar">
+              <a href="/admin/pedidos?vista=preparar" class="block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand" data-tarjeta="preparar">
                 <p class="text-sm font-medium text-gris">Para preparar</p>
                 <p class="mt-1 text-3xl font-bold">{resumen.para_preparar.cantidad}</p>
                 <p class="text-sm text-gris">{plural(resumen.para_preparar.preparando, 'en preparación', 'en preparación')}</p>
@@ -82,7 +82,7 @@ const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n ===
             </li>
             <li>
               <a
-                href="/admin/pedidos?revisar=1"
+                href="/admin/pedidos?vista=revisar"
                 class:list={[
                   'block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand',
                   resumen.para_revisar.cantidad > 0 && 'border-2 border-blush-ink',
@@ -129,7 +129,7 @@ const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n ===
         <section aria-labelledby="titulo-ultimos">
           <div class="flex items-baseline justify-between gap-4">
             <h2 id="titulo-ultimos" class="text-xl">Últimos pedidos</h2>
-            <a href="/admin/pedidos" class="inline-block min-h-11 py-3 text-sm font-medium underline">Ver todos</a>
+            <a href="/admin/pedidos?vista=todos" class="inline-block min-h-11 py-3 text-sm font-medium underline">Ver todos</a>
           </div>
           {resumen.ultimos_pedidos.length === 0 ? (
             <p class="mt-3 rounded-lg bg-white p-4 text-gris shadow-suave">Todavía no hay pedidos.</p>

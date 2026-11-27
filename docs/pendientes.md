@@ -6,10 +6,10 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 
 ### Seguridad (baja)
 - **Avisos de comprobante y cuota diaria de emails.** Con `email_avisos_admin` cargado, los avisos de comprobante cuentan en la cuota normal (`max_emails_dia`). Con ~30 pedidos y 90 comprobantes en un día, podrían agotarla y dejar sin email de confirmación al resto de las clientas ese día (los pedidos se crean igual). Endurecimiento: subtope diario para avisos de comprobante o resumen agrupado.
-- **Borrado de comprobantes viejos.** `limpiar_comprobantes_viejos()` desvincula y devuelve los paths una sola vez: si después falla el borrado en Storage quedan huérfanos. Antes de programarla (fase 5/8), guardar los paths en una tabla "por borrar" hasta confirmar el borrado. No programarla sola en pg_cron.
+- ~~**Borrado de comprobantes viejos.**~~ Hecho en la 5c: los paths quedan en `comprobantes_por_borrar` hasta que Storage confirma el borrado (endpoint del panel). Sigue sin programarse sola en pg_cron (si se programa en la fase 8, que llame al mismo flujo: encolar → borrar → confirmar).
 
 ### Para fases siguientes
-- **Fase 5 (admin):** pantalla de configuración con todos los plazos y topes de `settings` (reservas, `tope_reserva_pendientes_pct`, `max_emails_dia`, `email_avisos_admin`); pedidos marcados "revisar"; `reactivar_pedido`; dashboard con `estado_cron()`; unificar el WhatsApp de `src/config/site.ts` con `settings.whatsapp`; endpoint para borrar comprobantes viejos (ver arriba).
+- **Fase 5 (admin):** pantalla de configuración con todos los plazos y topes de `settings` (reservas, `tope_reserva_pendientes_pct`, `max_emails_dia`, `email_avisos_admin`) y unificar el WhatsApp de `src/config/site.ts` con `settings.whatsapp` (5d). Hechos: dashboard con `estado_cron()` (5a); pedidos "revisar", `reactivar_pedido` y borrar comprobantes viejos (5c).
 - ~~**Fase 4 (Mercado Pago):** `crear_pedido` exige `ip_niveles`; usar la API de **Orders**.~~ Hecho en la fase 4.
 - **Fase 7:** la CSP tiene que permitir `challenges.cloudflare.com` (Turnstile) en `script-src` y `frame-src`.
 - **Fase 8 (deploy):** migración y deploy del código de la fase 3 van juntos; probar concurrencia real de `crear_pedido` contra Postgres (PGlite es una sola conexión); verificar que pg_cron ejecute `CALL public.expirar_reservas_proc()`; cargar `PEDIDOS_HMAC_SECRET`, claves de Turnstile (no las de prueba) y el WhatsApp real (si no, los pedidos responden 503 a propósito); regla de rate limiting en el WAF para `/api/checkout` y `/api/cupones/validar`; no activar el seguimiento de clics de Resend.
@@ -36,7 +36,7 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - Corregidos en la fase 4 (eran bajos): reintento después de volver "atrás" desde Mercado Pago ya no crea un segundo pedido (se conserva la clave de idempotencia), y un pago aprobado sobre un pedido ya cancelado sin stock muestra "Recibimos tu pago… no vuelvas a pagar" en lugar de ofrecer reintentar.
 
 ### Para fases siguientes
-- **Fase 5 (admin):** `horas_reserva_mercadopago` en la pantalla de configuración; pedidos de Mercado Pago "para revisar" (monto distinto, reembolso, contracargo, pago sin stock) con la nota del historial; reactivar / marcar pagado a mano los pagos tardíos sin stock.
+- **Fase 5 (admin):** `horas_reserva_mercadopago` en la pantalla de configuración (5d). Hechos en la 5c: pedidos de Mercado Pago "para revisar" con las alertas del historial y "Reactivar" de los pagos tardíos acreditados (criterio en el README → Pedidos).
 - **Fase 8 (deploy):** credenciales de producción de la cuenta de la dueña, webhook en el panel (evento Order) → `https://<dominio>/api/webhooks/mercadopago`, `MP_WEBHOOK_SECRET`, `CRON_SECRET` en el Worker y en los secrets de GitHub (`SITE_URL`, `CRON_SECRET`) para `reconciliar-mp.yml`; regla de rate limiting en el WAF también para `/api/checkout/mercadopago`; CSP (fase 7): `connect-src`/`form-action` no necesitan Mercado Pago (la redirección es un `location.assign`).
 
 ## Fase 5a — acceso al panel
@@ -56,7 +56,7 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 
 ### Para 5b–5d
 - La migración `20261127000001_admin.sql` agrega la política de **lectura** de `storage.objects` para la admin en `productos` y `contenido`: Supabase exige SELECT para `remove()` y para el `upsert` (5b/5d la necesitan para borrar o reemplazar fotos).
-- "Para revisar" del resumen no tiene todavía cómo marcarse como revisado (5c): hoy cuenta los pedidos en curso con `para_revisar` / evento `revisar: …` y los cancelados con una ALERTA de Mercado Pago de los últimos 30 días.
+- ~~"Para revisar" del resumen no tiene todavía cómo marcarse como revisado.~~ Hecho en la 5c (`admin_marcar_revisado`, `orders.revisado_at`; una sola definición: `pedido_para_revisar_en`).
 - Cambiar la contraseña estando logueada (sin pasar por el email) y una pantalla de sesiones abiertas: no están (se puede usar *¿Olvidaste tu contraseña?*).
 
 ## Fase 5b — productos en el panel
@@ -75,6 +75,29 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - `admin_eventos` se escribe pero todavía no se muestra en el panel (5d: historial de cambios).
 
 ### Para fases siguientes
-- **5c:** al reactivar un pedido vencido cuya variante está archivada, explicar que hay que reactivar la variante (volver a cargarla en el producto).
+- ~~**5c:** al reactivar un pedido vencido cuya variante está archivada, explicar que hay que reactivar la variante.~~ Hecho (el mensaje y el detalle lo dicen).
 - **5d:** "Recalcular precios de lista" desde Configuración puede reusar `admin_productos_masivo('precio')` o `precioListaDesdeNeto`; relaciones "Completá el look" / "También te puede gustar" y colecciones desde el formulario (hoy se ven y se copian al duplicar, pero no se editan).
 - **Fase 8:** probar la subida de fotos contra el Storage real (políticas con `es_admin()`, `cacheControl` de un año) y el tiempo de compresión en el celular de la dueña.
+
+## Fase 5c — pedidos en el panel
+
+### Decisiones (para revisar si hiciera falta)
+- **Transiciones estrictas**: pendiente_pago → pagado → preparando → enviado → entregado (no se saltean pasos: "Preparando" es un toque más). Cancelar solo desde pendiente, pagado o preparando; un pedido enviado o entregado no se cancela desde el panel (una devolución es otro flujo, fuera de alcance).
+- **Cancelar un pedido pagado** devuelve las prendas al stock (una variante archivada no recupera stock: queda en disponible 0 por el trigger de la 5b), resta `ventas_count` y el uso del cupón, y deja una "ALERTA reembolso" que lo pone "para revisar" 30 días o hasta marcarlo revisado. La plata se devuelve a mano (Mercado Pago: desde su panel; no se reembolsa por API).
+- **Mercado Pago a mano**: solo el "pago tardío" (`admin_mp_pago_tardio`: `processed/accredited` + `pago_sin_stock` o `pago_cancelado` en `mp_events` para esa order). "Reactivar" lo reserva y lo marca pagado en la misma transacción, y lo marca revisado. Para `pago_cancelado` (lo había cancelado la tienda, sin `vencido_at`) se pone `vencido_at` para que `reactivar_pedido` lo acepte (si falta stock, se deshace).
+- **Emails de estado** (pagado de transferencia/efectivo y enviado): sin link al pedido (el token lo tiene solo la clienta; generar otro pisaría `token_pago_hash`), uno de cada tipo (`orders.emails_estado`) y con la cuota diaria (`reservar_email_dia`). La reserva va en la misma transacción del cambio; si después falla Resend, ese email no se reintenta (queda el ERROR en el log).
+- **Formularios + 303** (sin islas React): cada botón abre un `<dialog>` de confirmación y el formulario vuelve al pedido con `?aviso=<código>` (toasts de textos fijos; nunca texto de la URL). Doble toque: los botones se deshabilitan y la base es idempotente.
+- **Contadores de las pestañas**: de toda la tienda, sin los filtros de búsqueda.
+- **URL firmada**: se genera al tocar "Ver comprobante" (`GET /api/admin/pedidos/comprobante` → 303), dura 5 minutos. El Supabase local la emula (`/storage/v1/object/sign/…`: token HMAC con vencimiento y RLS al firmar).
+
+### Seguridad / robustez (baja)
+- **La URL firmada sirve a quien la tenga durante 5 minutos** (como toda URL firmada de Supabase). El redirect va con `Referrer-Policy: no-referrer` y se abre en otra pestaña; no queda en el HTML.
+- **Confirmar el borrado de comprobantes** usa `createSignedUrls` para saber si un path que Storage no devolvió como borrado ya no existe. Si en el Supabase real la admin no pudiera LEER los comprobantes (política mal aplicada), se confirmarían como "ya no estaban" archivos que siguen ahí. Verificar en la fase 8 que *Ver comprobante* funcione (misma política) antes de usar la limpieza.
+- **Política de borrado** "admin borra comprobantes desvinculados": llama a `comprobante_por_borrar(name)` (`SECURITY DEFINER`, `EXECUTE` para authenticated: solo dice si un path está en la cola). Probar en la fase 8 contra el Storage real (`remove()` de supabase-js).
+- **Dos pestañas**: un cambio hecho con la página vieja responde "el pedido cambió mientras tanto" (`p_desde`), salvo que ya esté en el estado pedido (sin cambios).
+
+### Para fases siguientes
+- **5d:** mostrar `admin_eventos` (historial de cambios del panel, ahora también de pedidos).
+- **Link al pedido en los emails de estado**: necesitaría guardar más de un hash de token por pedido (hoy `pedido_cliente` acepta `token_consulta_hash` o `token_pago_hash`).
+- **Fase 8:** probar de punta a punta con el Supabase real (políticas de Storage para firmar y borrar comprobantes, emails de estado con Resend) y la impresión del remito en la impresora de la dueña (A5 por defecto; el navegador deja elegir otro tamaño).
+

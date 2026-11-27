@@ -6,7 +6,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CLAVE_ANON, iniciarSupabaseLocal, type SupabaseLocal } from '../../scripts/supabase-local';
+import { CLAVE_ANON, CLAVE_SERVICIO, iniciarSupabaseLocal, type SupabaseLocal } from '../../scripts/supabase-local';
 import { ADMIN_PRUEBA, firmarJwt, hashContrasena, verificarContrasena, verificarJwt } from '../../scripts/supabase-local-auth';
 
 let local: SupabaseLocal;
@@ -248,6 +248,49 @@ describe('RPC y Storage con el JWT de la usuaria', () => {
       body: WEBP,
     });
     expect(r.status).toBe(401);
+  });
+});
+
+describe('comprobantes (bucket privado): URL firmada y borrado con la sesión de la admin', () => {
+  const PDF = new TextEncoder().encode('%PDF-1.4\n%%EOF');
+  const PATH = 'pedidos/77/0f8fad5b-d9cb-469f-a165-70394a6f0077.pdf';
+
+  it('solo la admin firma (y la URL vence o no sirve para otro archivo); borrar exige que esté en la cola', async () => {
+    const servicio = createClient(local.url, CLAVE_SERVICIO, opcionesCliente);
+    expect((await servicio.storage.from('comprobantes').upload(PATH, PDF, { contentType: 'application/pdf' })).error).toBeNull();
+    const admin = await logueado(ADMIN_PRUEBA.email, ADMIN_PRUEBA.password);
+    const clienta = await logueado(CLIENTA.email, CLIENTA.password);
+
+    const firmada = await admin.cliente.storage.from('comprobantes').createSignedUrl(PATH, 300);
+    expect(firmada.error).toBeNull();
+    const archivo = await fetch(firmada.data!.signedUrl);
+    expect(archivo.status).toBe(200);
+    expect(archivo.headers.get('content-type')).toBe('application/pdf');
+    expect(new Uint8Array(await archivo.arrayBuffer())).toEqual(PDF);
+    // El token es de ESE archivo; adulterado o de otro path no sirve.
+    const url = new URL(firmada.data!.signedUrl);
+    expect((await fetch(`${url.origin}${url.pathname.replace('0077.pdf', '0078.pdf')}${url.search}`)).status).toBe(400);
+    expect((await fetch(`${url.origin}${url.pathname}?token=${url.searchParams.get('token')!}x`)).status).toBe(400);
+    expect((await fetch(`${url.origin}${url.pathname}`)).status).toBe(400);
+
+    // La clienta (y la clave anon) no pueden firmar: para ellas el archivo "no existe".
+    expect((await clienta.cliente.storage.from('comprobantes').createSignedUrl(PATH, 300)).error?.message).toBe('Object not found');
+    expect((await nuevoCliente().storage.from('comprobantes').createSignedUrl(PATH, 300)).error).not.toBeNull();
+    // Varias: por path, con error en las que no existen.
+    const varias = await admin.cliente.storage.from('comprobantes').createSignedUrls([PATH, 'pedidos/77/no-existe.pdf'], 60);
+    expect(varias.data?.map((d) => [d.path, d.signedUrl !== null, d.error !== null])).toEqual([
+      [PATH, true, false],
+      ['pedidos/77/no-existe.pdf', false, true],
+    ]);
+
+    // Borrar: ni la admin puede si el path no está en comprobantes_por_borrar.
+    expect((await admin.cliente.storage.from('comprobantes').remove([PATH])).data).toEqual([]);
+    expect(local.objetos.has(`comprobantes/${PATH}`)).toBe(true);
+    await local.base().db.query(`insert into public.comprobantes_por_borrar (path) values ($1)`, [PATH]);
+    expect((await clienta.cliente.storage.from('comprobantes').remove([PATH])).data).toEqual([]);
+    expect((await admin.cliente.storage.from('comprobantes').remove([PATH])).data).toEqual([expect.objectContaining({ name: PATH })]);
+    expect(local.objetos.has(`comprobantes/${PATH}`)).toBe(false);
+    await local.base().db.query(`delete from public.comprobantes_por_borrar`);
   });
 });
 

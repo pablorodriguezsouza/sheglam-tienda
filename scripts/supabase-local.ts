@@ -10,6 +10,13 @@
  *   DELETE /storage/v1/object/:bucket/*    → borra uno; 404 si no existe.
  *   GET    /storage/v1/object/public/:bucket/*  → el archivo (solo buckets públicos, sin credenciales), para
  *                                            que las fotos que sube el panel se vean en la tienda local.
+ *   POST   /storage/v1/object/sign/:bucket/*  → { expiresIn } (supabase-js `createSignedUrl`): URL firmada si el
+ *                                            objeto existe y el rol lo puede LEER (RLS de storage.objects);
+ *                                            si no, 400 "Object not found", como Supabase.
+ *   POST   /storage/v1/object/sign/:bucket    → { expiresIn, paths } (`createSignedUrls`): una por path, con
+ *                                            error en los que no existen o no se pueden leer.
+ *   GET    /storage/v1/object/sign/:bucket/*?token=…  → el archivo, si el token (HMAC, con vencimiento) es de
+ *                                            ese objeto y no venció (sin credenciales, como en Supabase).
  *
  *   /auth/v1/*                              → lo mínimo de Supabase Auth (scripts/supabase-local-auth.ts):
  *                                            login con contraseña, refresh, user, logout, recover, verify.
@@ -41,7 +48,7 @@
  *
  *   npm run supabase-local       # http://127.0.0.1:54321 (PUERTO=… y HOST=… para cambiarlo)
  */
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -404,6 +411,69 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
     });
   }
 
+  // URLs firmadas (como Supabase: un token con el objeto y el vencimiento, firmado con una clave del servidor).
+  const claveFirmas = `${secretoJwt}:storage-sign`;
+  const firmaDe = (cuerpo: string) => createHmac('sha256', claveFirmas).update(cuerpo).digest('base64url');
+  function tokenFirmado(clave: string, segundos: number): string {
+    const cuerpo = Buffer.from(JSON.stringify({ url: clave, exp: Math.floor(Date.now() / 1000) + segundos }), 'utf8').toString('base64url');
+    return `${cuerpo}.${firmaDe(cuerpo)}`;
+  }
+  function tokenValido(token: string, clave: string): boolean {
+    const [cuerpo = '', firma = ''] = token.split('.');
+    const esperada = Buffer.from(firmaDe(cuerpo), 'base64url');
+    const recibida = Buffer.from(firma, 'base64url');
+    if (!cuerpo || recibida.length !== esperada.length || !timingSafeEqual(recibida, esperada)) return false;
+    try {
+      const datos = JSON.parse(Buffer.from(cuerpo, 'base64url').toString('utf8')) as { url?: unknown; exp?: unknown };
+      return datos.url === clave && typeof datos.exp === 'number' && datos.exp > Date.now() / 1000;
+    } catch {
+      return false;
+    }
+  }
+
+  /** POST /storage/v1/object/sign/:bucket[/*path]: firma si existe y el rol lo puede leer (RLS). */
+  async function firmar(req: IncomingMessage, cred: Credencial, resto: string): Promise<unknown> {
+    const [bucket = '', ...partes] = resto.split('/');
+    if (!/^[a-z0-9_-]+$/.test(bucket)) throw errorStorage(400, '400', 'InvalidKey', 'Bucket inválido');
+    let cuerpo: { expiresIn?: unknown; paths?: unknown };
+    try {
+      cuerpo = JSON.parse((await leerCuerpo(req, MAX_JSON)).toString('utf8') || '{}') as typeof cuerpo;
+    } catch {
+      throw errorStorage(400, '400', 'InvalidRequest', 'El cuerpo no es JSON válido');
+    }
+    const segundos = cuerpo.expiresIn;
+    if (typeof segundos !== 'number' || !Number.isInteger(segundos) || segundos < 1) {
+      throw errorStorage(400, '400', 'InvalidRequest', 'expiresIn inválido');
+    }
+    const uno = partes.some((p) => p !== '');
+    let paths: string[];
+    if (uno) paths = [partes.map((p) => decodeURIComponent(p)).join('/')];
+    else if (Array.isArray(cuerpo.paths) && cuerpo.paths.length > 0 && cuerpo.paths.every((p) => typeof p === 'string')) paths = cuerpo.paths as string[];
+    else throw errorStorage(400, '400', 'InvalidRequest', 'Falta "paths"');
+    if (!paths.every(pathValido)) throw errorStorage(400, '400', 'InvalidKey', 'Nombre de archivo inválido');
+    const visibles = await enExclusiva(() =>
+      comoCredencial(cred, async (tx) => {
+        const { rows } = await tx.query<{ name: string }>(
+          `select name from storage.objects where bucket_id = $1 and name in (select jsonb_array_elements_text($2::jsonb))`,
+          [bucket, JSON.stringify(paths)],
+        );
+        return new Set(rows.map((r) => r.name));
+      }),
+    );
+    const firmadas = paths.map((path) => {
+      const existe = visibles.has(path) && objetos.has(`${bucket}/${path}`);
+      return {
+        path,
+        error: existe ? null : 'Either the object does not exist or you do not have access to it',
+        signedURL: existe ? `/object/sign/${bucket}/${path}?token=${tokenFirmado(`${bucket}/${path}`, segundos)}` : null,
+      };
+    });
+    if (!uno) return firmadas;
+    const [firmada] = firmadas;
+    if (!firmada?.signedURL) throw errorStorage(400, '404', 'not_found', 'Object not found');
+    return { signedURL: firmada.signedURL };
+  }
+
   async function manejar(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const responder = (status: number, cuerpo: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
@@ -575,6 +645,38 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
         });
         res.end(req.method === 'HEAD' ? undefined : objeto.bytes);
         return;
+      }
+
+      if (ruta.startsWith('/storage/v1/object/sign/')) {
+        const resto = ruta.slice('/storage/v1/object/sign/'.length);
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          const [bucket = '', ...partes] = resto.split('/');
+          let path: string;
+          try {
+            path = partes.map((p) => decodeURIComponent(p)).join('/');
+          } catch {
+            throw errorStorage(400, '400', 'InvalidKey', 'Nombre de archivo inválido');
+          }
+          const clave = `${bucket}/${path}`;
+          if (!tokenValido(urlPedido.searchParams.get('token') ?? '', clave)) {
+            throw errorStorage(400, '400', 'InvalidJWT', 'invalid signature');
+          }
+          const objeto = objetos.get(clave);
+          if (!objeto) throw errorStorage(404, '404', 'not_found', 'Object not found');
+          res.writeHead(200, {
+            'content-type': objeto.contentType,
+            'content-length': String(objeto.bytes.length),
+            'cache-control': 'no-store',
+          });
+          res.end(req.method === 'HEAD' ? undefined : objeto.bytes);
+          return;
+        }
+        if (req.method === 'POST') {
+          const cred = credencialDe(req);
+          if (!cred) throw errorStorage(401, '401', 'Unauthorized', 'Invalid JWT');
+          responder(200, await firmar(req, cred, resto));
+          return;
+        }
       }
 
       const esRpc = ruta.startsWith('/rest/v1/rpc/');

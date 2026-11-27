@@ -1,8 +1,213 @@
 ---
-// Fase 5c: listado con filtros (estado, método de pago, "para revisar"), detalle, marcar pagado, etc.
+/**
+ * /admin/pedidos — listado: pestañas por estado con contadores (Pendientes de pago · Para preparar · Enviados ·
+ * Todos · Para revisar), búsqueda (número, nombre, email o teléfono) y filtros por GET (el link se puede
+ * guardar), tarjetas mobile-first. Los datos los arma admin_listar_pedidos() con el JWT de la admin.
+ * Abajo: borrar los comprobantes de pedidos cancelados hace más de 30 días.
+ */
 import Admin from '../../../layouts/Admin.astro';
-import Proximamente from '../../../components/admin/Proximamente.astro';
+import Dialogos from '../../../components/admin/Dialogos.astro';
+import EstadoPedido from '../../../components/admin/pedidos/EstadoPedido.astro';
+import { CLASE_CAMPO, CLASE_ETIQUETA } from '../../../components/admin/productos/comun';
+import {
+  ETIQUETA_VISTA,
+  ESTADOS_PEDIDO,
+  ListadoPedidosSchema,
+  METODOS_PAGO,
+  POR_PAGINA_PEDIDOS,
+  VISTAS,
+  argumentosListado,
+  estadoReserva,
+  filtrosDesdeUrl,
+  hayFiltros,
+  textoFaltan,
+  urlDetalle,
+  urlListado,
+  type ListadoPedidos,
+} from '../../../lib/admin/pedidos';
+import { ETIQUETA_ESTADO, ETIQUETA_METODO_PAGO, formatearFechaCorta } from '../../../lib/admin/resumen';
+import { formatearPrecio } from '../../../lib/formato/moneda';
+import { formatearNumeroPedido } from '../../../lib/formato/numeroPedido';
+
+const filtros = filtrosDesdeUrl(Astro.url.searchParams);
+const admin = Astro.locals.admin;
+let listado: ListadoPedidos | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_listar_pedidos', argumentosListado(filtros));
+  const validado = error ? null : ListadoPedidosSchema.safeParse(data);
+  if (validado?.success) listado = validado.data;
+  else {
+    console.error(`admin/pedidos: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const ahora = listado ? new Date(listado.generado_at) : new Date();
+const paginas = listado ? Math.max(1, Math.ceil(listado.total / POR_PAGINA_PEDIDOS)) : 1;
+const conFiltros = hayFiltros(filtros);
+const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n === 1 ? uno : varios}`;
 ---
 <Admin titulo="Pedidos" seccion="pedidos">
-  <Proximamente descripcion="Acá vas a ver todos los pedidos, filtrarlos, marcarlos como pagados y avisarle a la clienta por WhatsApp." />
+  <nav aria-label="Estados de los pedidos" class="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+    <ul class="flex gap-2 pb-1">
+      {
+        VISTAS.map((v) => (
+          <li class="shrink-0">
+            <a
+              href={urlListado({ ...filtros, vista: v, pagina: 1 })}
+              aria-current={filtros.vista === v ? 'page' : undefined}
+              data-pestana={v}
+              class:list={[
+                'flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold',
+                filtros.vista === v ? 'bg-chocolate text-cream' : 'bg-white text-chocolate ring-1 ring-sand hover:bg-cream',
+                v === 'revisar' && (listado?.contadores.revisar ?? 0) > 0 && filtros.vista !== v && 'ring-2 ring-blush-ink',
+              ]}
+            >
+              {ETIQUETA_VISTA[v]}
+              {listado && (
+                <span class:list={['rounded-full px-2 py-0.5 text-xs', filtros.vista === v ? 'bg-cream text-chocolate' : 'bg-cream']} data-contador={v}>
+                  {listado.contadores[v]}
+                </span>
+              )}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  <details class="mt-4 rounded-lg bg-white shadow-suave" open={conFiltros ? true : undefined}>
+    <summary class="flex min-h-12 cursor-pointer items-center px-4 font-semibold">Buscar y filtrar{conFiltros && ' (con filtros)'}</summary>
+    <form method="get" role="search" aria-label="Buscar y filtrar pedidos" class="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
+      <input type="hidden" name="vista" value={filtros.vista} />
+      <div class="sm:col-span-2 lg:col-span-3">
+        <label for="q" class={CLASE_ETIQUETA}>Buscar</label>
+        <input id="q" name="q" type="search" value={filtros.q} maxlength="100" placeholder="Número, nombre, email o teléfono" class={CLASE_CAMPO} />
+      </div>
+      <div>
+        <label for="estado" class={CLASE_ETIQUETA}>Estado</label>
+        <select id="estado" name="estado" class={CLASE_CAMPO}>
+          <option value="">Todos</option>
+          {ESTADOS_PEDIDO.map((e) => <option value={e} selected={e === filtros.estado}>{ETIQUETA_ESTADO[e]}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="metodo" class={CLASE_ETIQUETA}>Método de pago</label>
+        <select id="metodo" name="metodo" class={CLASE_CAMPO}>
+          <option value="">Todos</option>
+          {METODOS_PAGO.map((m) => <option value={m} selected={m === filtros.metodo}>{ETIQUETA_METODO_PAGO[m]}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="comprobante" class={CLASE_ETIQUETA}>Comprobante</label>
+        <select id="comprobante" name="comprobante" class={CLASE_CAMPO}>
+          <option value="">Con o sin</option>
+          <option value="1" selected={filtros.comprobante === true}>Con comprobante</option>
+          <option value="0" selected={filtros.comprobante === false}>Sin comprobante</option>
+        </select>
+      </div>
+      <div>
+        <label for="desde" class={CLASE_ETIQUETA}>Desde</label>
+        <input id="desde" name="desde" type="date" value={filtros.desde ?? ''} class={CLASE_CAMPO} />
+      </div>
+      <div>
+        <label for="hasta" class={CLASE_ETIQUETA}>Hasta</label>
+        <input id="hasta" name="hasta" type="date" value={filtros.hasta ?? ''} class={CLASE_CAMPO} />
+      </div>
+      <div class="flex items-end gap-2">
+        <button type="submit" class="btn btn-primario flex-1">Buscar</button>
+        {conFiltros && <a href={urlListado({ ...filtros, estado: null, metodo: null, comprobante: null, q: '', desde: null, hasta: null, pagina: 1 })} class="btn flex-1 underline">Limpiar</a>}
+      </div>
+    </form>
+  </details>
+
+  {
+    !listado ? (
+      <p role="alert" class="mt-6 rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar los pedidos. Probá de nuevo en un rato.
+      </p>
+    ) : (
+      <>
+        <p class="mt-4 text-sm text-gris" data-total-pedidos>
+          {plural(listado.total, 'pedido', 'pedidos')}
+        </p>
+        {listado.pedidos.length === 0 ? (
+          <p class="mt-3 rounded-lg bg-white p-6 font-medium shadow-suave" data-sin-pedidos>
+            {conFiltros ? 'No hay pedidos con esos filtros.' : filtros.vista === 'revisar' ? 'No hay nada para revisar.' : 'No hay pedidos acá.'}
+          </p>
+        ) : (
+          <ul class="mt-3 grid gap-3 lg:grid-cols-2" data-lista-pedidos>
+            {listado.pedidos.map((p) => {
+              const reserva = estadoReserva(p.reserva_vence_at, ahora);
+              return (
+                <li>
+                  <a
+                    href={urlDetalle(p.numero)}
+                    class:list={['block rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand', p.para_revisar && 'border-l-4 border-blush-ink']}
+                    data-pedido={formatearNumeroPedido(p.numero)}
+                  >
+                    <span class="flex items-start justify-between gap-3">
+                      <span class="min-w-0">
+                        <span class="block font-semibold">{formatearNumeroPedido(p.numero)}</span>
+                        <span class="block truncate">{p.nombre}</span>
+                      </span>
+                      <span class="shrink-0 text-right">
+                        <span class="block text-lg font-bold">{formatearPrecio(p.total)}</span>
+                        <EstadoPedido estado={p.estado} retiro={p.metodo_envio === 'retiro_salinas'} />
+                      </span>
+                    </span>
+                    <span class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gris">
+                      <span>{formatearFechaCorta(p.created_at)}</span>
+                      <span>{ETIQUETA_METODO_PAGO[p.metodo_pago]}</span>
+                      <span>{plural(p.unidades, 'prenda', 'prendas')}</span>
+                      {p.con_comprobante && <span class="rounded-full bg-cream px-2 py-0.5 font-medium text-chocolate" data-con-comprobante>Con comprobante</span>}
+                      {p.para_revisar && <span class="rounded-full bg-blush-ink px-2 py-0.5 font-medium text-white">Para revisar</span>}
+                    </span>
+                    {reserva && reserva.tipo !== 'vigente' && (
+                      <span class="mt-2 block rounded-md bg-blush-ink px-3 py-1.5 text-sm font-semibold text-white" data-reserva={reserva.tipo}>
+                        {reserva.tipo === 'vencida' ? 'La reserva ya venció' : `La reserva vence ${textoFaltan(reserva.minutos)}`}
+                      </span>
+                    )}
+                    {reserva && reserva.tipo === 'vigente' && (
+                      <span class="mt-2 block text-sm text-gris" data-reserva="vigente">
+                        Reserva hasta {formatearFechaCorta(p.reserva_vence_at!)}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {paginas > 1 && (
+          <nav aria-label="Páginas" class="mt-6 flex items-center justify-between gap-3">
+            {filtros.pagina > 1 ? <a href={urlListado(filtros, { pagina: filtros.pagina - 1 })} class="btn btn-secundario">Anterior</a> : <span />}
+            <p class="text-sm">
+              Página {filtros.pagina} de {paginas}
+            </p>
+            {filtros.pagina < paginas ? <a href={urlListado(filtros, { pagina: filtros.pagina + 1 })} class="btn btn-secundario">Siguiente</a> : <span />}
+          </nav>
+        )}
+      </>
+    )
+  }
+
+  <section aria-labelledby="titulo-comprobantes-viejos" class="mt-10 rounded-lg bg-white p-4 shadow-suave">
+    <h2 id="titulo-comprobantes-viejos" class="text-lg">Comprobantes viejos</h2>
+    <p class="mt-1 text-sm text-gris">
+      Los comprobantes de los pedidos cancelados hace más de 30 días ya no hacen falta: borrarlos libera espacio y no guarda datos de más.
+    </p>
+    <button type="button" class="btn btn-secundario mt-3" data-abrir-dialogo="dialogo-limpiar">Borrar comprobantes viejos</button>
+    <dialog id="dialogo-limpiar" data-dialogo aria-labelledby="titulo-dialogo-limpiar" class="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg p-0 backdrop:bg-chocolate/60">
+      <form method="post" action="/api/admin/pedidos/limpiar-comprobantes" class="p-6">
+        <h2 id="titulo-dialogo-limpiar" class="text-xl">¿Borrar los comprobantes viejos?</h2>
+        <p class="mt-2">Se borran para siempre los comprobantes de los pedidos cancelados hace más de 30 días. Los de pedidos en curso o pagados no se tocan.</p>
+        <input type="hidden" name="confirmar" value="1" />
+        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" class="btn btn-secundario" data-cerrar-dialogo>No, volver</button>
+          <button type="submit" class="btn btn-primario">Sí, borrarlos</button>
+        </div>
+      </form>
+    </dialog>
+  </section>
+  <Dialogos />
 </Admin>

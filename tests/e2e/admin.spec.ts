@@ -60,7 +60,7 @@ test('sin sesión: /admin/** redirige al login (con volver) y después de entrar
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL('/admin/pedidos?estado=pagado');
   await expect(page.getByRole('heading', { name: 'Pedidos', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-proximamente]')).toContainText('Próximamente');
+  await expect(page.locator('[data-pestana="preparar"]')).toHaveAttribute('aria-current', 'page');
 });
 
 test('un ?volver= a otro sitio se ignora (sin open redirect)', async ({ page }) => {
@@ -73,7 +73,7 @@ test('login correcto → resumen: cookie HttpOnly, no-store, noindex, navegació
   await expect(page).toHaveURL('/admin');
   await expect(page.getByRole('heading', { name: 'Resumen', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ventas cobradas' })).toBeVisible();
-  await expect(page.locator('[data-tarjeta="pendientes"]')).toHaveAttribute('href', '/admin/pedidos?estado=pendiente_pago');
+  await expect(page.locator('[data-tarjeta="pendientes"]')).toHaveAttribute('href', '/admin/pedidos?vista=pendientes');
   await expect(page.locator('[data-tarjeta="revisar"]')).toBeVisible();
   await expect(page.locator('[data-tarjeta="stock"]')).toBeVisible();
   // PGlite no tiene pg_cron: el aviso claro.

@@ -1,0 +1,35 @@
+---
+/**
+ * Confirmaciones del panel con <dialog> nativo (foco atrapado, Esc cierra): un botón con
+ * data-abrir-dialogo="<id>" abre el <dialog id="<id>">; adentro, data-cerrar-dialogo lo cierra. Al enviar un
+ * formulario del diálogo, sus botones se deshabilitan (un solo envío aunque toque dos veces). Va una vez por
+ * página. Sin JavaScript los botones no abren nada: el panel lo necesita igual (islas).
+ */
+---
+<script>
+  function montarDialogos(): void {
+    document.querySelectorAll<HTMLButtonElement>('[data-abrir-dialogo]').forEach((boton) => {
+      if (boton.dataset['montado']) return;
+      boton.dataset['montado'] = '1';
+      boton.addEventListener('click', () => {
+        const dialogo = document.getElementById(boton.dataset['abrirDialogo'] ?? '');
+        if (dialogo instanceof HTMLDialogElement) dialogo.showModal();
+      });
+    });
+    document.querySelectorAll<HTMLDialogElement>('dialog[data-dialogo]').forEach((dialogo) => {
+      if (dialogo.dataset['montado']) return;
+      dialogo.dataset['montado'] = '1';
+      dialogo.querySelectorAll('[data-cerrar-dialogo]').forEach((b) => b.addEventListener('click', () => dialogo.close()));
+      // Tocar afuera (el fondo) cierra.
+      dialogo.addEventListener('click', (e) => {
+        if (e.target === dialogo) dialogo.close();
+      });
+      dialogo.querySelectorAll('form').forEach((form) =>
+        form.addEventListener('submit', () => {
+          window.setTimeout(() => form.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = true)), 0);
+        }),
+      );
+    });
+  }
+  montarDialogos();
+</script>

@@ -1,0 +1,21 @@
+---
+/** Etiqueta del estado de un pedido (colores con contraste AA). */
+import { ETIQUETA_ESTADO, type EstadoPedido } from '../../../lib/admin/resumen';
+
+interface Props {
+  estado: EstadoPedido;
+  /** "Listo para retirar" en vez de "Enviado" (retiro en Salinas). */
+  retiro?: boolean;
+}
+const { estado, retiro = false } = Astro.props;
+const CLASES: Record<EstadoPedido, string> = {
+  pendiente_pago: 'bg-cream text-chocolate',
+  pagado: 'bg-chocolate text-cream',
+  preparando: 'bg-chocolate-claro text-white',
+  enviado: 'bg-white text-chocolate ring-1 ring-chocolate',
+  entregado: 'bg-white text-gris ring-1 ring-sand',
+  cancelado: 'bg-blush-ink text-white',
+};
+const texto = estado === 'enviado' && retiro ? 'Listo para retirar' : ETIQUETA_ESTADO[estado];
+---
+<span class:list={['inline-block rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap', CLASES[estado]]} data-estado={estado}>{texto}</span>

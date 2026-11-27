@@ -258,3 +258,61 @@ export function emailAlertaAdmin(a: AlertaAdmin): Email {
   }
   return emailSimple(`ALERTA: ${a.titulo}`, parrafos);
 }
+
+// ---------------------------------------------------------------------------
+// Emails de estado a la clienta desde el panel (fase 5c): "Recibimos tu pago" (transferencia / efectivo) y
+// "Ya enviamos tu pedido". Salen cuando la admin cambia el estado (uno de cada uno: admin_cambiar_estado).
+// Como el resto, sin nada que haya escrito la clienta: número, prendas (de la base), total, cómo llega (la
+// agencia sale de la lista de settings) y el número de seguimiento (lo carga la admin). Sin link al pedido:
+// el token del pedido solo lo tiene la clienta (lo tiene en el email "Recibimos tu pedido").
+// ---------------------------------------------------------------------------
+export interface DatosEmailEstado {
+  tipo: 'pagado' | 'enviado';
+  /** 'SG-000123'. */
+  numero: string;
+  items: readonly { nombre: string; talle: string; color: string; cantidad: number }[];
+  total: number;
+  metodoEnvio: PedidoCliente['metodoEnvio'];
+  agencia: string | null;
+  seguimiento: string | null;
+}
+
+export function emailEstadoPedido(d: DatosEmailEstado): Email {
+  const asunto =
+    d.tipo === 'pagado'
+      ? `Recibimos tu pago: pedido ${d.numero} 🤎`
+      : d.metodoEnvio === 'retiro_salinas'
+        ? `Tu pedido ${d.numero} está listo para retirar 🤎`
+        : `Ya enviamos tu pedido ${d.numero} 🤎`;
+  let intro: string;
+  const pasos: string[] = [];
+  if (d.tipo === 'pagado') {
+    intro = `Recibimos el pago de tu pedido ${d.numero}.`;
+    pasos.push('Ahora lo preparamos y te avisamos cuando salga.');
+  } else if (d.metodoEnvio === 'retiro_salinas') {
+    intro = `Tu pedido ${d.numero} ya está listo para retirar en Salinas.`;
+    pasos.push('Escribinos por WhatsApp para coordinar el día y el horario.');
+  } else if (d.metodoEnvio === 'agencia_interior') {
+    intro = `Ya enviamos tu pedido ${d.numero}${d.agencia ? ` por ${d.agencia}` : ''}.`;
+    if (d.seguimiento) pasos.push(`Número de seguimiento: ${d.seguimiento}`);
+  } else {
+    intro = `Tu pedido ${d.numero} ya salió para la entrega en Montevideo.`;
+    if (d.seguimiento) pasos.push(`Número de seguimiento: ${d.seguimiento}`);
+  }
+  const lineas = d.items.map((i) => `${i.nombre} — ${i.talle} / ${i.color} × ${String(i.cantidad)}`);
+  const total = formatearPrecio(d.total);
+  const texto = ['¡Hola!', '', intro, '', ...lineas.map((l) => `· ${l}`), `Total: ${total}`, '', ...pasos, '', 'Gracias por elegirnos 🤎', 'SHE GLAM'].join('\n');
+  const c = brand.colores;
+  const html = `<!doctype html><html lang="es"><body style="margin:0;background:${c.cream};font-family:Arial,Helvetica,sans-serif;color:${c.chocolate}">
+<div style="max-width:560px;margin:0 auto;padding:24px">
+<h1 style="font-size:22px;margin:0 0 8px">¡Hola!</h1>
+<p style="margin:0 0 16px">${escapar(intro)}</p>
+<ul style="background:#ffffff;border-radius:12px;padding:16px 16px 16px 32px;margin:0">
+${lineas.map((l) => `<li style="padding:4px 0">${escapar(l)}</li>`).join('\n')}
+</ul>
+<p style="margin:12px 0"><strong>Total: ${escapar(total)}</strong></p>
+${pasos.map((t) => `<p style="margin:12px 0">${escapar(t)}</p>`).join('\n')}
+<p style="margin:24px 0 0">Gracias por elegirnos 🤎<br>SHE GLAM</p>
+</div></body></html>`;
+  return { asunto, html, texto };
+}

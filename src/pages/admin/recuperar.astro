@@ -1,0 +1,81 @@
+---
+/**
+ * /admin/recuperar — pide el email y Supabase Auth manda el link para elegir una contraseña nueva. Responde
+ * SIEMPRE lo mismo (exista o no el email, y aunque Auth falle: eso queda en el log, sin el email). Rate limit
+ * por conexión individual (LIMITES_IP.adminRecuperar). El link del email lleva a /admin/recuperar/nueva con
+ * ?token_hash=…&type=recovery (plantilla "Reset Password" de Supabase: README → Panel de administración).
+ */
+import Admin from '../../layouts/Admin.astro';
+import {
+  MAX_BYTES_FORMULARIO_ADMIN,
+  MENSAJE_NO_DISPONIBLE,
+  MENSAJE_RECUPERAR,
+  RecuperarSchema,
+  camposDe,
+  mensajeEsperaAdmin,
+} from '../../lib/admin/formularios';
+import { crearClienteAnonimo } from '../../lib/admin/sesion';
+import { limitarIntentoAdmin } from '../../lib/admin/servidor';
+import { LIMITES_IP } from '../../lib/checkout/limites';
+import { leerFormulario, verificarSolicitud } from '../../lib/pedidos/http';
+
+let error: string | null = null;
+let enviado = false;
+
+if (Astro.request.method === 'POST') {
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: MAX_BYTES_FORMULARIO_ADMIN });
+  if (rechazo) return new Response(rechazo.motivo, { status: rechazo.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const lectura = await leerFormulario(Astro.request, MAX_BYTES_FORMULARIO_ADMIN);
+  if (!lectura.ok) return new Response('Solicitud inválida', { status: lectura.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+
+  const limite = await limitarIntentoAdmin('admin/recuperar', Astro.request, Astro.url, 'admin-recuperar', LIMITES_IP.adminRecuperar);
+  if (!limite.ok) {
+    Astro.response.status = limite.motivo === 'limite' ? 429 : 503;
+    error = limite.motivo === 'limite' ? mensajeEsperaAdmin(limite.reintentarEnSegundos) : MENSAJE_NO_DISPONIBLE;
+  } else {
+    const datos = RecuperarSchema.safeParse(camposDe(lectura.formulario));
+    const cliente = crearClienteAnonimo();
+    if (datos.success && cliente) {
+      const { error: errorAuth } = await cliente.auth.resetPasswordForEmail(datos.data.email, {
+        redirectTo: `${Astro.url.origin}/admin/recuperar/nueva`,
+      });
+      // Sin el email en el log. La respuesta es la misma: no dice si la cuenta existe.
+      if (errorAuth) console.warn(`admin/recuperar: Supabase Auth respondió ${errorAuth.name} ${String(errorAuth.status ?? '')}`);
+    } else if (!cliente) console.error('admin/recuperar: faltan PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY');
+    enviado = true;
+  }
+}
+---
+<Admin titulo="Recuperar la contraseña" navegacion={false}>
+  {
+    enviado ? (
+      <p role="status" data-recuperar-enviado class="text-base">{MENSAJE_RECUPERAR}</p>
+    ) : (
+      <form method="post" action="/admin/recuperar" class="space-y-4" novalidate>
+        {error && (
+          <p role="alert" class="rounded-md border border-blush-ink bg-white px-3 py-2 text-sm font-medium text-blush-ink">
+            {error}
+          </p>
+        )}
+        <p class="text-sm text-gris">Escribí el email con el que entrás al panel y te mandamos un link para elegir una contraseña nueva.</p>
+        <div>
+          <label for="email" class="block text-sm font-semibold">Email</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            inputmode="email"
+            autocomplete="username"
+            required
+            maxlength="254"
+            class="mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base"
+          />
+        </div>
+        <button type="submit" class="btn btn-primario w-full">Mandarme el link</button>
+      </form>
+    )
+  }
+  <p class="mt-4 text-center text-sm">
+    <a href="/admin/login" class="inline-block min-h-11 py-3 font-medium underline">Volver a entrar</a>
+  </p>
+</Admin>

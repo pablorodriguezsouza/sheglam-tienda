@@ -9,14 +9,25 @@
  *                                            devuelve los objetos borrados (los que no existen se ignoran).
  *   DELETE /storage/v1/object/:bucket/*    → borra uno; 404 si no existe.
  *
+ *   /auth/v1/*                              → lo mínimo de Supabase Auth (scripts/supabase-local-auth.ts):
+ *                                            login con contraseña, refresh, user, logout, recover, verify.
+ *
  * Claves: 'local-anon-key' → rol anon, 'local-service-key' → service_role; cualquier otra → 401.
+ * Authorization: Bearer <JWT de usuaria> (el access token del Auth local) → rol authenticated con
+ * request.jwt.claims (auth.uid() = sub), en RPC y en Storage (con las políticas de storage.objects evaluadas
+ * en PGlite, que para escribir exigen es_admin()). JWT inválido o vencido → 401.
  * La RLS y los GRANT son los de las migraciones (anon NO puede llamar crear_pedido, etc.).
+ *
+ * Con SUPABASE_LOCAL_ADMIN_PRUEBA=1 (dev:local y Playwright) crea al arrancar la admin de PRUEBA
+ * (ADMIN_PRUEBA en supabase-local-auth.ts; SOLO LOCAL), antes de la foto del reset: sobrevive a /__test/reset.
  *
  * Solo para pruebas, y solo con SUPABASE_LOCAL_TEST=1 (Playwright lo pone solo):
  *   POST /__test/reset    vuelve la base a como estaba al arrancar (MISMOS uuids: el catálogo que
  *                         cachea el Worker sigue siendo válido) y vacía el storage
  *   POST /__test/sql      { sql, params? } como superusuario → { rows } (preparar datos)
  *   GET  /__test/storage  lista lo subido
+ *   POST /__test/usuario  { email, password, admin? } → { id } (usuaria de Auth confirmada, con su perfil)
+ *   GET  /__test/recuperaciones?email=…  links de recuperación "enviados" por /auth/v1/recover
  *
  * Protecciones (aunque sea solo para desarrollo, /__test/sql es SQL como superusuario):
  *   - Escucha solo en loopback (127.0.0.1, ::1, localhost) y rechaza un Host que no lo sea (DNS
@@ -28,12 +39,22 @@
  *
  *   npm run supabase-local       # http://127.0.0.1:54321 (PUERTO=… y HOST=… para cambiarlo)
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import type { PGlite } from '@electric-sql/pglite';
 import { crearBase, type Base } from '../tests/db/base.ts';
 import { ErrorRpc, NOMBRE_SQL, llamarRpc, type RolRpc } from '../tests/db/rpc.ts';
+import {
+  ADMIN_PRUEBA,
+  DURACION_TOKEN_SEGUNDOS,
+  crearAuthLocal,
+  crearUsuarioAuth,
+  pareceJwt,
+  type ClaimsUsuario,
+  type RecuperacionRegistrada,
+} from './supabase-local-auth.ts';
 
 export const CLAVE_ANON = 'local-anon-key';
 export const CLAVE_SERVICIO = 'local-service-key';
@@ -58,6 +79,12 @@ export interface SupabaseLocal {
   /** La base actual (cambia con /__test/reset). */
   base(): Base;
   objetos: Map<string, ObjetoGuardado>;
+  auth: {
+    /** Clave HS256 de los access tokens (para que los tests armen JWT vencidos o adulterados). */
+    secretoJwt: string;
+    /** Links de recuperación "enviados" (no se manda nada). */
+    recuperaciones: RecuperacionRegistrada[];
+  };
   cerrar(): Promise<void>;
 }
 
@@ -71,6 +98,22 @@ export interface OpcionesSupabaseLocal {
   permitirRed?: boolean;
   /** Puertos del sitio local que pueden usarlo desde el navegador (CORS). Por defecto 4321 y PUERTO_ASTRO. */
   puertosSitio?: number[];
+  /** Crear la admin de PRUEBA (ADMIN_PRUEBA) al arrancar. Por defecto, solo con SUPABASE_LOCAL_ADMIN_PRUEBA=1. */
+  adminPrueba?: boolean;
+  auth?: {
+    /** Clave HS256 de los JWT. Por defecto, una al azar por proceso. */
+    secretoJwt?: string;
+    /** Vida del access token (s). Por defecto 3600, como GoTrue. */
+    duracionSegundos?: number;
+    /** Mostrar en la consola los links de recuperación de contraseña. */
+    mostrarLinks?: boolean;
+  };
+}
+
+/** Rol + claims con que se ejecuta un RPC o una operación de Storage. */
+interface Credencial {
+  rol: RolRpc;
+  claims?: ClaimsUsuario;
 }
 
 const HOSTS_LOOPBACK = new Set(['127.0.0.1', '::1', '[::1]', 'localhost']);
@@ -157,6 +200,9 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
     );
   }
   let base = await crearBase();
+  if (opciones.adminPrueba ?? process.env['SUPABASE_LOCAL_ADMIN_PRUEBA'] === '1') {
+    await crearUsuarioAuth(base.db, { ...ADMIN_PRUEBA, admin: true });
+  }
   // Foto inicial: el reset la restaura, así los ids de productos y variantes no cambian entre tests.
   const volcado = await base.db.dumpDataDir('none');
   const objetos = new Map<string, ObjetoGuardado>();
@@ -169,7 +215,45 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
     return resultado;
   };
 
-  async function rpc(req: IncomingMessage, rol: RolRpc, fn: string): Promise<unknown> {
+  let urlPublica = '';
+  const secretoJwt = opciones.auth?.secretoJwt ?? randomBytes(32).toString('base64url');
+  const auth = crearAuthLocal({
+    secreto: secretoJwt,
+    duracionSegundos: opciones.auth?.duracionSegundos ?? DURACION_TOKEN_SEGUNDOS,
+    emisor: () => `${urlPublica}/auth/v1`,
+    conBase: (fn) => enExclusiva(() => fn(base.db)),
+    mostrarLinks: opciones.auth?.mostrarLinks ?? false,
+  });
+
+  /**
+   * Como el gateway de Supabase: apikey (si viene) tiene que ser una clave del proyecto; un Bearer con forma
+   * de JWT es una usuaria (firma y vencimiento, como PostgREST: no mira la sesión); si no, rolDeClaves.
+   */
+  function credencialDe(req: IncomingMessage): Credencial | null {
+    const apikey = cabecera(req, 'apikey');
+    const authorization = cabecera(req, 'authorization');
+    const bearer = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
+    if (bearer && !CLAVES.has(bearer) && pareceJwt(bearer)) {
+      if (apikey !== undefined && !CLAVES.has(apikey)) return null;
+      const claims = auth.verificar(bearer);
+      return claims ? { rol: 'authenticated', claims } : null;
+    }
+    const rol = rolDeClaves(apikey, authorization);
+    return rol ? { rol } : null;
+  }
+
+  type Tx = Parameters<Parameters<PGlite['transaction']>[0]>[0];
+  /** Corre fn con el rol (y los claims) de la credencial, en una transacción: la RLS de storage.objects aplica. */
+  function comoCredencial<T>(cred: Credencial, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return base.db.transaction(async (tx) => {
+      await tx.exec(`set local role ${cred.rol}`);
+      await tx.query(`select set_config('request.jwt.claims', $1, true)`, [cred.claims ? JSON.stringify(cred.claims) : '']);
+      return fn(tx);
+    });
+  }
+
+  async function rpc(req: IncomingMessage, cred: Credencial, fn: string): Promise<unknown> {
+    const { rol } = cred;
     if (!NOMBRE_SQL.test(fn)) throw errorPostgrest(404, 'PGRST202', `No existe la función public.${fn}`);
     const texto = (await leerCuerpo(req, MAX_JSON)).toString('utf8').trim();
     let args: unknown = {};
@@ -185,7 +269,9 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
       if (!NOMBRE_SQL.test(clave)) throw errorPostgrest(400, 'PGRST202', `Argumento inválido: ${clave}`);
     }
     try {
-      return await enExclusiva(() => llamarRpc(base.db, fn, args as Record<string, unknown>, { rol }));
+      return await enExclusiva(() =>
+        llamarRpc(base.db, fn, args as Record<string, unknown>, { rol, ...(cred.claims ? { claims: cred.claims } : {}) }),
+      );
     } catch (error) {
       if (!(error instanceof ErrorRpc)) throw error;
       if (error.codigo === '42501') throw errorPostgrest(rol === 'anon' ? 401 : 403, error.codigo, error.message);
@@ -197,16 +283,17 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
   const pathValido = (path: string) =>
     !!path && !path.split('/').some((p) => p === '' || p === '.' || p === '..') && /^[A-Za-z0-9._\-/]+$/.test(path);
 
-  async function subir(req: IncomingMessage, rol: RolRpc, resto: string): Promise<unknown> {
+  const sinPermiso = () => errorStorage(403, '403', 'Unauthorized', 'new row violates row-level security policy');
+
+  async function subir(req: IncomingMessage, cred: Credencial, resto: string): Promise<unknown> {
     const [bucket = '', ...partes] = resto.split('/');
     const path = partes.map((p) => decodeURIComponent(p)).join('/');
     if (!/^[a-z0-9_-]+$/.test(bucket) || !pathValido(path)) {
       throw errorStorage(400, '400', 'InvalidKey', 'Nombre de archivo inválido');
     }
-    // Todos los buckets de la tienda se escriben solo desde el servidor (o la admin, fase 5).
-    if (rol !== 'service_role') {
-      throw errorStorage(403, '403', 'Unauthorized', 'new row violates row-level security policy');
-    }
+    // La clave anon nunca escribe (lo hace el servidor con la service role). Una usuaria (JWT) pasa por las
+    // políticas de storage.objects: los buckets públicos los escribe solo la admin (es_admin()).
+    if (cred.rol === 'anon') throw sinPermiso();
     const contentType = (cabecera(req, 'content-type') ?? 'application/octet-stream').split(';')[0]!.trim();
     if (contentType === 'multipart/form-data') {
       throw errorStorage(
@@ -231,11 +318,37 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
         throw errorStorage(400, '415', 'invalid_mime_type', `mime type ${contentType} is not supported`);
       }
       const clave = `${bucket}/${path}`;
-      if (objetos.has(clave) && cabecera(req, 'x-upsert') !== 'true') {
+      const existe = objetos.has(clave);
+      if (existe && cabecera(req, 'x-upsert') !== 'true') {
         throw errorStorage(400, '409', 'Duplicate', 'The resource already exists');
       }
-      const id = randomUUID();
-      await base.db.query(`insert into storage.objects (id, bucket_id, name) values ($1, $2, $3)`, [id, bucket, path]);
+      const owner = cred.claims?.sub ?? null;
+      let id: string;
+      try {
+        id = await comoCredencial(cred, async (tx) => {
+          if (existe) {
+            // upsert: como en Supabase, hace falta poder ver (SELECT) y actualizar (UPDATE) la fila.
+            const { rows } = await tx.query<{ id: string }>(
+              `update storage.objects set owner = $3 where bucket_id = $1 and name = $2 returning id`,
+              [bucket, path, owner],
+            );
+            if (!rows[0]) throw sinPermiso();
+            return rows[0].id;
+          }
+          const nuevo = randomUUID();
+          await tx.query(`insert into storage.objects (id, bucket_id, name, owner) values ($1, $2, $3, $4)`, [
+            nuevo,
+            bucket,
+            path,
+            owner,
+          ]);
+          return nuevo;
+        });
+      } catch (error) {
+        // 42501: new row violates row-level security policy
+        if ((error as { code?: unknown }).code === '42501') throw sinPermiso();
+        throw error;
+      }
       objetos.set(clave, { bucket, path, contentType, bytes });
       return { Key: clave, Id: id };
     });
@@ -245,12 +358,10 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
    * DELETE /storage/v1/object/:bucket con { prefixes } (supabase-js `remove`): devuelve los borrados.
    * DELETE /storage/v1/object/:bucket/*path: borra uno (404 si no existe).
    */
-  async function borrar(req: IncomingMessage, rol: RolRpc, resto: string): Promise<unknown> {
+  async function borrar(req: IncomingMessage, cred: Credencial, resto: string): Promise<unknown> {
     const [bucket = '', ...partes] = resto.split('/');
     if (!/^[a-z0-9_-]+$/.test(bucket)) throw errorStorage(400, '400', 'InvalidKey', 'Bucket inválido');
-    if (rol !== 'service_role') {
-      throw errorStorage(403, '403', 'Unauthorized', 'new row violates row-level security policy');
-    }
+    if (cred.rol === 'anon') throw sinPermiso();
     const uno = partes.some((p) => p !== '');
     let paths: string[];
     if (uno) {
@@ -270,10 +381,19 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
     }
     if (!paths.every(pathValido)) throw errorStorage(400, '400', 'InvalidKey', 'Nombre de archivo inválido');
     return enExclusiva(async () => {
+      // Con las políticas del rol: como en Supabase, borrar exige DELETE y SELECT sobre la fila. Lo que la
+      // RLS no deja ver no se borra (y no se informa como borrado).
+      const nombres = await comoCredencial(cred, async (tx) => {
+        const { rows } = await tx.query<{ name: string }>(
+          `delete from storage.objects
+           where bucket_id = $1 and name in (select jsonb_array_elements_text($2::jsonb)) returning name`,
+          [bucket, JSON.stringify(paths)],
+        );
+        return new Set(rows.map((r) => r.name));
+      });
       const borrados: { bucket_id: string; name: string }[] = [];
       for (const path of paths) {
-        if (!objetos.delete(`${bucket}/${path}`)) continue;
-        await base.db.query(`delete from storage.objects where bucket_id = $1 and name = $2`, [bucket, path]);
+        if (!nombres.has(path) || !objetos.delete(`${bucket}/${path}`)) continue;
         borrados.push({ bucket_id: bucket, name: path });
       }
       if (!uno) return borrados;
@@ -302,8 +422,11 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
       }
       res.setHeader('access-control-allow-origin', origen);
       res.setHeader('vary', 'Origin');
-      res.setHeader('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'apikey, authorization, content-type, x-client-info, x-upsert');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader(
+        'access-control-allow-headers',
+        'apikey, authorization, content-type, x-client-info, x-upsert, x-supabase-api-version',
+      );
     }
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -311,11 +434,49 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
       return;
     }
 
-    const ruta = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const urlPedido = new URL(req.url ?? '/', 'http://localhost');
+    const ruta = urlPedido.pathname;
     const esJson = (cabecera(req, 'content-type') ?? '').split(';')[0]?.trim().toLowerCase() === 'application/json';
+    const leerObjetoJson = async (): Promise<Record<string, unknown>> => {
+      const texto = (await leerCuerpo(req, MAX_JSON)).toString('utf8').trim();
+      if (!texto) return {};
+      let valor: unknown;
+      try {
+        valor = JSON.parse(texto);
+      } catch {
+        throw new ErrorHttp(400, { code: 'bad_json', msg: 'El cuerpo no es JSON válido' });
+      }
+      if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
+        throw new ErrorHttp(400, { code: 'bad_json', msg: 'El cuerpo tiene que ser un objeto JSON' });
+      }
+      return valor as Record<string, unknown>;
+    };
     try {
       if (req.method === 'GET' && (ruta === '/' || ruta === '/rest/v1/')) {
         responder(200, { ok: true, servicio: 'supabase-local' });
+        return;
+      }
+
+      if (ruta.startsWith('/auth/v1/')) {
+        // Como el gateway: sin una clave del proyecto en apikey, 401.
+        const apikey = cabecera(req, 'apikey');
+        if (!apikey || !CLAVES.has(apikey)) throw new ErrorHttp(401, { message: 'Invalid API key' });
+        // application/json obligatorio para escribir: desde otra página no se puede sin preflight (CORS).
+        if ((req.method === 'POST' || req.method === 'PUT') && !esJson) {
+          throw new ErrorHttp(415, { code: 'validation_failed', msg: 'Se espera content-type: application/json' });
+        }
+        const r = await auth.manejar({
+          metodo: req.method ?? 'GET',
+          ruta: ruta.slice('/auth/v1'.length),
+          query: urlPedido.searchParams,
+          bearer: cabecera(req, 'authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1],
+          leerJson: leerObjetoJson,
+        });
+        res.writeHead(r.status, {
+          'content-type': 'application/json; charset=utf-8',
+          'x-supabase-api-version': '2024-01-01',
+        });
+        res.end(r.cuerpo === null ? undefined : json(r.cuerpo));
         return;
       }
 
@@ -353,6 +514,28 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
           }
           return;
         }
+        if (req.method === 'POST' && ruta === '/__test/usuario') {
+          const cuerpo = await leerObjetoJson();
+          const { email, password, admin } = cuerpo;
+          if (typeof email !== 'string' || typeof password !== 'string' || (admin !== undefined && typeof admin !== 'boolean')) {
+            throw new ErrorHttp(400, { message: 'Se espera { email, password, admin? }' });
+          }
+          try {
+            const id = await enExclusiva(() => crearUsuarioAuth(base.db, { email, password, admin: admin === true }));
+            responder(200, { id });
+          } catch (error) {
+            throw new ErrorHttp(400, { message: (error as Error).message });
+          }
+          return;
+        }
+        if (req.method === 'GET' && ruta === '/__test/recuperaciones') {
+          const email = urlPedido.searchParams.get('email')?.trim().toLowerCase();
+          responder(
+            200,
+            auth.recuperaciones.filter((r) => !email || r.email === email),
+          );
+          return;
+        }
         if (req.method === 'GET' && ruta === '/__test/storage') {
           responder(
             200,
@@ -370,17 +553,17 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
       const esRpc = ruta.startsWith('/rest/v1/rpc/');
       const esStorage = ruta.startsWith('/storage/v1/object/');
       if ((req.method === 'POST' && (esRpc || esStorage)) || (req.method === 'DELETE' && esStorage)) {
-        const rol = rolDeClaves(cabecera(req, 'apikey'), cabecera(req, 'authorization'));
-        if (!rol) {
-          if (esRpc) throw errorPostgrest(401, 'PGRST301', 'Clave inválida');
+        const cred = credencialDe(req);
+        if (!cred) {
+          if (esRpc) throw errorPostgrest(401, 'PGRST301', 'Clave o JWT inválido (o vencido)');
           throw errorStorage(401, '401', 'Unauthorized', 'Invalid JWT');
         }
         const resto = ruta.slice('/storage/v1/object/'.length);
         if (esRpc) {
           if (!esJson) throw errorPostgrest(415, 'PGRST107', 'El rpc exige content-type: application/json');
-          responder(200, await rpc(req, rol, decodeURIComponent(ruta.slice('/rest/v1/rpc/'.length))));
-        } else if (req.method === 'DELETE') responder(200, await borrar(req, rol, resto));
-        else responder(200, await subir(req, rol, resto));
+          responder(200, await rpc(req, cred, decodeURIComponent(ruta.slice('/rest/v1/rpc/'.length))));
+        } else if (req.method === 'DELETE') responder(200, await borrar(req, cred, resto));
+        else responder(200, await subir(req, cred, resto));
         return;
       }
 
@@ -402,12 +585,14 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
     servidor.listen(opciones.puerto ?? 54321, host, () => resolver());
   });
   const { port } = servidor.address() as AddressInfo;
+  urlPublica = `http://${host.includes(':') ? `[${host}]` : host}:${String(port)}`;
 
   return {
-    url: `http://${host.includes(':') ? `[${host}]` : host}:${String(port)}`,
+    url: urlPublica,
     puerto: port,
     base: () => base,
     objetos,
+    auth: { secretoJwt, recuperaciones: auth.recuperaciones },
     cerrar: async () => {
       await new Promise<void>((resolver) => {
         servidor.close(() => resolver());
@@ -420,12 +605,19 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const puerto = Number(process.env['PUERTO'] ?? 54321);
-  const local = await iniciarSupabaseLocal({ puerto, host: process.env['HOST'] ?? '127.0.0.1' });
+  const local = await iniciarSupabaseLocal({
+    puerto,
+    host: process.env['HOST'] ?? '127.0.0.1',
+    auth: { mostrarLinks: true },
+  });
   console.log(`Supabase local listo en ${local.url}`);
   console.log(`  PUBLIC_SUPABASE_URL=${local.url}`);
   console.log(`  PUBLIC_SUPABASE_ANON_KEY=${CLAVE_ANON}`);
   console.log(`  SUPABASE_SERVICE_ROLE_KEY=${CLAVE_SERVICIO}`);
   if (process.env['SUPABASE_LOCAL_TEST'] === '1') console.log('  Endpoints /__test/* habilitados (SUPABASE_LOCAL_TEST=1)');
+  if (process.env['SUPABASE_LOCAL_ADMIN_PRUEBA'] === '1') {
+    console.log(`  Admin de PRUEBA (solo local): ${ADMIN_PRUEBA.email} / ${ADMIN_PRUEBA.password} → http://localhost:4321/admin`);
+  }
   const salir = () => {
     void local.cerrar().finally(() => process.exit(0));
   };

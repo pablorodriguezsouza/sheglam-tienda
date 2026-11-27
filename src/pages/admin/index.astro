@@ -1,0 +1,166 @@
+---
+/**
+ * /admin — Resumen. Lo arma admin_resumen() en la base, llamado con el JWT de la admin (la base vuelve a
+ * chequear el rol). Las tarjetas llevan a las secciones (pedidos, productos: fases 5b y 5c).
+ */
+import Admin from '../../layouts/Admin.astro';
+import Icono from '../../components/ui/Icono.astro';
+import { ETIQUETA_ESTADO, ETIQUETA_METODO_PAGO, ResumenSchema, formatearFechaCorta } from '../../lib/admin/resumen';
+import { formatearPrecio } from '../../lib/formato/moneda';
+import { formatearNumeroPedido } from '../../lib/formato/numeroPedido';
+
+const admin = Astro.locals.admin;
+let resumen: ReturnType<typeof ResumenSchema.parse> | null = null;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_resumen');
+  const validado = error ? null : ResumenSchema.safeParse(data);
+  if (validado?.success) resumen = validado.data;
+  else {
+    console.error(`admin/resumen: ${error ? `rpc falló (${error.code})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+
+const ventas = resumen
+  ? [
+      { titulo: 'Hoy', ...resumen.ventas.hoy },
+      { titulo: 'Esta semana', ...resumen.ventas.semana },
+      { titulo: 'Este mes', ...resumen.ventas.mes },
+    ]
+  : [];
+const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n === 1 ? uno : varios}`;
+---
+<Admin titulo="Resumen" seccion="resumen" bajada={admin ? `Hola${admin.email ? `, ${admin.email}` : ''}` : undefined}>
+  {
+    !resumen ? (
+      <p role="alert" class="rounded-lg border border-blush-ink bg-white p-4 font-medium text-blush-ink">
+        No pudimos cargar el resumen. Probá de nuevo en un rato.
+      </p>
+    ) : (
+      <div class="space-y-8">
+        {!resumen.cron.ok && (
+          <div role="alert" data-aviso-cron class="flex gap-3 rounded-lg border-2 border-blush-ink bg-white p-4">
+            <Icono nombre="alerta" clase="mt-0.5 shrink-0 text-blush-ink" />
+            <div>
+              <p class="font-semibold">Las tareas automáticas no están funcionando</p>
+              <p class="mt-1 text-sm">{resumen.cron.mensaje}</p>
+            </div>
+          </div>
+        )}
+
+        <section aria-labelledby="titulo-ventas">
+          <h2 id="titulo-ventas" class="text-xl">Ventas cobradas</h2>
+          <ul class="mt-3 grid gap-3 sm:grid-cols-3">
+            {ventas.map((v) => (
+              <li class="rounded-lg bg-white p-4 shadow-suave" data-ventas={v.titulo}>
+                <p class="text-sm font-medium text-gris">{v.titulo}</p>
+                <p class="mt-1 text-2xl font-bold">{formatearPrecio(v.monto)}</p>
+                <p class="text-sm text-gris">{plural(v.cantidad, 'pedido', 'pedidos')}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="titulo-pedidos">
+          <h2 id="titulo-pedidos" class="text-xl">Pedidos</h2>
+          <ul class="mt-3 grid gap-3 sm:grid-cols-3">
+            <li>
+              <a href="/admin/pedidos?estado=pendiente_pago" class="block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand" data-tarjeta="pendientes">
+                <p class="text-sm font-medium text-gris">Esperando el pago</p>
+                <p class="mt-1 text-3xl font-bold">{resumen.pendientes_pago.cantidad}</p>
+                <p class="text-sm text-gris">
+                  {plural(resumen.pendientes_pago.con_comprobante, 'con comprobante', 'con comprobante')} · {formatearPrecio(resumen.pendientes_pago.monto)}
+                </p>
+              </a>
+            </li>
+            <li>
+              <a href="/admin/pedidos?estado=pagado" class="block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand" data-tarjeta="preparar">
+                <p class="text-sm font-medium text-gris">Para preparar</p>
+                <p class="mt-1 text-3xl font-bold">{resumen.para_preparar.cantidad}</p>
+                <p class="text-sm text-gris">{plural(resumen.para_preparar.preparando, 'en preparación', 'en preparación')}</p>
+              </a>
+            </li>
+            <li>
+              <a
+                href="/admin/pedidos?revisar=1"
+                class:list={[
+                  'block min-h-full rounded-lg bg-white p-4 shadow-suave hover:ring-2 hover:ring-sand',
+                  resumen.para_revisar.cantidad > 0 && 'border-2 border-blush-ink',
+                ]}
+                data-tarjeta="revisar"
+              >
+                <p class="text-sm font-medium text-gris">Para revisar</p>
+                <p class="mt-1 text-3xl font-bold">{resumen.para_revisar.cantidad}</p>
+                <p class="text-sm text-gris">Pagos que no coinciden, muchos pedidos desde el mismo lugar…</p>
+              </a>
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="titulo-stock">
+          <div class="flex items-baseline justify-between gap-4">
+            <h2 id="titulo-stock" class="text-xl">Stock bajo</h2>
+            <a href="/admin/productos?stock=bajo" class="inline-block min-h-11 py-3 text-sm font-medium underline">Ver productos</a>
+          </div>
+          <div class="mt-3 rounded-lg bg-white p-4 shadow-suave" data-tarjeta="stock">
+            <p class="text-sm text-gris">
+              {plural(resumen.stock_bajo.cantidad, 'variante', 'variantes')} con {resumen.stock_bajo.umbral} unidades disponibles o menos.
+            </p>
+            {resumen.stock_bajo.variantes.length > 0 && (
+              <ul class="mt-3 divide-y divide-cream">
+                {resumen.stock_bajo.variantes.slice(0, 8).map((v) => (
+                  <li class="flex items-center justify-between gap-3 py-2">
+                    <span class="min-w-0">
+                      <span class="block truncate font-medium">{v.producto}</span>
+                      <span class="block text-sm text-gris">
+                        {v.talle} · {v.color}
+                      </span>
+                    </span>
+                    <span class:list={['shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold', v.disponible === 0 ? 'bg-blush-ink text-white' : 'bg-cream']}>
+                      {v.disponible === 0 ? 'Agotado' : plural(v.disponible, 'unidad', 'unidades')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="titulo-ultimos">
+          <div class="flex items-baseline justify-between gap-4">
+            <h2 id="titulo-ultimos" class="text-xl">Últimos pedidos</h2>
+            <a href="/admin/pedidos" class="inline-block min-h-11 py-3 text-sm font-medium underline">Ver todos</a>
+          </div>
+          {resumen.ultimos_pedidos.length === 0 ? (
+            <p class="mt-3 rounded-lg bg-white p-4 text-gris shadow-suave">Todavía no hay pedidos.</p>
+          ) : (
+            <ul class="mt-3 divide-y divide-cream rounded-lg bg-white shadow-suave" data-ultimos-pedidos>
+              {resumen.ultimos_pedidos.map((p) => (
+                <li>
+                  <a href={`/admin/pedidos/${formatearNumeroPedido(p.numero)}`} class="flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-cream-claro">
+                    <span class="min-w-0">
+                      <span class="block font-semibold">
+                        {formatearNumeroPedido(p.numero)} · <span class="font-normal">{p.nombre}</span>
+                      </span>
+                      <span class="block text-sm text-gris">
+                        {formatearFechaCorta(p.created_at)} · {ETIQUETA_METODO_PAGO[p.metodo_pago]}
+                        {p.con_comprobante && ' · con comprobante'}
+                        {p.para_revisar && ' · para revisar'}
+                      </span>
+                    </span>
+                    <span class="shrink-0 text-right">
+                      <span class="block font-semibold">{formatearPrecio(p.total)}</span>
+                      <span class="block text-sm text-gris">{ETIQUETA_ESTADO[p.estado]}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {resumen.cron.ok && <p class="text-sm text-gris" data-cron-ok>Tareas automáticas: funcionando.</p>}
+      </div>
+    )
+  }
+</Admin>

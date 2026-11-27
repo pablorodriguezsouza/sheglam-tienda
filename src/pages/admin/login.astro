@@ -1,0 +1,114 @@
+---
+/**
+ * /admin/login — email + contraseña (Supabase Auth). Funciona sin JavaScript (formulario común, POST a sí
+ * misma con el mismo Origin). Mensaje genérico ante cualquier error de credenciales. Rate limit por conexión
+ * individual (LIMITES_IP.adminLogin) ANTES de llamar a Auth. Al entrar: 303 a ?volver= (solo una página del
+ * panel: rutaVolverSegura) o al resumen.
+ */
+import Admin from '../../layouts/Admin.astro';
+import { RUTA_INICIO_ADMIN, rutaVolverSegura } from '../../lib/admin/acceso';
+import {
+  LoginSchema,
+  MAX_BYTES_FORMULARIO_ADMIN,
+  MENSAJE_LOGIN_INVALIDO,
+  MENSAJE_NO_DISPONIBLE,
+  camposDe,
+  mensajeEsperaAdmin,
+} from '../../lib/admin/formularios';
+import { crearClienteSesion, esErrorDeSesion, estadoSesionDe, tieneCookieSesion } from '../../lib/admin/sesion';
+import { limitarIntentoAdmin } from '../../lib/admin/servidor';
+import { LIMITES_IP } from '../../lib/checkout/limites';
+import { leerFormulario, verificarSolicitud } from '../../lib/pedidos/http';
+
+const volver = rutaVolverSegura(Astro.url.searchParams.get('volver'));
+const accion = volver === RUTA_INICIO_ADMIN ? '/admin/login' : `/admin/login?volver=${encodeURIComponent(volver)}`;
+let error: string | null = null;
+let email = '';
+
+if (Astro.request.method === 'POST') {
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: MAX_BYTES_FORMULARIO_ADMIN });
+  if (rechazo) return new Response(rechazo.motivo, { status: rechazo.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const lectura = await leerFormulario(Astro.request, MAX_BYTES_FORMULARIO_ADMIN);
+  if (!lectura.ok) return new Response('Solicitud inválida', { status: lectura.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const campos = camposDe(lectura.formulario);
+  email = (campos['email'] ?? '').trim().slice(0, 254);
+
+  const limite = await limitarIntentoAdmin('admin/login', Astro.request, Astro.url, 'admin-login', LIMITES_IP.adminLogin);
+  if (!limite.ok) {
+    if (limite.motivo === 'limite') {
+      Astro.response.status = 429;
+      Astro.response.headers.set('retry-after', String(Math.max(1, Math.ceil(limite.reintentarEnSegundos))));
+      error = mensajeEsperaAdmin(limite.reintentarEnSegundos);
+    } else {
+      Astro.response.status = 503;
+      error = MENSAJE_NO_DISPONIBLE;
+    }
+  } else {
+    const datos = LoginSchema.safeParse(campos);
+    const cliente = crearClienteSesion(Astro);
+    if (!datos.success) {
+      Astro.response.status = 400;
+      error = MENSAJE_LOGIN_INVALIDO;
+    } else if (!cliente) {
+      Astro.response.status = 503;
+      error = MENSAJE_NO_DISPONIBLE;
+    } else {
+      const { error: errorAuth } = await cliente.auth.signInWithPassword(datos.data);
+      if (!errorAuth) return Astro.redirect(volver, 303);
+      if (esErrorDeSesion(errorAuth)) {
+        Astro.response.status = 400;
+        error = MENSAJE_LOGIN_INVALIDO;
+      } else {
+        console.error(`admin/login: Supabase Auth no respondió (${errorAuth.name} ${String(errorAuth.status ?? '')})`);
+        Astro.response.status = 503;
+        error = MENSAJE_NO_DISPONIBLE;
+      }
+    }
+  }
+} else if (tieneCookieSesion(Astro.request)) {
+  // Ya tiene sesión de admin: directo al panel.
+  const cliente = crearClienteSesion(Astro);
+  if (cliente && (await estadoSesionDe(cliente)).tipo === 'admin') return Astro.redirect(volver, 303);
+}
+---
+<Admin titulo="Entrá al panel" navegacion={false}>
+  <form method="post" action={accion} class="space-y-4" novalidate>
+    {
+      error && (
+        <p role="alert" data-error-login class="rounded-md border border-blush-ink bg-white px-3 py-2 text-sm font-medium text-blush-ink">
+          {error}
+        </p>
+      )
+    }
+    <div>
+      <label for="email" class="block text-sm font-semibold">Email</label>
+      <input
+        id="email"
+        name="email"
+        type="email"
+        inputmode="email"
+        autocomplete="username"
+        required
+        maxlength="254"
+        value={email}
+        class="mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base"
+      />
+    </div>
+    <div>
+      <label for="password" class="block text-sm font-semibold">Contraseña</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        required
+        maxlength="200"
+        class="mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base"
+      />
+    </div>
+    <button type="submit" class="btn btn-primario w-full">Entrar</button>
+  </form>
+  <p class="mt-4 text-center text-sm">
+    <a href="/admin/recuperar" class="inline-block min-h-11 py-3 font-medium underline">¿Olvidaste tu contraseña?</a>
+  </p>
+</Admin>

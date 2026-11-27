@@ -38,3 +38,23 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 ### Para fases siguientes
 - **Fase 5 (admin):** `horas_reserva_mercadopago` en la pantalla de configuración; pedidos de Mercado Pago "para revisar" (monto distinto, reembolso, contracargo, pago sin stock) con la nota del historial; reactivar / marcar pagado a mano los pagos tardíos sin stock.
 - **Fase 8 (deploy):** credenciales de producción de la cuenta de la dueña, webhook en el panel (evento Order) → `https://<dominio>/api/webhooks/mercadopago`, `MP_WEBHOOK_SECRET`, `CRON_SECRET` en el Worker y en los secrets de GitHub (`SITE_URL`, `CRON_SECRET`) para `reconciliar-mp.yml`; regla de rate limiting en el WAF también para `/api/checkout/mercadopago`; CSP (fase 7): `connect-src`/`form-action` no necesitan Mercado Pago (la redirección es un `location.assign`).
+
+## Fase 5a — acceso al panel
+
+### Configuración de Supabase Auth (fase 8, antes de abrir el panel)
+- Desactivar el registro público ("Allow new users to sign up"), Site URL / Redirect URLs del dominio y la plantilla **Reset Password** con `{{ .SiteURL }}/admin/recuperar/nueva?token_hash={{ .TokenHash }}&type=recovery` (README → Panel de administración). Sin la plantilla, el link por defecto (`/auth/v1/verify?…&redirect_to=`) deja la sesión en el fragmento de la URL y el servidor no la ve.
+- SMTP propio (Resend) para los emails de Auth; longitud mínima de contraseña 12 y "leaked password protection" si el plan lo tiene; refresh token reuse interval en 10 s (el de fábrica).
+
+### Seguridad (baja)
+- **Rate limit de login solo por conexión individual** (`LIMITES_IP.adminLogin`: 10 cada 10 min por /64 o /32, como se pidió). Una fuerza bruta repartida entre muchas IPs no se corta en la tienda: la frenan la contraseña de 12+ caracteres y el rate limit propio de Supabase Auth. Además, Supabase Auth ve la IP del Worker (no la de la clienta), así que su límite por IP es compartido por todos los logins desde el Worker. Endurecimiento posible: contador global de logins fallidos (solo alerta, como el de cupones) y, si hiciera falta, Turnstile en el login.
+- **CGNAT:** alguien con la misma IPv4 pública que la dueña podría trabarle el login hasta 10 min (se libera solo).
+- **Sesión del panel en cookies `SameSite=Lax`** (para que el link del email de recuperación y los links desde WhatsApp abran el panel ya logueada). Toda escritura exige el mismo Origin; las APIs, además, `Sec-Fetch-Site`.
+
+### Emulador de Auth (solo desarrollo)
+- No emula el flujo PKCE de recuperación (`?code=`), `/auth/v1/admin/*` (`create-admin` es solo para el Supabase real), MFA ni los límites de envío de emails de Supabase. Lo que usa la tienda (password, refresh, user, logout, recover, verify con `token_hash`) tiene tests de integración con supabase-js y @supabase/ssr.
+- Lo que no se puede probar en local: el email real de recuperación (plantilla y entrega) y el comportamiento de Supabase Auth con el registro desactivado: verificar en la fase 8 con el proyecto real.
+
+### Para 5b–5d
+- La migración `20261127000001_admin.sql` agrega la política de **lectura** de `storage.objects` para la admin en `productos` y `contenido`: Supabase exige SELECT para `remove()` y para el `upsert` (5b/5d la necesitan para borrar o reemplazar fotos).
+- "Para revisar" del resumen no tiene todavía cómo marcarse como revisado (5c): hoy cuenta los pedidos en curso con `para_revisar` / evento `revisar: …` y los cancelados con una ALERTA de Mercado Pago de los últimos 30 días.
+- Cambiar la contraseña estando logueada (sin pasar por el email) y una pantalla de sesiones abiertas: no están (se puede usar *¿Olvidaste tu contraseña?*).

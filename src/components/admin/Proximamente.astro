@@ -1,0 +1,12 @@
+---
+/** Sección del panel que todavía no existe (llega en otra parte de la fase 5). */
+interface Props {
+  descripcion: string;
+}
+const { descripcion } = Astro.props;
+---
+<div class="rounded-lg bg-white p-6 shadow-suave" data-proximamente>
+  <p class="font-script text-2xl text-chocolate-claro">Próximamente</p>
+  <p class="mt-2">{descripcion}</p>
+  <a href="/admin" class="btn btn-secundario mt-6">Volver al resumen</a>
+</div>

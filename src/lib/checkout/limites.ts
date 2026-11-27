@@ -157,6 +157,21 @@ export const LIMITES_IP = {
    * margen para los tokens vencidos o rechazados, que no llegan al rate limit de checkout).
    */
   turnstile: { ventanaSegundos: 600, max: { 'v6-64': 30, 'v4-32': 40 } } satisfies LimiteIndividual,
+  /**
+   * Panel de la admin (fase 5a). SOLO la conexión individual: es una sola persona y nada de esto cuesta un
+   * captcha, así que una IP que martilla no puede bloquear a su red entera. Cuenta CADA intento (bueno o
+   * malo), antes de llamar a Supabase Auth:
+   *   - POST /admin/login: 10 cada 10 min → 429 "Hiciste muchos intentos seguidos. Esperá N min".
+   *     Fuerza bruta repartida entre muchas IPs: la frena la contraseña de 12+ caracteres (create-admin) y
+   *     el rate limit propio de Supabase Auth.
+   *   - POST /admin/recuperar (pedir el link): 5 por hora (además, Supabase limita los emails de Auth).
+   *   - POST /admin/recuperar/nueva (canjear el link y elegir la contraseña): 10 cada 10 min.
+   * Con un IPv4 compartido (CGNAT), alguien en la misma IP podría trabar el login de la admin hasta 10 min:
+   * se acepta (se libera solo; desde los datos del celular o el wifi de casa la IP es otra).
+   */
+  adminLogin: { ventanaSegundos: 600, max: { 'v6-64': 10, 'v4-32': 10 } } satisfies LimiteIndividual,
+  adminRecuperar: { ventanaSegundos: 3600, max: { 'v6-64': 5, 'v4-32': 5 } } satisfies LimiteIndividual,
+  adminNuevaContrasena: { ventanaSegundos: 600, max: { 'v6-64': 10, 'v4-32': 10 } } satisfies LimiteIndividual,
 } as const;
 
 /**

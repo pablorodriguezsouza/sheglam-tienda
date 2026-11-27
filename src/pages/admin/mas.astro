@@ -1,0 +1,38 @@
+---
+// "Más" de la navegación inferior del celular: el resto de las secciones y cerrar sesión.
+import Admin from '../../layouts/Admin.astro';
+import Icono from '../../components/ui/Icono.astro';
+
+const email = Astro.locals.admin?.email;
+const items = [
+  { href: '/admin/contenido', texto: 'Contenido', detalle: 'Banners, anuncios, colecciones, cupones', icono: 'imagen' },
+  { href: '/admin/configuracion', texto: 'Configuración', detalle: 'Reservas, envíos, pagos, WhatsApp', icono: 'ajustes' },
+  { href: '/', texto: 'Ver la tienda', detalle: 'Como la ven las clientas', icono: 'tienda' },
+] as const;
+---
+<Admin titulo="Más" seccion="mas">
+  <ul class="divide-y divide-cream rounded-lg bg-white shadow-suave">
+    {
+      items.map((item) => (
+        <li>
+          <a href={item.href} class="flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-cream-claro">
+            <Icono nombre={item.icono} />
+            <span>
+              <span class="block font-semibold">{item.texto}</span>
+              <span class="block text-sm text-gris">{item.detalle}</span>
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+  <div class="mt-6 rounded-lg bg-white p-4 shadow-suave">
+    {email && <p class="text-sm text-gris">Entraste como <span class="font-medium text-chocolate">{email}</span></p>}
+    <form method="post" action="/admin/salir" class="mt-3">
+      <button type="submit" class="btn btn-secundario w-full">
+        <Icono nombre="salir" tamano={20} />
+        Cerrar sesión
+      </button>
+    </form>
+  </div>
+</Admin>

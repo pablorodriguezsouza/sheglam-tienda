@@ -1,0 +1,133 @@
+---
+/**
+ * /admin/recuperar/nueva?token_hash=…&type=recovery — llega desde el link del email de Supabase Auth.
+ *   GET: solo muestra el formulario (NO canjea el token: los antivirus del correo abren los links solos y
+ *        lo gastarían).
+ *   POST (mismo Origin): valida las contraseñas ANTES de canjear (así un error de tipeo no gasta el link),
+ *        verifyOtp({ type: 'recovery', token_hash }) → sesión en cookies → updateUser({ password }) → cierra
+ *        las sesiones de los otros dispositivos → 303 al resumen con un aviso.
+ * Rate limit por conexión individual (LIMITES_IP.adminNuevaContrasena).
+ */
+import Admin from '../../../layouts/Admin.astro';
+import {
+  MAX_BYTES_FORMULARIO_ADMIN,
+  MENSAJE_LINK_VENCIDO,
+  MENSAJE_NO_DISPONIBLE,
+  MIN_CONTRASENA,
+  NuevaContrasenaSchema,
+  TOKEN_HASH,
+  camposDe,
+  mensajeEsperaAdmin,
+  primerError,
+} from '../../../lib/admin/formularios';
+import { crearClienteSesion, esErrorDeSesion } from '../../../lib/admin/sesion';
+import { limitarIntentoAdmin } from '../../../lib/admin/servidor';
+import { LIMITES_IP } from '../../../lib/checkout/limites';
+import { leerFormulario, verificarSolicitud } from '../../../lib/pedidos/http';
+
+let tokenHash = Astro.url.searchParams.get('token_hash') ?? '';
+let linkValido = TOKEN_HASH.test(tokenHash) && Astro.url.searchParams.get('type') === 'recovery';
+let error: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: MAX_BYTES_FORMULARIO_ADMIN });
+  if (rechazo) return new Response(rechazo.motivo, { status: rechazo.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const lectura = await leerFormulario(Astro.request, MAX_BYTES_FORMULARIO_ADMIN);
+  if (!lectura.ok) return new Response('Solicitud inválida', { status: lectura.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const campos = camposDe(lectura.formulario);
+  tokenHash = campos['token_hash'] ?? '';
+  linkValido = TOKEN_HASH.test(tokenHash);
+
+  const limite = await limitarIntentoAdmin('admin/recuperar/nueva', Astro.request, Astro.url, 'admin-nueva', LIMITES_IP.adminNuevaContrasena);
+  const datos = NuevaContrasenaSchema.safeParse(campos);
+  const cliente = crearClienteSesion(Astro);
+  if (!limite.ok) {
+    Astro.response.status = limite.motivo === 'limite' ? 429 : 503;
+    error = limite.motivo === 'limite' ? mensajeEsperaAdmin(limite.reintentarEnSegundos) : MENSAJE_NO_DISPONIBLE;
+  } else if (!linkValido) {
+    Astro.response.status = 400;
+  } else if (!datos.success) {
+    Astro.response.status = 400;
+    error = primerError(datos.error);
+  } else if (!cliente) {
+    Astro.response.status = 503;
+    error = MENSAJE_NO_DISPONIBLE;
+  } else {
+    const verificado = await cliente.auth.verifyOtp({ type: 'recovery', token_hash: datos.data.token_hash });
+    if (verificado.error || !verificado.data.session) {
+      if (verificado.error && !esErrorDeSesion(verificado.error)) {
+        Astro.response.status = 503;
+        error = MENSAJE_NO_DISPONIBLE;
+      } else {
+        Astro.response.status = 400;
+        linkValido = false;
+      }
+    } else {
+      const cambio = await cliente.auth.updateUser({ password: datos.data.password });
+      if (!cambio.error) {
+        // Si alguien más tenía una sesión abierta (por eso se cambia la contraseña), se cierra.
+        await cliente.auth.signOut({ scope: 'others' });
+        return Astro.redirect('/admin?aviso=contrasena-cambiada', 303);
+      }
+      if (cambio.error.code === 'same_password') return Astro.redirect('/admin?aviso=contrasena-igual', 303);
+      // El link ya se usó (la sesión quedó abierta): para reintentar hace falta uno nuevo.
+      console.warn(`admin/recuperar/nueva: updateUser falló (${cambio.error.code ?? cambio.error.name})`);
+      Astro.response.status = 400;
+      error =
+        cambio.error.code === 'weak_password'
+          ? 'Esa contraseña es muy fácil de adivinar (o apareció en filtraciones). Pedí un link nuevo y elegí otra.'
+          : 'No pudimos guardar la contraseña nueva. Pedí un link nuevo y probá otra vez.';
+      linkValido = false;
+    }
+  }
+}
+---
+<Admin titulo="Elegí una contraseña nueva" navegacion={false}>
+  {
+    error && (
+      <p role="alert" data-error-contrasena class="mb-4 rounded-md border border-blush-ink bg-white px-3 py-2 text-sm font-medium text-blush-ink">
+        {error}
+      </p>
+    )
+  }
+  {
+    linkValido ? (
+      <form method="post" action="/admin/recuperar/nueva" class="space-y-4" novalidate>
+        <input type="hidden" name="token_hash" value={tokenHash} />
+        <div>
+          <label for="password" class="block text-sm font-semibold">Contraseña nueva</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength={MIN_CONTRASENA}
+            maxlength="72"
+            aria-describedby="ayuda-password"
+            class="mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base"
+          />
+          <p id="ayuda-password" class="mt-1 text-sm text-gris">Al menos {MIN_CONTRASENA} caracteres. Una frase larga es fácil de recordar y difícil de adivinar.</p>
+        </div>
+        <div>
+          <label for="confirmacion" class="block text-sm font-semibold">Repetila</label>
+          <input
+            id="confirmacion"
+            name="confirmacion"
+            type="password"
+            autocomplete="new-password"
+            required
+            maxlength="72"
+            class="mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base"
+          />
+        </div>
+        <button type="submit" class="btn btn-primario w-full">Guardar y entrar</button>
+      </form>
+    ) : (
+      <div class="space-y-4">
+        {!error && <p data-link-vencido>{MENSAJE_LINK_VENCIDO}</p>}
+        <a href="/admin/recuperar" class="btn btn-primario w-full">Pedir un link nuevo</a>
+      </div>
+    )
+  }
+</Admin>

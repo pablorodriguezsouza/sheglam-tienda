@@ -1,0 +1,22 @@
+---
+/**
+ * Región de toasts del panel (va una vez, en el layout Admin). `inicial`: el aviso que manda el servidor
+ * (p. ej. después de un redirect con ?aviso=…). Para mostrar otros: mostrarToast() de src/lib/admin/toast.ts.
+ */
+import type { Aviso } from '../../lib/admin/formularios';
+
+interface Props {
+  inicial?: Aviso | undefined;
+}
+const { inicial } = Astro.props;
+---
+<div
+  id="sg-toasts"
+  class="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6"
+  data-inicial={inicial ? JSON.stringify(inicial) : undefined}
+>
+</div>
+<script>
+  import { montarToasts } from '../../lib/admin/toast';
+  montarToasts();
+</script>

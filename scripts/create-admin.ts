@@ -18,6 +18,11 @@ if (!url || !serviceKey) {
   console.error('Faltan PUBLIC_SUPABASE_URL y/o SUPABASE_SERVICE_ROLE_KEY (cargá el .env: node --env-file=.env ...).');
   process.exit(1);
 }
+if (['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
+  // El Supabase local no emula /auth/v1/admin/*: la admin de prueba la crea `npm run dev:local` (README).
+  console.error('Este script es para el Supabase real. En local, `npm run dev:local` ya crea la admin de PRUEBA (ver README → Panel de administración).');
+  process.exit(1);
+}
 if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
   console.error('Uso: npm run create-admin -- email@dominio.com');
   process.exit(1);

@@ -51,7 +51,13 @@ export default defineConfig({
     {
       command: `npx tsx scripts/supabase-local.ts`,
       port: PUERTO_SUPABASE,
-      env: { PUERTO: String(PUERTO_SUPABASE), PUERTO_ASTRO: String(PUERTO), SUPABASE_LOCAL_TEST: '1' },
+      // SUPABASE_LOCAL_ADMIN_PRUEBA: crea la admin de PRUEBA (solo local) antes de la foto del reset.
+      env: {
+        PUERTO: String(PUERTO_SUPABASE),
+        PUERTO_ASTRO: String(PUERTO),
+        SUPABASE_LOCAL_TEST: '1',
+        SUPABASE_LOCAL_ADMIN_PRUEBA: '1',
+      },
       reuseExistingServer: false,
       timeout: 60_000,
     },

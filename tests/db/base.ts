@@ -25,7 +25,30 @@ const EMULACION_SUPABASE = /* sql */ `
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique);
+  -- Las columnas de más (contraseña, recuperación, sesiones y refresh tokens) las usa el emulador de
+  -- Auth del Supabase local (scripts/supabase-local-auth.ts). anon y authenticated no las pueden leer.
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text unique,
+    encrypted_password text,
+    email_confirmed_at timestamptz,
+    last_sign_in_at timestamptz,
+    recovery_token text,
+    recovery_sent_at timestamptz,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  );
+  create table auth.sessions (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    created_at timestamptz not null default now()
+  );
+  create table auth.refresh_tokens (
+    token_hash text primary key,
+    session_id uuid not null references auth.sessions (id) on delete cascade,
+    revocado_at timestamptz,
+    created_at timestamptz not null default now()
+  );
 
   create function auth.uid() returns uuid language sql stable as $$
     select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid

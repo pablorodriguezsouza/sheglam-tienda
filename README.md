@@ -2,7 +2,7 @@
 
 Tienda de ropa deportiva (Uruguay). Astro 7 (SSR en Cloudflare Workers) + islas React + Supabase + Mercado Pago.
 
-> **Estado:** Fase 3 de 8 (carrito y checkout con transferencia y efectivo, reserva de stock). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
+> **Estado:** Fase 5 de 8 (5a: acceso al panel de la admin; antes: catálogo, checkout con transferencia/efectivo y Mercado Pago). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
 > El README completo (deploy, Mercado Pago, backups) se termina en la fase 8.
 
 ## Requisitos
@@ -27,11 +27,7 @@ Para aplicarlas a un proyecto de Supabase: SQL Editor → pegar cada migración 
 
 > **Deploy de la fase 3: la migración [`20261116000001_pedidos.sql`](supabase/migrations/20261116000001_pedidos.sql) y el código van JUNTOS** (o primero la migración con el sitio en mantenimiento, y enseguida el deploy del Worker). La migración renombra `settings.horas_reserva_transferencia` → `horas_reserva_transferencia_inicial` y **cambia la forma de `obtener_config_publica()`** (y por lo tanto de `catalogo_publico().config`, que la incluye): saca `horas_reserva_transferencia` y agrega `horas_reserva_transferencia_inicial`, `horas_reserva_con_comprobante` y `horas_reserva_efectivo`. El Worker valida esa respuesta con Zod (`ConfigPublicaSchema`): el código viejo con la base nueva (o al revés) no puede leer el catálogo y la tienda deja de mostrar productos. Como todavía no hay nada desplegado, no hay alias de compatibilidad. Después del deploy: `npm run datos-demo` si cambió el catálogo y revisar `select public.estado_cron()`.
 
-Crear la primera administradora:
-
-```bash
-npm run create-admin -- admin@sheglam.uy
-```
+Crear la primera administradora: ver [Panel de administración](#panel-de-administración-admin).
 
 ### Sin Supabase (modo demo)
 
@@ -147,15 +143,50 @@ Además de los límites de la aplicación, conviene cortar los abusos antes de q
 ### Supabase local (sin Docker)
 
 ```bash
-npm run supabase-local   # PGlite + migraciones + seed en http://127.0.0.1:54321 (solo RPC y storage)
+npm run supabase-local   # PGlite + migraciones + seed en http://127.0.0.1:54321 (RPC, storage y lo mínimo de Auth)
 ```
+
+Emula también lo mínimo de **Supabase Auth** que usa el panel ([`scripts/supabase-local-auth.ts`](scripts/supabase-local-auth.ts)): login con contraseña, refresh, `GET/PUT /auth/v1/user`, logout y recuperar contraseña (`/recover` no manda nada; `/verify` con `token_hash`), con JWT HS256 firmados con una clave local al azar y contraseñas con scrypt en `auth.users` del PGlite. Un `Authorization: Bearer <JWT de usuaria>` en RPC y Storage corre como `authenticated` con su `sub` (las políticas de storage se evalúan en PGlite); un JWT inválido o vencido → 401. Con `SUPABASE_LOCAL_ADMIN_PRUEBA=1` crea la admin de prueba (lo hacen `dev:local` y Playwright).
 
 Para usarlo con `npm run dev`, en `.env`: `PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`, `PUBLIC_SUPABASE_ANON_KEY=local-anon-key`, `SUPABASE_SERVICE_ROLE_KEY=local-service-key`. Los tests e2e lo levantan solos. **Es solo para desarrollo**:
 
-- Los endpoints `/__test/*` (reset y SQL **como superusuario**) existen solo con `SUPABASE_LOCAL_TEST=1` (Playwright lo pone). Exigen `content-type: application/json`, igual que `/rest/v1/rpc`, para que otra página abierta en el navegador no los pueda llamar sin un preflight de CORS.
+- Los endpoints `/__test/*` (reset, SQL **como superusuario**, crear usuarias de Auth y ver los links de recuperación) existen solo con `SUPABASE_LOCAL_TEST=1` (Playwright lo pone). Exigen `content-type: application/json`, igual que `/rest/v1/rpc`, para que otra página abierta en el navegador no los pueda llamar sin un preflight de CORS.
 - CORS solo para el sitio local (`http://localhost:4321` y `http://127.0.0.1:4321`; otro puerto con `PUERTO_ASTRO=…`). Cualquier otro `Origin` recibe 403.
 - Escucha solo en loopback (`HOST` = `127.0.0.1`, `::1` o `localhost`) y rechaza pedidos con un `Host` que no sea loopback (DNS rebinding). Para exponerlo en la red: `SUPABASE_LOCAL_PERMITIR_RED=1` (no lo hagas con `/__test/*` habilitado).
 - `npm run test:e2e` levanta siempre su propio Supabase local y su propio `astro dev` (`reuseExistingServer: false`): si ya tenés `npm run dev` o `npm run supabase-local` corriendo en 4321 / 54321, cerralos antes (si no, Playwright avisa que el puerto está ocupado en lugar de correr contra otra base).
+
+## Panel de administración (`/admin`)
+
+Fase 5a: acceso, layout y resumen (productos, pedidos y configuración llegan en 5b/5c/5d; por ahora sus páginas dicen *Próximamente*). Arquitectura: [`docs/admin-arquitectura.md`](docs/admin-arquitectura.md).
+
+**Crear la admin real** (una vez, desde una máquina de confianza: usa la service role):
+
+```bash
+npm run create-admin -- email-de-la-duena@dominio.com   # pide la contraseña por consola (mínimo 12 caracteres)
+```
+
+Crea la usuaria en Supabase Auth (confirmada) y le pone `profiles.rol = 'admin'` (si ya existía, solo le asigna el rol). No hay registro público: en Supabase → Authentication → Sign In / Providers, **desactivá "Allow new users to sign up"**.
+
+**Entrar**: `https://<dominio>/admin` → si no hay sesión, `/admin/login` (email + contraseña). La sesión queda guardada (cookies HttpOnly, se renueva sola); **Cerrar sesión** está en el menú lateral (computadora) o en *Más* (celular) y cierra solo ese dispositivo.
+
+**Recuperar la contraseña**: *¿Olvidaste tu contraseña?* → `/admin/recuperar` → Supabase manda un email con un link a `/admin/recuperar/nueva`, donde se elige la nueva (12+ caracteres); al guardarla se entra al panel y se cierran las sesiones de los otros dispositivos. El link vence a la hora y sirve una vez. Configuración en Supabase (fase 8):
+
+- Authentication → URL Configuration: **Site URL** = `https://<dominio>` (y en *Redirect URLs*, `https://<dominio>/admin/recuperar/nueva`).
+- Authentication → Emails → **Reset Password**: el link tiene que ser
+  `{{ .SiteURL }}/admin/recuperar/nueva?token_hash={{ .TokenHash }}&type=recovery`
+  (el flujo de Supabase para SSR con `verifyOtp`; la página **no** canjea el token al abrirse, solo al guardar, así los antivirus del correo que abren los links no lo gastan).
+- SMTP propio (Resend) para los emails de Auth: el de Supabase manda muy pocos por hora.
+
+**Cómo está protegido**: `src/middleware.ts` verifica **en el servidor**, en cada request a `/admin/**` (salvo login, recuperar y salir) y `/api/admin/**`, la sesión contra Supabase Auth (`auth.getUser()`) y el rol con el RPC `admin_yo()`. Sin sesión → 303 a `/admin/login?volver=…` (solo rutas del panel: sin open redirect); con sesión sin rol → **404** en páginas y **403** en APIs. Las APIs exigen el mismo origen. Todo el panel sale con `Cache-Control: no-store` y `noindex`. Los datos se leen con funciones `admin_*` (`SECURITY DEFINER`, `search_path` vacío, `es_admin()` o 42501) llamadas **con el JWT de la admin**, no con la service role. El login, pedir el link y elegir la contraseña tienen rate limit por conexión (`LIMITES_IP.adminLogin` / `adminRecuperar` / `adminNuevaContrasena` en [`limites.ts`](src/lib/checkout/limites.ts)) y el login responde siempre *"Email o contraseña incorrectos"*.
+
+**En local** (`npm run dev:local`, y también en los tests e2e) el Supabase local crea una **admin de PRUEBA, solo local** (no existe en ningún Supabase real ni es la cuenta de nadie):
+
+| | |
+|---|---|
+| Email | `admin@sheglam.test` |
+| Contraseña | `prueba-local-sheglam` |
+
+Entrá en `http://localhost:4321/admin`. El "email" de recuperación no se manda: el link aparece en la consola de `dev:local`. `create-admin` no funciona contra el Supabase local (no emula `/auth/v1/admin`): no hace falta.
 
 ## Mercado Pago (tarjeta)
 
@@ -194,7 +225,7 @@ Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`)
 | Comando | Qué corre |
 |---|---|
 | `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
-| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta). Antes: los puertos 4321, 54321 y 54329 libres |
+| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; acceso al panel de la admin). Antes: los puertos 4321, 54321 y 54329 libres |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
 
 ## Marca

@@ -1,0 +1,164 @@
+---
+/**
+ * Layout del panel de la admin. Mobile-first: una columna, botones de 44 px o más, navegación inferior en el
+ * celular (Resumen · Pedidos · Productos · Más) y lateral en desktop. Con la marca, pero sobrio.
+ * `navegacion={false}` para el login y la recuperación de contraseña (sin sesión).
+ * Siempre noindex (y el middleware manda X-Robots-Tag y Cache-Control: no-store en todo /admin).
+ */
+import '@fontsource/pacifico/400.css';
+import '@fontsource/playfair-display/700-italic.css';
+import '@fontsource-variable/dm-sans/index.css';
+import '../styles/global.css';
+import Logo from '../components/ui/Logo.astro';
+import Icono from '../components/ui/Icono.astro';
+import Toasts from '../components/admin/Toasts.astro';
+import { brand } from '../config/brand';
+import { avisoDe, type Aviso } from '../lib/admin/formularios';
+
+export type SeccionAdmin = 'resumen' | 'pedidos' | 'productos' | 'mas' | 'contenido' | 'configuracion';
+
+interface Props {
+  titulo: string;
+  seccion?: SeccionAdmin;
+  navegacion?: boolean;
+  /** Aviso a mostrar como toast (si no, el de ?aviso=<código conocido>). */
+  aviso?: Aviso | undefined;
+  /** Texto chico arriba del título. */
+  bajada?: string | undefined;
+}
+
+const { titulo, seccion, navegacion = true, bajada } = Astro.props;
+const aviso = Astro.props.aviso ?? avisoDe(Astro.url.searchParams.get('aviso'));
+const email = Astro.locals.admin?.email;
+
+const principales = [
+  { id: 'resumen', href: '/admin', texto: 'Resumen', icono: 'inicio' },
+  { id: 'pedidos', href: '/admin/pedidos', texto: 'Pedidos', icono: 'pedidos' },
+  { id: 'productos', href: '/admin/productos', texto: 'Productos', icono: 'productos' },
+] as const;
+const secundarias = [
+  { id: 'contenido', href: '/admin/contenido', texto: 'Contenido', icono: 'imagen' },
+  { id: 'configuracion', href: '/admin/configuracion', texto: 'Configuración', icono: 'ajustes' },
+] as const;
+const enMas = seccion === 'mas' || seccion === 'contenido' || seccion === 'configuracion';
+---
+<!doctype html>
+<html lang="es-UY">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${titulo} · Panel ${brand.nombre}`}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="same-origin" />
+    <meta name="theme-color" content={brand.colores.chocolate} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="min-h-dvh bg-cream-claro">
+    <a
+      href="#contenido"
+      class="solo-lectores focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-chocolate focus:px-4 focus:py-2 focus:text-cream"
+    >
+      Saltar al contenido
+    </a>
+    {
+      navegacion ? (
+        <div class="md:flex">
+          <aside class="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:bg-chocolate md:text-cream">
+            <a href="/admin" class="flex items-center gap-3 px-6 py-6">
+              <Logo tamano={44} />
+              <span class="font-serif text-lg italic">Panel</span>
+            </a>
+            <nav aria-label="Secciones del panel" class="flex-1 px-3">
+              <ul class="space-y-1">
+                {[...principales, ...secundarias].map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      aria-current={seccion === item.id ? 'page' : undefined}
+                      class:list={[
+                        'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 font-medium hover:bg-chocolate-claro',
+                        seccion === item.id && 'bg-chocolate-claro',
+                      ]}
+                    >
+                      <Icono nombre={item.icono} tamano={20} />
+                      {item.texto}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div class="space-y-1 border-t border-chocolate-claro px-3 py-4">
+              {email && <p class="truncate px-3 pb-2 text-sm text-sand">{email}</p>}
+              <a href="/" class="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 hover:bg-chocolate-claro">
+                <Icono nombre="tienda" tamano={20} />
+                Ver la tienda
+              </a>
+              <form method="post" action="/admin/salir">
+                <button type="submit" class="flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-chocolate-claro">
+                  <Icono nombre="salir" tamano={20} />
+                  Cerrar sesión
+                </button>
+              </form>
+            </div>
+          </aside>
+
+          <div class="min-w-0 flex-1 pb-24 md:pb-0">
+            <header class="sticky top-0 z-30 flex h-14 items-center gap-3 bg-chocolate px-4 text-cream md:hidden">
+              <a href="/admin" class="flex items-center gap-2">
+                <Logo tamano={36} />
+                <span class="font-serif italic">Panel</span>
+              </a>
+            </header>
+            <main id="contenido" class="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">
+              {bajada && <p class="text-sm font-medium text-gris">{bajada}</p>}
+              <h1 class="text-3xl md:text-4xl">{titulo}</h1>
+              <div class="mt-6">
+                <slot />
+              </div>
+            </main>
+          </div>
+
+          <nav
+            aria-label="Secciones"
+            class="fixed inset-x-0 bottom-0 z-40 border-t border-sand bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+          >
+            <ul class="grid grid-cols-4">
+              {[...principales, { id: 'mas', href: '/admin/mas', texto: 'Más', icono: 'mas' } as const].map((item) => {
+                const activo = item.id === 'mas' ? enMas : seccion === item.id;
+                return (
+                  <li>
+                    <a
+                      href={item.href}
+                      aria-current={activo ? 'page' : undefined}
+                      class:list={[
+                        'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs font-medium',
+                        activo ? 'bg-cream font-semibold text-chocolate' : 'text-gris',
+                      ]}
+                    >
+                      <Icono nombre={item.icono} tamano={22} />
+                      {item.texto}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
+      ) : (
+        <main id="contenido" class="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
+          <div class="mb-6 flex flex-col items-center gap-2 text-center">
+            <Logo tamano={72} />
+            <p class="text-sm font-medium text-gris">Panel de {brand.nombre}</p>
+          </div>
+          <div class="rounded-lg bg-white p-6 shadow-suave">
+            <h1 class="text-2xl">{titulo}</h1>
+            <div class="mt-4">
+              <slot />
+            </div>
+          </div>
+        </main>
+      )
+    }
+    <Toasts inicial={aviso} />
+  </body>
+</html>

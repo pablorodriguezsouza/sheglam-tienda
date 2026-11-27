@@ -1,5 +1,6 @@
 /** Antes de cada corrida: base limpia (migraciones + seed) en el Supabase local. */
-import { SUPABASE_LOCAL } from './datos';
+import { ADMIN_PRUEBA } from '../../scripts/supabase-local-auth';
+import { SUPABASE_LOCAL, sqlLocal } from './datos';
 
 export default async function preparar() {
   // /__test/* exige content-type: application/json (y SUPABASE_LOCAL_TEST=1 en el servidor).
@@ -9,4 +10,10 @@ export default async function preparar() {
     body: '{}',
   });
   if (!r.ok) throw new Error(`No se pudo resetear la base local: ${r.status}`);
+  // La admin de PRUEBA (solo local) la crea el Supabase local al arrancar (SUPABASE_LOCAL_ADMIN_PRUEBA=1 en
+  // playwright.config.ts) y sobrevive al reset.
+  const admins = await sqlLocal(
+    `select 1 from auth.users u join public.profiles p on p.id = u.id where u.email = '${ADMIN_PRUEBA.email}' and p.rol = 'admin'`,
+  );
+  if (admins.length !== 1) throw new Error('Falta la admin de prueba en el Supabase local (SUPABASE_LOCAL_ADMIN_PRUEBA=1)');
 }

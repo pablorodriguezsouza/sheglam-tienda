@@ -6,6 +6,9 @@
  *   npm run dev:local
  *
  * Los datos son los de ejemplo y se pierden al cortar (Ctrl+C). Solo para desarrollo.
+ * Crea además la admin de PRUEBA del panel (/admin): las credenciales, solo locales, están en el README
+ * (sección Panel de administración) y en scripts/supabase-local-auth.ts (ADMIN_PRUEBA). Los links de
+ * "Olvidé mi contraseña" no se mandan: se muestran en esta consola.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 
@@ -42,7 +45,10 @@ async function esperarSupabase(intentos = 60) {
   throw new Error('El Supabase local no arrancó a tiempo');
 }
 
-lanzar('supabase-local', ['tsx', 'scripts/supabase-local.ts'], { PUERTO: PUERTO_SUPABASE });
+lanzar('supabase-local', ['tsx', 'scripts/supabase-local.ts'], {
+  PUERTO: PUERTO_SUPABASE,
+  SUPABASE_LOCAL_ADMIN_PRUEBA: '1',
+});
 await esperarSupabase();
 lanzar('astro', ['astro', 'dev', '--port', PUERTO_TIENDA], {
   PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PUERTO_SUPABASE}`,

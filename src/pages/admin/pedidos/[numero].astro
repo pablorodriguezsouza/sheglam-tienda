@@ -1,0 +1,13 @@
+---
+// Fase 5c: detalle del pedido (cambiar estado, marcar pagado, comprobantes, WhatsApp, remito).
+// El link ya lo usan el resumen y los emails de aviso a la admin (src/lib/pedidos/avisos.ts).
+import Admin from '../../../layouts/Admin.astro';
+import Proximamente from '../../../components/admin/Proximamente.astro';
+import { formatearNumeroPedido, parsearNumeroPedido } from '../../../lib/formato/numeroPedido';
+
+const numero = parsearNumeroPedido(Astro.params['numero'] ?? '');
+if (numero === null) return Astro.rewrite('/404');
+---
+<Admin titulo={`Pedido ${formatearNumeroPedido(numero)}`} seccion="pedidos">
+  <Proximamente descripcion="Acá vas a ver el detalle del pedido, sus comprobantes y su historial, y cambiarle el estado." />
+</Admin>

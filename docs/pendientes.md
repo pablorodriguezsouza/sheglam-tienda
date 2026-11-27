@@ -117,3 +117,9 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 - **Imágenes huérfanas**: una imagen subida en un formulario que nunca se guarda queda en Storage (igual que las fotos de productos). Limpieza posible en la fase 8: listar `contenido/` y borrar lo que no esté en ninguna tabla y tenga más de un día.
 - **Varias pestañas**: el contenido lo guarda el último que guarda (una sola admin); la configuración sí detecta otra pestaña (versión) y pide recargar.
 - **Validación de imágenes por cabecera** (no se decodifican), igual que en la 5b.
+
+## Fase 5 — revisión de seguridad del panel completo (2026-11-27)
+Sin hallazgos de severidad media o mayor. Pendientes:
+- **(baja) Orden de bloqueo:** `admin_guardar_producto` y `admin_borrar_variante` bloquean primero el producto y después las variantes; `crear_pedido` y `marcar_pagado` lo hacen al revés. Si coinciden en el mismo instante sobre el mismo producto, Postgres aborta una con deadlock (40P01): transitorio, sin datos inconsistentes (la clienta reintenta, MP reintenta, la admin vuelve a guardar). Arreglo: bloquear primero `product_variants where product_id = … order by id for update` y después el producto.
+- **(nota) `admin_borrar_contenido`** evalúa `admin_contenido_item(...)` en el DECLARE antes de `es_admin()`: no filtra nada (la excepción 42501 sale igual), pero conviene mover el chequeo al inicio para mantener el invariante.
+- **Fase 8:** en el dashboard de Supabase, verificar que los rate limits de Auth estén activos y el **signup público apagado** (el rate limit de `/admin/login` no cubre llamadas directas a `/auth/v1/token` con la anon key; la defensa real es la de Supabase Auth + contraseña de 12+ caracteres).

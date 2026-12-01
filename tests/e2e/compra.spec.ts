@@ -71,6 +71,7 @@ test.beforeEach(async ({ page, context }) => {
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
+    localStorage.setItem('sg-aviso-privacidad', 'visto'); // el aviso de privacidad no tapa las barras fijas
   });
 });
 

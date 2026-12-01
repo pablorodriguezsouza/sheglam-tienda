@@ -1,12 +1,49 @@
 ---
-// En la fase 2 se suman productos sugeridos.
 import Tienda from '../layouts/Tienda.astro';
+import Icono from '../components/ui/Icono.astro';
+import TarjetaProducto from '../components/producto/TarjetaProducto.astro';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { estaAgotado, ordenar } from '../lib/catalogo/consultas';
+import type { Catalogo } from '../lib/catalogo/tipos';
+
+Astro.response.status = 404;
+
+// Sugeridos: 4 destacados con stock. Si el catálogo no carga, la 404 sale igual (sin sugeridos).
+const catalogo: Catalogo | null = await obtenerCatalogo().catch((error: unknown) => {
+  console.error(`404: no se pudo cargar el catálogo (${error instanceof Error ? error.message : 'error'})`);
+  return null;
+});
+const sugeridos = catalogo ? ordenar(catalogo.productos.filter((p) => !estaAgotado(p)), 'destacados').slice(0, 4) : [];
 ---
 <Tienda titulo="Página no encontrada" noIndexar>
-  <section class="contenedor py-24 text-center">
+  <section class="contenedor py-16 text-center md:py-20">
     <p class="font-script text-3xl text-chocolate-claro">Ups…</p>
     <h1 class="mt-2 text-4xl">No encontramos esta página</h1>
-    <p class="mx-auto mt-4 max-w-md">Puede que el producto ya no esté o que el link tenga un error. Mirá lo nuevo 🤎</p>
-    <a href="/" class="btn btn-primario mt-8">Volver al inicio</a>
+    <p class="mx-auto mt-4 max-w-md">Puede que el producto ya no esté o que el link tenga un error. Buscá lo que querías o mirá lo nuevo 🤎</p>
+    <form method="get" action="/buscar" role="search" class="mx-auto mt-8 flex max-w-md gap-2">
+      <label for="busqueda-404" class="solo-lectores">Buscar productos</label>
+      <input
+        id="busqueda-404"
+        type="search"
+        name="q"
+        placeholder="Calza, top, bordó…"
+        maxlength="80"
+        autocomplete="off"
+        class="min-h-12 min-w-0 flex-1 rounded-md border border-sand px-4"
+      />
+      <button type="submit" class="btn btn-primario"><Icono nombre="buscar" /><span class="solo-lectores sm:not-sr-only">Buscar</span></button>
+    </form>
+    <a href="/" class="btn btn-secundario mt-6">Volver al inicio</a>
   </section>
+
+  {sugeridos.length > 0 && catalogo && (
+    <section aria-labelledby="titulo-sugeridos" class="contenedor pb-8">
+      <h2 id="titulo-sugeridos" class="mb-6 text-center text-3xl">Te pueden gustar</h2>
+      <ul class="grid grid-cols-2 gap-4 lg:grid-cols-4" data-sugeridos>
+        {sugeridos.map((p) => (
+          <li><TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 1024px) 23vw, 46vw" /></li>
+        ))}
+      </ul>
+    </section>
+  )}
 </Tienda>

@@ -1,0 +1,78 @@
+---
+/**
+ * Páginas de contenido y legales: el texto está en src/content/paginas/<slug>.md (frontmatter con
+ * titulo y descripcion). Los {{valores}} salen de settings en vivo (src/lib/paginas.ts).
+ */
+import Tienda from '../layouts/Tienda.astro';
+import Icono from '../components/ui/Icono.astro';
+import { site } from '../config/site';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { urlWhatsAppTienda } from '../lib/catalogo/whatsapp-tienda';
+import { markdownAHtml } from '../lib/markdown';
+import { faqAHtml, interpolar, parsearPagina, valoresTienda } from '../lib/paginas';
+
+const archivos = import.meta.glob<string>('../content/paginas/*.md', { query: '?raw', import: 'default', eager: true });
+const slug = Astro.params.pagina ?? '';
+const raw = Object.entries(archivos).find(([ruta]) => ruta.endsWith(`/${slug}.md`))?.[1];
+if (!raw || !/^[a-z0-9-]+$/.test(slug)) return Astro.rewrite('/404');
+
+const pagina = parsearPagina(raw);
+const catalogo = await obtenerCatalogo();
+const whatsapp = slug === 'contacto' ? await urlWhatsAppTienda('¡Hola! Tengo una consulta 🤎') : null;
+const md = interpolar(pagina.cuerpo, {
+  ...valoresTienda(catalogo.config),
+  email: site.email,
+  instagram: `[@sheglam.uy](${site.instagram})`,
+  horario: site.horarioAtencion,
+});
+const html = pagina.acordeon ? faqAHtml(md) : markdownAHtml(md);
+---
+<Tienda titulo={pagina.titulo} descripcion={pagina.descripcion}>
+  <article class="contenedor max-w-3xl py-8 md:py-12">
+    <h1 class="text-4xl md:text-5xl">{pagina.titulo}</h1>
+    {pagina.borradorLegal && (
+      <p role="note" class="mt-6 rounded-md border-2 border-blush-ink bg-cream-claro p-4 font-semibold text-chocolate">
+        Borrador — revisar con un profesional antes de publicar.
+      </p>
+    )}
+    {slug === 'contacto' && whatsapp && (
+      <a href={whatsapp} class="btn btn-primario mt-6" rel="noopener" target="_blank">
+        <Icono nombre="whatsapp" />
+        Chateá con nosotras por WhatsApp
+        <span class="solo-lectores">(abre en una pestaña nueva)</span>
+      </a>
+    )}
+    <div class="contenido-pagina mt-6" set:html={html} />
+  </article>
+</Tienda>
+
+<style>
+  .contenido-pagina :global(h2) { margin-top: 2.25rem; margin-bottom: 0.75rem; font-size: 1.6rem; scroll-margin-top: 7rem; }
+  .contenido-pagina :global(h3) { margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 1.25rem; scroll-margin-top: 7rem; }
+  .contenido-pagina :global(p) { margin-block: 0.85rem; line-height: 1.65; }
+  .contenido-pagina :global(ul) { margin-block: 0.85rem; padding-left: 1.25rem; list-style: disc; line-height: 1.65; }
+  .contenido-pagina :global(li + li) { margin-top: 0.35rem; }
+  .contenido-pagina :global(a) { text-decoration: underline; text-underline-offset: 2px; color: var(--color-chocolate); font-weight: 600; }
+  .contenido-pagina :global(details) { border-bottom: 1px solid var(--color-sand); scroll-margin-top: 7rem; }
+  .contenido-pagina :global(summary) {
+    cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 1rem;
+    padding-block: 1rem; min-height: 3rem; font-weight: 600;
+  }
+  .contenido-pagina :global(summary::-webkit-details-marker) { display: none; }
+  .contenido-pagina :global(summary::after) { content: '+'; font-size: 1.4rem; line-height: 1; transition: transform var(--duracion-normal); }
+  .contenido-pagina :global(details[open] > summary::after) { transform: rotate(45deg); }
+  .contenido-pagina :global(summary:focus-visible) { outline: 2px solid var(--color-chocolate); outline-offset: 2px; }
+  .contenido-pagina :global(.respuesta) { padding-bottom: 1rem; }
+  .contenido-pagina :global(.respuesta > :first-child) { margin-top: 0; }
+</style>
+
+<script>
+  // Un link a una pregunta (#como-sigo-mi-pedido) la abre.
+  function abrirDesdeHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const destino = id ? document.getElementById(id) : null;
+    if (destino instanceof HTMLDetailsElement) destino.open = true;
+  }
+  abrirDesdeHash();
+  window.addEventListener('hashchange', abrirDesdeHash);
+</script>

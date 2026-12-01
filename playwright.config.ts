@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** Igual que CLAVE_AVISO en src/lib/consentimiento.ts. */
+const AVISO_PRIVACIDAD = 'sg-aviso-privacidad';
+
 const PUERTO = 4321;
 const PUERTO_SUPABASE = 54321;
 /** "Mercado Pago falso" (tests/mp/mp-falso.ts): ningún test usa el Mercado Pago real ni el MP_ACCESS_TOKEN del .env. */
@@ -42,6 +45,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PUERTO}`,
     trace: 'retain-on-failure',
     locale: 'es-UY',
+    // El aviso de privacidad (fijo abajo) ya cerrado: no tapa barras ni botones en los demás tests.
+    // tests/e2e/paginas.spec.ts lo prueba con un navegador limpio.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PUERTO}`, localStorage: [{ name: AVISO_PRIVACIDAD, value: 'visto' }] }] },
   },
   projects: [
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: CONFIG_GLOBAL },

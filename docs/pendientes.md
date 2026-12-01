@@ -123,3 +123,28 @@ Sin hallazgos de severidad media o mayor. Pendientes:
 - **(baja) Orden de bloqueo:** `admin_guardar_producto` y `admin_borrar_variante` bloquean primero el producto y después las variantes; `crear_pedido` y `marcar_pagado` lo hacen al revés. Si coinciden en el mismo instante sobre el mismo producto, Postgres aborta una con deadlock (40P01): transitorio, sin datos inconsistentes (la clienta reintenta, MP reintenta, la admin vuelve a guardar). Arreglo: bloquear primero `product_variants where product_id = … order by id for update` y después el producto.
 - **(nota) `admin_borrar_contenido`** evalúa `admin_contenido_item(...)` en el DECLARE antes de `es_admin()`: no filtra nada (la excepción 42501 sale igual), pero conviene mover el chequeo al inicio para mantener el invariante.
 - **Fase 8:** en el dashboard de Supabase, verificar que los rate limits de Auth estén activos y el **signup público apagado** (el rate limit de `/admin/login` no cubre llamadas directas a `/auth/v1/token` con la anon key; la defensa real es la de Supabase Auth + contraseña de 12+ caracteres).
+
+## Fase 6a — páginas de contenido y legales
+
+Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda). Lo que falta se ve en la página como `[COMPLETAR: …]` / `[VERIFICAR: …]`.
+
+### Revisar con un profesional antes de publicar
+- **Cambios y devoluciones, Términos y condiciones y Privacidad son BORRADORES** (cada uno lo avisa arriba). Revisar todo el texto con un abogado/a o escribano/a, en particular:
+  - Ley 17.250: plazo y cómputo del derecho de arrepentimiento (art. 16, se escribió "5 días hábiles desde la compra o la entrega, a elección"), estado exigible del producto, quién paga la devolución, plazo de reintegro y si incluye el envío; plazos para reclamar defectos y garantía; nombre y canal vigente del Área de Defensa del Consumidor.
+  - Precios "en pesos con impuestos incluidos": redacción según el régimen tributario de la empresa (IVA / monotributo / otro).
+  - Ley 18.331: plazos de respuesta y gratuidad de los derechos de acceso, rectificación, actualización, inclusión y supresión (arts. 14 y 15); transferencias internacionales (Supabase, Cloudflare, Resend, Mercado Pago); plazos de conservación (normas contables y tributarias).
+  - Condiciones generales de cupones y promociones; jurisdicción.
+- **Inscripción de la base de datos ante la URCDP** (pendiente del responsable) y número de inscripción en Privacidad.
+
+### Datos de la marca a completar
+- Razón social o nombre de la titular, **RUT** y domicilio legal (Términos y Privacidad).
+- Email de atención real (`site.email` en `src/config/site.ts`, hoy `hola@sheglam.uy` de ejemplo) y horario de atención (`site.horarioAtencion`).
+- Dirección y horarios de retiro en Salinas: se cargan en el panel → Configuración (`settings.envios.retiro_salinas`); mientras digan "A confirmar" la página muestra `[COMPLETAR]`.
+- Cambios: plazo para pedir un cambio, saldo a favor o devolución sin stock, quién paga el envío del cambio y prendas sin cambio por higiene (verificar que no limiten el arrepentimiento).
+- Envíos: plazo habitual de preparación y despacho.
+- Privacidad: plazos de conservación definidos. Términos y Privacidad: fecha de "última actualización" al publicar.
+- Sobre nosotras: la historia real de la marca y algún detalle personal o de la comunidad.
+
+### Para fases siguientes
+- **Fase 7:** si se activan Meta Pixel o GA4, poner `PEDIR_CONSENTIMIENTO = true` (`src/lib/consentimiento.ts`), cargar esas herramientas solo con `consentimientoOtorgado()` y actualizar la sección de cookies de Privacidad. Cloudflare Web Analytics no usa cookies.
+- "Seguí tu pedido" (footer) lleva a la pregunta de la FAQ: no hay buscador de pedidos por número (el acceso es el link del email). Si se quiere uno, tiene que pedir un dato más que el número (email/teléfono) y rate limit.

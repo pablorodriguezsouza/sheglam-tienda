@@ -300,6 +300,16 @@ Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`)
 
 **Tests sin internet**: [`tests/mp/mp-falso.ts`](tests/mp/mp-falso.ts) imita la API de Orders y el checkout (Aprobar / Rechazar / Dejar pendiente, vuelve a las back URLs y manda el webhook firmado). Vitest lo inyecta como `fetch`; Playwright lo levanta en `http://127.0.0.1:54329` (`scripts/mp-falso.ts`) y le pasa a la tienda `MP_API_URL`, un token y un secreto de mentira. Ojo: en `astro dev` el adaptador de Cloudflare (wrangler) **pisa** las variables del proceso con las del `.env`; por eso Playwright corre con `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` (el `.env` no se carga en los e2e y **ningún test usa el `MP_ACCESS_TOKEN` real**). Para probar en local contra el MP falso: `npx tsx scripts/mp-falso.ts` y, en el `.env`, `MP_API_URL=http://127.0.0.1:54329` y `MP_ACCESS_TOKEN=TEST-mp-falso-token`.
 
+## Textos de la tienda (páginas de contenido y legales)
+
+Las páginas `/sobre-nosotras`, `/contacto`, `/envios`, `/preguntas-frecuentes`, `/cambios-y-devoluciones`, `/terminos-y-condiciones` y `/privacidad` se editan en **`src/content/paginas/<pagina>.md`** (un archivo por página; la ruta es `src/pages/[pagina].astro`). Un archivo nuevo es una página nueva.
+
+- **Frontmatter:** `titulo` (h1 y `<title>`) y `descripcion` (meta description, hasta ~160 caracteres). Opcionales: `acordeon: true` (cada `### ` es una pregunta desplegable, como en la FAQ) y `borrador_legal: true` (aviso "Borrador — revisar con un profesional antes de publicar" arriba).
+- **Markdown permitido:** el de `src/lib/markdown.ts` (títulos `## `/`### `, negrita, itálica, listas y links). El HTML se escapa siempre.
+- **Valores en vivo:** `{{envio_gratis}}`, `{{retiro_salinas}}`, `{{entrega_montevideo}}`, `{{agencia_interior}}`, `{{cuotas}}`, `{{descuento_transferencia}}`, `{{descuento_efectivo}}` y `{{reserva_*}}` salen de `settings` (panel → Configuración); `{{email}}`, `{{instagram}}` y `{{horario}}`, de `src/config/site.ts` (ver `src/lib/paginas.ts`). Una clave mal escrita hace fallar los tests.
+- **Datos que faltan:** van como `[COMPLETAR: …]` y las dudas legales como `[VERIFICAR: …]` (lista en `docs/pendientes.md`). Los legales son **borradores**: revisarlos con un profesional antes de publicar.
+- **Aviso de privacidad:** `src/components/layout/AvisoPrivacidad.astro` + `src/lib/consentimiento.ts`. Si en la fase 7 se activan Meta Pixel o GA4: `PEDIR_CONSENTIMIENTO = true` y cargarlos solo cuando `consentimientoOtorgado()` dé true.
+
 ## Tests
 
 | Comando | Qué corre |

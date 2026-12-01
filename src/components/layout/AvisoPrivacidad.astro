@@ -1,0 +1,54 @@
+---
+/**
+ * Aviso de privacidad discreto (src/lib/consentimiento.ts). Arranca oculto y el script lo muestra si
+ * este navegador todavía no lo cerró: sin JavaScript no aparece (y no bloquea nada).
+ */
+import { PEDIR_CONSENTIMIENTO } from '../../lib/consentimiento';
+
+interface Props {
+  /** Sube el aviso en páginas con barra fija abajo en mobile (igual que el botón de WhatsApp). */
+  arriba?: boolean;
+}
+const { arriba = false } = Astro.props;
+---
+<section
+  data-aviso-privacidad
+  hidden
+  aria-label="Aviso de privacidad"
+  class:list={[
+    'fixed left-4 right-20 z-30 max-w-sm rounded-md border border-sand bg-blanco p-4 text-sm text-chocolate shadow-suave sm:right-auto',
+    arriba ? 'bottom-24 lg:bottom-4' : 'bottom-4',
+  ]}
+>
+  <p>
+    Usamos almacenamiento local para que funcionen el carrito y tus favoritos. Más info en
+    <a href="/privacidad" class="font-semibold underline underline-offset-2">Privacidad</a>.
+  </p>
+  <div class="mt-3 flex flex-wrap gap-2">
+    {PEDIR_CONSENTIMIENTO ? (
+      <>
+        <button type="button" class="btn btn-primario min-h-10 px-4 py-1" data-aviso-respuesta="aceptado">Aceptar</button>
+        <button type="button" class="btn btn-secundario min-h-10 px-4 py-1" data-aviso-respuesta="rechazado">Rechazar</button>
+      </>
+    ) : (
+      <button type="button" class="btn btn-primario min-h-10 px-4 py-1" data-aviso-respuesta="visto">
+        Entendido<span class="solo-lectores">, cerrar el aviso de privacidad</span>
+      </button>
+    )}
+  </div>
+</section>
+
+<script>
+  import { almacenLocal, debeMostrarAviso, guardarEstadoAviso, leerEstadoAviso, type EstadoAviso } from '../../lib/consentimiento';
+
+  const aviso = document.querySelector<HTMLElement>('[data-aviso-privacidad]');
+  if (aviso && debeMostrarAviso(leerEstadoAviso(almacenLocal()))) {
+    aviso.hidden = false;
+    aviso.querySelectorAll<HTMLButtonElement>('[data-aviso-respuesta]').forEach((boton) => {
+      boton.addEventListener('click', () => {
+        guardarEstadoAviso(almacenLocal(), boton.dataset['avisoRespuesta'] as EstadoAviso);
+        aviso.hidden = true;
+      });
+    });
+  }
+</script>

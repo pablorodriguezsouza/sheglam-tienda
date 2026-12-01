@@ -126,17 +126,17 @@ De este secreto se derivan con HKDF (una clave por uso) el token de los links de
 
 #### Cloudflare Turnstile — obligatorio en producción
 
-El servidor verifica el token contra `siteverify` antes de tocar el stock (y después de buscar la clave de idempotencia, ver arriba); si falla, responde 400 `{ ok: false, error: 'turnstile', motivo }`. Si la solicitud **no trae token** (el navegador siempre manda uno), responde ese 400 enseguida, **antes** de consultar la idempotencia: sin token no se toca la base. Además de `success`, exige que `hostname` sea el host de la request y `action` sea `checkout` (la que pone el widget con `data-action`/`action`): un token resuelto en otro sitio o en otro widget no sirve. Antes de llamar a siteverify hay un contador barato **solo de la conexión individual** (`LIMITES_IP.turnstile`: 30 por /64, 40 por /32 cada 10 min → 429; un token basura no cuenta en la red, así diez IPs de un /24 no bloquean a todo el CGNAT) y un contador global de llamadas a siteverify que es **solo una alerta** (más de 120 por minuto, `MAX_SITEVERIFY_POR_MINUTO`: `ERROR` en el log y email a la admin, nunca un 429). Los niveles amplios del rate limit de checkout cuentan recién después de que el token verificó. El script de `challenges.cloudflare.com` se carga solo en `/checkout`.
+El servidor verifica el token contra `siteverify` antes de tocar el stock (y después de buscar la clave de idempotencia, ver arriba); si falla, responde 400 `{ ok: false, error: 'turnstile', motivo }`. Si la solicitud **no trae token** (el navegador siempre manda uno), responde ese 400 enseguida, **antes** de consultar la idempotencia: sin token no se toca la base. Además de `success`, exige que `hostname` sea el host de la request y `action` sea `checkout` (la que pone el widget con `data-action`/`action`): un token resuelto en otro sitio o en otro widget no sirve. Antes de llamar a siteverify hay un contador barato **solo de la conexión individual** (`LIMITES_IP.turnstile`: 30 por /64, 40 por /32 cada 10 min → 429; un token basura no cuenta en la red, así diez IPs de un /24 no bloquean a todo el CGNAT) y un contador global de llamadas a siteverify que es **solo una alerta** (más de 120 por minuto, `MAX_SITEVERIFY_POR_MINUTO`: `ERROR` en el log y email a la admin, nunca un 429). Los niveles amplios del rate limit de checkout cuentan recién después de que el token verificó. El script de `challenges.cloudflare.com` se carga en `/checkout`, en `/seguimiento` y al empezar a usar la newsletter o "Avisame" (fase 6b).
 
 - **Producción**: `PUBLIC_TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY` son obligatorias y **no pueden ser las de prueba de Cloudflare** (`1x…`, `2x…`, `3x…`: cuentan como si faltaran). Si falta alguna (o es de prueba), falla **cerrado**: `/api/checkout` responde 503 `{ ok: false, error: 'interno' }` y deja un error claro en el log en cada request; `/checkout` muestra "Estamos con un problema técnico, escribinos por WhatsApp".
 - **Cualquier entorno**: si está `TURNSTILE_SECRET_KEY`, el token se exige **siempre** (aunque falte la site key).
 - **Desarrollo y e2e**: sin las claves, no se pide nada. Con las de prueba (solo fuera de producción) no se comparan `hostname` ni `action`, porque Cloudflare responde valores ficticios.
 - Las dos se leen en **runtime** (variables del Worker, sin rebuild): la página lee la site key del servidor y la pasa por prop al componente. En [`astro.config.mjs`](astro.config.mjs) la site key figura como `access: 'secret'` aunque sea pública: en Astro 7 las variables `server`+`public` se incrustan en el bundle durante el build.
-- Claves en Cloudflare → Turnstile → Add widget; para probar en local, las de prueba de Cloudflare están en [`.env.example`](.env.example). Cuando se agregue la CSP (fase 7) hay que permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`.
+- Claves en Cloudflare → Turnstile → Add widget; para probar en local, las de prueba de Cloudflare están en [`.env.example`](.env.example). La CSP ya permite `https://challenges.cloudflare.com` en `script-src` y `frame-src` en todo el sitio ([Seguridad](#seguridad-csp-headers-y-límites-fase-7b)).
 
 #### Regla de rate limiting en el WAF de Cloudflare (recomendada)
 
-Además de los límites de la aplicación, conviene cortar los abusos antes de que lleguen al Worker: Cloudflare → Security → WAF → **Rate limiting rules** → regla para `http.request.method eq "POST" and http.request.uri.path in {"/api/checkout" "/api/cupones/validar"}`, contando por IP, por ejemplo **10 solicitudes por minuto** con acción *Block* (o *Managed Challenge*) durante 10 minutos (los cupones son el blanco de la fuerza bruta: no los dejes afuera). Opcional: una más laxa para `starts_with(http.request.uri.path, "/pedido/")` con método POST (comprobantes, cancelar, abrir links). No es código: se configura en el panel de Cloudflare.
+Además de los límites de la aplicación, conviene cortar los abusos antes de que lleguen al Worker. Las rutas, los umbrales y el inventario de los límites de la aplicación están en [Seguridad → Rate limiting](#rate-limiting-aplicación-y-waf). No es código: se configura en el panel de Cloudflare (fase 8).
 
 **Ante un ataque** (la alerta *"demasiadas verificaciones de Turnstile"*, muchos cupones fallidos o el presupuesto global de emails): Cloudflare → Security → Settings → **Under Attack Mode** (o *Security Level: I'm Under Attack!*). Cloudflare le muestra un desafío a cada visitante antes de llegar al Worker; las clientas reales lo pasan solas en unos segundos y los bots no. Es la respuesta operativa: la aplicación **no** corta el checkout de toda la tienda por un contador global (M2). Desactivalo cuando baje el tráfico (deja una espera extra en cada visita).
 
@@ -353,7 +353,7 @@ npm run lighthouse -- --corridas=3  # 3 corridas por página, se queda con la me
 npm run lighthouse -- --sin-build   # reusa el dist/ que dejó la corrida anterior
 ```
 
-[`scripts/lighthouse.ts`](scripts/lighthouse.ts) levanta el Supabase local (PGlite, puerto 54331), hace `astro build` apuntando a esa base, sirve el build con `astro preview` (workerd, el runtime de Cloudflare Workers; puerto 4331) y mide con el Chromium de Playwright, con la emulación **mobile** por defecto de Lighthouse (Moto G Power, 4G lenta simulada, CPU ×4), la home, `/categoria/calzas` y `/producto/calza-scrunch`. Muestra Performance, Accesibilidad, Buenas prácticas, SEO, LCP, CLS y TBT, y guarda los reportes (HTML para abrir en el navegador y JSON) en `.lighthouse/` (ignorado por git). Termina con error si alguna puntuación queda debajo de 90. Usa sus propios puertos: no choca con `npm run dev:local` ni con los e2e.
+[`scripts/lighthouse.ts`](scripts/lighthouse.ts) levanta el Supabase local (PGlite, puerto 54331), hace `astro build` apuntando a esa base, sirve el build con `astro preview` (workerd, el runtime de Cloudflare Workers; puerto 4331) y mide con el Chromium de Playwright, con la emulación **mobile** por defecto de Lighthouse (Moto G Power, 4G lenta simulada, CPU ×4), la home, `/categoria/calzas` y `/producto/calza-scrunch`. Muestra Performance, Accesibilidad, Buenas prácticas, SEO, LCP, CLS y TBT, y guarda los reportes (HTML para abrir en el navegador y JSON) en `.lighthouse/` (ignorado por git). Termina con error si alguna puntuación queda debajo de 90. Después de medir revisa la **CSP del build de producción** ([`scripts/csp-produccion.ts`](scripts/csp-produccion.ts)): recorre páginas de la tienda (y del panel, si el preview logra entrar: localmente no recibe los secrets del Worker y lo informa como aviso) y termina con error ante cualquier violación o un header de seguridad que falte (ver [Seguridad](#seguridad-csp-headers-y-límites-fase-7b)). Usa sus propios puertos: no choca con `npm run dev:local` ni con los e2e.
 
 **Los números locales son orientativos.** En local no hay CDN ni compresión (Lighthouse avisa del HTML sin comprimir; en Cloudflare sale con Brotli/gzip), la base corre en la misma máquina y el catálogo demo usa **placeholders SVG** livianos (Chrome no los toma como LCP: localmente el LCP es texto; con fotos reales, el LCP de la ficha es la primera foto, que va con `fetchpriority="high"`). En producción medir con [PageSpeed Insights](https://pagespeed.web.dev/) sobre el dominio (suma datos reales de Chrome).
 
@@ -395,16 +395,107 @@ npm run lighthouse -- --sin-build   # reusa el dist/ que dejó la corrida anteri
 - Se leen en **runtime** (variables del Worker: `npx wrangler secret put PUBLIC_CF_ANALYTICS_TOKEN`, o en el panel de Cloudflare), sin rebuild. Un valor con formato inválido se ignora (y se avisa en el log).
 - **Cloudflare Web Analytics:** Cloudflare → Analytics & Logs → Web Analytics → *Add a site* → copiar el `token` del snippet. Con la variable cargada, el layout de la tienda agrega el beacon (en el panel no).
 - **Eventos de e-commerce** ([`src/lib/analitica.ts`](src/lib/analitica.ts)): `ver_producto` (ficha), `agregar_al_carrito` (ficha, conjuntos y looks), `iniciar_checkout` (al entrar al checkout con prendas) y `compra` (confirmación del pedido: transferencia y efectivo al crearlo, Mercado Pago ya pagado; y resultado del pago aprobado; una vez por pedido). Llevan ids, nombres de producto, cantidades y montos en UYU: **nunca datos personales**. Se traducen a los eventos estándar de Meta (`ViewContent`, `AddToCart`, `InitiateCheckout`, `Purchase`) y de GA4 (`view_item`, `add_to_cart`, `begin_checkout`, `purchase`). Hoy no se envían a ningún lado: solo se emiten dentro de la página (`CustomEvent('sheglam:analitica')`).
-- **Activar Meta Pixel o GA4 cambia la política de privacidad.** Con alguna de las dos variables, el aviso de privacidad pasa solo a pedir consentimiento ("Aceptar" / "Rechazar", y vuelve a aparecerle a quien solo lo había cerrado), y esas herramientas se cargan únicamente después de "Aceptar". **Antes de activarlas:** actualizar la sección *Cookies* de [`privacidad.md`](src/content/paginas/privacidad.md) (qué herramientas, qué datos, para qué, transferencia de datos a Meta/Google fuera de Uruguay, cómo retirar el consentimiento) y revisarla con el profesional; sumar sus dominios a la CSP (fase 7b) y ver los pendientes en `docs/pendientes.md`.
+- **Activar Meta Pixel o GA4 cambia la política de privacidad.** Con alguna de las dos variables, el aviso de privacidad pasa solo a pedir consentimiento ("Aceptar" / "Rechazar", y vuelve a aparecerle a quien solo lo había cerrado), y esas herramientas se cargan únicamente después de "Aceptar". **Antes de activarlas:** actualizar la sección *Cookies* de [`privacidad.md`](src/content/paginas/privacidad.md) (qué herramientas, qué datos, para qué, transferencia de datos a Meta/Google fuera de Uruguay, cómo retirar el consentimiento) y revisarla con el profesional, y ver los pendientes en `docs/pendientes.md`. La CSP suma sola sus dominios cuando la variable está cargada ([Seguridad](#seguridad-csp-headers-y-límites-fase-7b)).
+
+## Seguridad: CSP, headers y límites (fase 7b)
+
+### Content Security Policy
+
+Todas las fuentes están en **un solo lugar**: [`src/lib/seguridad/csp.ts`](src/lib/seguridad/csp.ts). Cómo se arma:
+
+- **Producción** (`astro build`): Astro manda el header `Content-Security-Policy` de cada página (`security.csp` en [`astro.config.mjs`](astro.config.mjs)) con los **hashes** de todo lo que mete en línea (islas, estilos chicos como las `@font-face`) y de nuestros dos en línea: el script del aviso de privacidad (sus 2 variantes) y su `<noscript><style>`. El middleware le suma lo que depende de **variables leídas en runtime** (Supabase, analítica) y `upgrade-insecure-requests` si la request llegó por https ([`headers.ts`](src/lib/seguridad/headers.ts)).
+- **Desarrollo** (`astro dev`, también los e2e): Astro no arma la CSP (Vite inyecta scripts y estilos en línea sin hash). El middleware pone una **equivalente**, con `'unsafe-inline'` solo en `script-src`/`style-src` y el websocket del HMR. Todo lo demás es igual a producción, así que los e2e detectan cualquier origen que falte.
+- **Respuestas que no son HTML** (JSON, CSV, XML, redirecciones): `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`.
+
+CSP final de una página en **producción** (sin analítica; `<supabase>` = el origen de `PUBLIC_SUPABASE_URL`):
+
+```
+default-src 'self'; connect-src 'self' <supabase>; img-src 'self' data: blob: <supabase>; font-src 'self';
+frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'self';
+object-src 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-…' …; style-src 'self' 'sha256-…' …;
+style-src-attr 'unsafe-inline'; upgrade-insecure-requests
+```
+
+En **desarrollo**: lo mismo sin hashes, con `script-src … 'unsafe-inline'`, `style-src 'self' 'unsafe-inline'`, `connect-src … ws://localhost:* ws://127.0.0.1:*` y sin `upgrade-insecure-requests` (http).
+
+| Variable (Worker, runtime) | Qué suma a la CSP |
+|---|---|
+| `PUBLIC_SUPABASE_URL` (build) | su origen en `img-src` (fotos de Storage) y `connect-src` |
+| `PUBLIC_CF_ANALYTICS_TOKEN` | `script-src https://static.cloudflareinsights.com`, `connect-src https://cloudflareinsights.com` |
+| `PUBLIC_META_PIXEL_ID` | `script-src https://connect.facebook.net`, `connect-src`/`img-src https://www.facebook.com` |
+| `PUBLIC_GA4_ID` | `script-src https://www.googletagmanager.com`, `connect-src https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`, `img-src https://*.google-analytics.com https://www.googletagmanager.com` (sin Google Signals) |
+| *(siempre)* Turnstile | `script-src` y `frame-src https://challenges.cloudflare.com` en todo el sitio (checkout, footer, avisos, seguimiento) |
+
+**Decisiones**
+- **`style-src`**: los `<style>` y las hojas de estilo van **estrictos** (`'self'` + hashes). Solo los **atributos** `style=` se permiten, con `style-src-attr 'unsafe-inline'` (no en `style-src`): llevan valores de la base (el color de cada swatch, la posición de los puntos del look, la barra del envío gratis) que no se pueden hashear de antemano. Un atributo `style` inyectado no puede leer la página (no tiene selectores ni `@import`) y sus `url()` siguen limitadas por `img-src`.
+- **Hashes y no nonces**: las páginas no necesitan reescribirse por request; un hash cambia solo en el build si cambia el contenido. **Si se agrega un `<script is:inline>` o un `<style>` en línea a mano**, hay que sumar su contenido a `contenidosEnLinea()` en `csp.ts` (Astro hashea solo lo suyo); un script externo, su origen. Los `<script type="application/ld+json">`/`application/json` son datos: la CSP no los mira.
+- **Zod sin `eval`**: Zod 4 prueba `new Function("")` para compilar sus esquemas y esa prueba cuenta como violación aunque falle en silencio. Una integración en `astro.config.mjs` pone `z.config({ jitless: true })` antes de hidratar las islas (checkout y panel).
+- **Mercado Pago no necesita estar en la CSP**: el checkout hace `location.assign(checkoutUrl)` y `/pago/resultado` tiene links; son navegaciones, que `form-action` y `connect-src` no miran. Todos los `<form>` del sitio van a `'self'`.
+- **No se usan** `'strict-dynamic'` (no hace falta: todos los scripts son propios o de orígenes fijos), Trusted Types (favoritos y el listado insertan HTML del propio servidor) ni `report-uri` (no hay dónde juntarlos; en Cloudflare, *Page Shield* puede hacerlo si el plan lo tiene).
+- **Funciones de Cloudflare que inyectan scripts en línea** (fase 8): **Rocket Loader apagado**; *Bot Fight Mode / JavaScript detections* insertan un script en línea que esta CSP bloquea (si se activan, revisar la consola); *Email Address Obfuscation* usa un script de `/cdn-cgi/` (mismo origen: anda); Web Analytics: usar la variable `PUBLIC_CF_ANALYTICS_TOKEN` y **no** la inyección automática del panel (la inyectada no se permite sin la variable).
+- **Después del deploy**: abrir la consola del navegador en la home, una ficha, el checkout y el panel y buscar *"Refused to"*; [securityheaders.com](https://securityheaders.com) o el Mozilla Observatory sobre el dominio.
+
+**Cómo se prueba**: [`tests/unit/csp.test.ts`](tests/unit/csp.test.ts) (la CSP según las variables activas, por entorno, y el header final con el serializador real de Astro); [`tests/e2e/csp.spec.ts`](tests/e2e/csp.spec.ts) recorre en mobile y desktop la home, un listado, la búsqueda, la ficha (favorito y carrito), favoritos, el checkout con transferencia, la página del pedido, el seguimiento, `/pago/resultado`, las páginas de contenido, la newsletter, el 404 y el panel (login, resumen, producto nuevo con subida de foto, productos, pedidos, clientas, contenido, configuración) y **falla con cualquier violación** (`securitypolicyviolation` o "Refused to" en la consola) o un header que falte; y `npm run lighthouse` hace lo mismo sobre el **build de producción** (con los hashes) en [`scripts/csp-produccion.ts`](scripts/csp-produccion.ts).
+
+### Headers
+
+| Header | Valor | Dónde |
+|---|---|---|
+| `Content-Security-Policy` | ver arriba | todas las respuestas del Worker |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | solo por https (producción) |
+| `X-Content-Type-Options` | `nosniff` | Worker y estáticos |
+| `X-Frame-Options` | `DENY` (lo mismo que `frame-ancestors 'none'`, para navegadores viejos) | Worker |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`; `same-origin` en el pedido, `/pago/resultado`, `/seguimiento` y los links de la newsletter y los avisos (el panel, por `<meta>`) | Worker y estáticos |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` (Mercado Pago es una redirección, no la Payment Request API; Turnstile no usa ninguna) | Worker |
+| `Cross-Origin-Opener-Policy` | `same-origin` (nada usa `window.opener`; WhatsApp va con `noopener`) | Worker |
+| `Cross-Origin-Resource-Policy` | `same-origin` | Worker y `/_astro/*` (las imágenes de `public/` no: las piden redes sociales y buscadores) |
+
+Los del Worker los pone [`src/lib/seguridad/headers.ts`](src/lib/seguridad/headers.ts) desde el middleware (una página puede traer su propio `Referrer-Policy`). Los **archivos estáticos** (`public/`, `/_astro/*`) Cloudflare los sirve sin pasar por el Worker: los suyos están en [`public/_headers`](public/_headers) (el adaptador le suma la caché `immutable` de `/_astro/*`).
+
+**HSTS y `preload`**: sale sin `preload` a propósito. Entrar a la lista de precarga de los navegadores obliga a **todos los subdominios, para siempre**, a tener https, y salir tarda meses: es una decisión del dominio. Cuando el dominio esté estable (fase 8 en adelante, con todos los subdominios en https): agregar `; preload` a `HSTS` en `headers.ts`, deployar y pedirlo en [hstspreload.org](https://hstspreload.org). Alternativa: activar HSTS en Cloudflare (SSL/TLS → Edge Certificates); usar **uno de los dos**, no ambos (saldría repetido).
+
+### Rate limiting: aplicación y WAF
+
+Límites de la **aplicación** (por conexión individual, IPv6 /64 o IPv4 /32, cada 10 min salvo que se diga; valores en [`limites.ts`](src/lib/checkout/limites.ts)):
+
+| Endpoint | Límite de la aplicación | Además |
+|---|---|---|
+| `POST /api/checkout`, `POST /api/checkout/mercadopago` | `turnstile` 30 (/64) · 40 (/32) antes de siteverify; `checkout` 20 /64 · 150 /56 · 300 /48 · 30 /32 · 300 /24; cupones fallidos 10 | Turnstile, idempotencia, topes de pendientes por red, siteverify global (alerta) |
+| `POST /api/cupones/validar` | `cupon` 20 /64 · 100 /56 · 300 /48 · 20 /32 · 300 /24 | 500 fallidos por hora en toda la tienda |
+| `POST /pedido/<n>/comprobante` · `/sesion` · `/cancelar` | `comprobante` 10 · `sesion` 20 · `cancelar` 10 | token del pedido; 3 comprobantes por pedido |
+| `POST /api/newsletter` · `/api/avisos-stock` · `/seguimiento` | `newsletter` 10 /64 · 20 /32 · `avisosStock` 20 · 30 · `seguimiento` 10 · 20 | Turnstile; topes por buzón; seguimiento con número **y** email y tiempo constante |
+| `/newsletter/confirmar`, `/newsletter/baja`, `/avisos-stock/baja` | `enlacesClientas` 20 /64 · 30 /32 | link firmado |
+| `POST /admin/login` · `/admin/recuperar` · `/admin/recuperar/nueva` | `adminLogin` 10 · `adminRecuperar` 5 por hora · `adminNuevaContrasena` 10 | límites propios de Supabase Auth |
+| `GET /pago/resultado` | 1 consulta a Mercado Pago cada 5 s por pedido | solo con la cookie del pedido |
+| `GET /pedido/<n>` | — | token de 256 bits (no se puede adivinar) |
+| `POST /api/webhooks/mercadopago` | — (**no limitar**: Mercado Pago reintenta) | firma HMAC; idempotente |
+| `/api/mercadopago/reconciliar`, `/api/avisos-stock/enviar` | — | `CRON_SECRET`; tope por corrida |
+| `/api/admin/**` | — | sesión de admin y mismo `Origin` |
+| `POST /api/carrito`, `/favoritos/tarjetas`, `/buscar` | — | solo leen el catálogo público (con caché) |
+
+**Regla recomendada en el WAF de Cloudflare** (fase 8; Security → WAF → *Rate limiting rules*). Con el plan Free hay **una** regla (por IP, período de 10 s y bloqueo de 10 s: verificar en el panel lo que permite el plan), así que va una sola para todas las escrituras sensibles:
+
+```
+(http.request.method eq "POST" and (
+  http.request.uri.path in {"/api/checkout" "/api/checkout/mercadopago" "/api/cupones/validar"
+    "/api/newsletter" "/api/avisos-stock" "/seguimiento" "/admin/login" "/admin/recuperar"
+    "/admin/recuperar/nueva" "/newsletter/confirmar" "/newsletter/baja" "/avisos-stock/baja"}
+  or starts_with(http.request.uri.path, "/pedido/")))
+```
+
+- **Free**: 10 solicitudes cada 10 s por IP → *Block* 10 s. Si el plan no deja filtrar por método, la misma regla solo con las rutas (los GET de esas páginas son pocos por visita).
+- **Pro o más**: 20 solicitudes por minuto por IP → *Managed Challenge* (o *Block* 10 min); y una segunda regla para `GET /pago/resultado` (30 por minuto → *Managed Challenge*).
+- **Afuera de la regla**: `/api/webhooks/mercadopago` y los crons (`/api/mercadopago/reconciliar`, `/api/avisos-stock/enviar`).
+- Los umbrales dejan margen para varias clientas detrás del mismo CGNAT: los límites finos son los de la aplicación. Ante un ataque, *Under Attack Mode* (ver [Pedidos](#cloudflare-turnstile--obligatorio-en-producción)).
 
 ## Tests
 
 | Comando | Qué corre |
 |---|---|
 | `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
-| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (con su emulador de Resend) y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; panel de la admin; newsletter, avisos de stock, seguimiento y favoritos). Antes: los puertos 4321, 54321 y 54329 libres |
+| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (con su emulador de Resend) y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; panel de la admin; newsletter, avisos de stock, seguimiento y favoritos; CSP sin violaciones y headers de seguridad). Antes: los puertos 4321, 54321 y 54329 libres |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
-| `npm run lighthouse` | Lighthouse mobile contra un build de producción local (ver *Calidad*). No corre en el CI |
+| `npm run lighthouse` | Lighthouse mobile contra un build de producción local (ver *Calidad*) y la CSP de ese build (ver *Seguridad*). No corre en el CI |
 
 ## Marca
 

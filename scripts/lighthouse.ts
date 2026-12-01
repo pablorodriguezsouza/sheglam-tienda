@@ -5,6 +5,8 @@
  *   2. `astro build` apuntando a esa base (las PUBLIC_* se incrustan en el build)
  *   3. `astro preview` (workerd, el mismo runtime de Cloudflare Workers) en http://localhost:4331
  *   4. Lighthouse con el Chromium de Playwright en la home, un listado y una ficha.
+ *   5. CSP del build de producción (scripts/csp-produccion.ts): recorre páginas de la tienda y del panel y falla
+ *      ante cualquier violación (los hashes que arma Astro) o un header de seguridad que falte.
  *
  *   npm run lighthouse                      # build + medición (1 corrida por página)
  *   npm run lighthouse -- --corridas=3      # 3 corridas por página, se queda con la mediana de Performance
@@ -23,6 +25,7 @@ import path from 'node:path';
 import { chromium } from '@playwright/test';
 import * as chromeLauncher from 'chrome-launcher';
 import lighthouse from 'lighthouse';
+import { verificarCspProduccion } from './csp-produccion';
 
 const PUERTO_SUPABASE = 54331;
 const PUERTO_TIENDA = 4331;
@@ -170,7 +173,12 @@ async function main() {
   await mkdir(DIRECTORIO, { recursive: true });
 
   console.log(`[lighthouse] Supabase local en ${SUPABASE}…`);
-  lanzar('supabase-local', 'npx tsx scripts/supabase-local.ts', { PUERTO: String(PUERTO_SUPABASE), PUERTO_ASTRO: String(PUERTO_TIENDA) });
+  // Con la admin de PRUEBA (solo local): el paso 5 entra al panel.
+  lanzar('supabase-local', 'npx tsx scripts/supabase-local.ts', {
+    PUERTO: String(PUERTO_SUPABASE),
+    PUERTO_ASTRO: String(PUERTO_TIENDA),
+    SUPABASE_LOCAL_ADMIN_PRUEBA: '1',
+  });
   await esperar(`${SUPABASE}/`, 90);
 
   if (!sinBuild) {
@@ -199,9 +207,12 @@ async function main() {
     chrome.kill();
   }
 
+  console.log('[lighthouse] CSP del build de producción…');
+  const csp = await verificarCspProduccion(TIENDA);
+
   await writeFile(
     path.join(DIRECTORIO, 'resumen.json'),
-    JSON.stringify({ fecha: new Date().toISOString(), corridas, resultados }, null, 2),
+    JSON.stringify({ fecha: new Date().toISOString(), corridas, resultados, csp }, null, 2),
   );
 
   console.log('\nLighthouse mobile (local, orientativo)\n');
@@ -222,6 +233,12 @@ async function main() {
     ),
   );
   console.log(`Reportes en ${DIRECTORIO}`);
+
+  console.log(`\nCSP (producción): ${String(csp.paginas.length)} páginas, ${String(csp.violaciones.length)} violaciones, ${String(csp.errores.length)} errores de headers`);
+  for (const a of csp.avisos) console.warn(`  aviso: ${a}`);
+  for (const v of csp.violaciones) console.error(`  violación: ${v}`);
+  for (const e of csp.errores) console.error(`  error: ${e}`);
+  if (csp.violaciones.length > 0 || csp.errores.length > 0) process.exitCode = 1;
   const bajos = resultados.flatMap((r) => CATEGORIAS.filter((c) => r.puntajes[c] < 90).map((c) => `${r.ruta} ${c}=${r.puntajes[c]}`));
   if (bajos.length > 0) {
     console.error(`\nDebajo de 90: ${bajos.join(', ')}`);

@@ -1,0 +1,12 @@
+# Headers de los archivos estáticos (public/ y /_astro/*). Cloudflare los sirve directo, SIN pasar por el
+# Worker: no les llegan los del middleware (src/lib/seguridad/headers.ts). README → Seguridad.
+# Al hacer el build, el adaptador de Cloudflare le suma arriba la regla de caché de /_astro/*.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# JS, CSS y fuentes: solo para este sitio. Las imágenes de public/ (og-default.jpg, logo-512.png) quedan
+# sin CORP a propósito: las piden redes sociales, buscadores y previsualizaciones de otros sitios.
+/_astro/*
+  Cross-Origin-Resource-Policy: same-origin

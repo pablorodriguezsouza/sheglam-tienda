@@ -1,16 +1,41 @@
 // @ts-check
+import { createHash } from 'node:crypto';
 import { defineConfig, envField } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { configCspAstro } from './src/lib/seguridad/csp';
+
+/** @param {string} texto @returns {`sha256-${string}`} */
+const sha256 = (texto) => `sha256-${createHash('sha256').update(texto, 'utf8').digest('base64')}`;
+
+/**
+ * Zod 4 compila los esquemas de objetos con `new Function` y, para saber si puede, PRUEBA `new Function("")`
+ * en un try/catch: sin 'unsafe-eval' en la CSP esa prueba igual cuenta como violación (evento
+ * `securitypolicyviolation` y error en la consola). Con `jitless` no prueba ni compila. Va antes de hidratar
+ * cualquier isla (checkout y panel, las que usan Zod en el navegador); en el Worker Zod ya lo detecta solo.
+ * @type {import('astro').AstroIntegration}
+ */
+const zodSinEval = {
+  name: 'sheglam:zod-sin-eval',
+  hooks: {
+    'astro:config:setup': ({ injectScript }) => {
+      injectScript('before-hydration', "import { z } from 'zod';\nz.config({ jitless: true });");
+    },
+  },
+};
 
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL ?? 'http://localhost:4321',
   output: 'server',
   devToolbar: { enabled: false },
+  // CSP (README → Seguridad): en el build Astro manda el header de cada página con los hashes de lo que
+  // mete en línea; el middleware le suma lo que depende de variables (Supabase, analítica) y de https.
+  // En `astro dev` Astro no la arma: el middleware pone una equivalente con 'unsafe-inline' en scripts/estilos.
+  security: { csp: configCspAstro(sha256) },
   // Las imágenes ya se suben redimensionadas (480/960/1600 WebP): no hace falta transformarlas.
   adapter: cloudflare({ imageService: 'passthrough' }),
-  integrations: [react()],
+  integrations: [react(), zodSinEval],
   vite: {
     plugins: [tailwindcss()],
     // Pre-optimizar evita que Vite recargue React a mitad de sesión ("Invalid hook call").

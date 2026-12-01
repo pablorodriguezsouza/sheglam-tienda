@@ -1,19 +1,10 @@
 import { defineMiddleware } from 'astro:middleware';
 import type { APIContext, MiddlewareNext } from 'astro';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { HEADERS_ADMIN, decidirAcceso, rechazoOrigenApi, zonaAdmin } from './lib/admin/acceso';
 import { crearClienteSesion, estadoSesionDe } from './lib/admin/sesion';
-
-/**
- * Headers de seguridad base. La CSP estricta y HSTS se ajustan en la fase 7
- * (cuando estén definidos todos los orígenes: Supabase, Mercado Pago, analítica).
- */
-export const HEADERS_SEGURIDAD: Readonly<Record<string, string>> = {
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
-  'Cross-Origin-Opener-Policy': 'same-origin',
-};
+import { configAnalitica } from './lib/analitica-servidor';
+import { aplicarHeadersSeguridad } from './lib/seguridad/headers';
 
 const json = (status: number, cuerpo: unknown) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
@@ -74,8 +65,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (zona !== null) {
     for (const [nombre, valor] of Object.entries(HEADERS_ADMIN)) respuesta.headers.set(nombre, valor);
   }
-  for (const [nombre, valor] of Object.entries(HEADERS_SEGURIDAD)) {
-    if (!respuesta.headers.has(nombre)) respuesta.headers.set(nombre, valor);
-  }
+  // CSP (la de Astro con los hashes, más Supabase, analítica y https, que se leen en runtime), HSTS y el
+  // resto: src/lib/seguridad/headers.ts y csp.ts (README → Seguridad).
+  aplicarHeadersSeguridad(respuesta.headers, {
+    supabaseUrl: PUBLIC_SUPABASE_URL,
+    analitica: configAnalitica(),
+    https: context.url.protocol === 'https:',
+    desarrollo: import.meta.env.DEV,
+  });
   return respuesta;
 });

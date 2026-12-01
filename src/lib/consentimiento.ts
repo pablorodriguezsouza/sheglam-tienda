@@ -62,7 +62,14 @@ export function requiereConsentimiento(config: { metaPixelId: string | null; ga4
 }
 
 /**
- * Script en línea para el <head> (chico, sin dependencias):
+ * CSS del `<noscript><style>` del layout: sin JavaScript el aviso no aparece (no se podría cerrar). Va en una
+ * constante porque la CSP lleva su hash (src/lib/seguridad/csp.ts): si cambia una coma acá, cambia solo.
+ */
+export const ESTILO_AVISO_SIN_JS = '[data-aviso-privacidad]{display:none}';
+
+/**
+ * Script en línea para el <head> (chico, sin dependencias). La CSP lleva el hash de sus dos variantes
+ * (src/lib/seguridad/csp.ts → configCspAstro): cualquier cambio acá se refleja solo en el próximo build.
  *   - marca <html data-aviso-cerrado> ANTES del primer pintado si el aviso no se tiene que mostrar (global.css lo
  *     oculta con ese atributo). Así el aviso viene en el HTML y se ve enseguida, sin esperar al JavaScript de la
  *     página, y a quien ya lo cerró no le aparece ni un instante. Misma regla que debeMostrarAviso.

@@ -11,7 +11,7 @@ import { site } from '../config/site';
 import { whatsappTienda } from '../lib/catalogo/whatsapp-tienda';
 import { siteKeyTurnstile } from '../lib/clientas/servidor';
 import { configAnalitica } from '../lib/analitica-servidor';
-import { requiereConsentimiento, scriptAvisoEnLinea } from '../lib/consentimiento';
+import { ESTILO_AVISO_SIN_JS, requiereConsentimiento, scriptAvisoEnLinea } from '../lib/consentimiento';
 import { imagenAbsoluta, urlCanonica } from '../lib/seo/urls';
 
 interface Props {
@@ -73,8 +73,9 @@ const pedirConsentimiento = requiereConsentimiento(analitica);
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <Fuentes />
     <!-- Aviso de privacidad: se oculta antes del primer pintado si ya se respondió (src/lib/consentimiento.ts). -->
+    <!-- Los dos en línea llevan su hash en la CSP (src/lib/seguridad/csp.ts): no agregar otros sin sumarlos ahí. -->
     <script is:inline set:html={scriptAvisoEnLinea(pedirConsentimiento)} />
-    <noscript><style>[data-aviso-privacidad]{display:none}</style></noscript>
+    <noscript set:html={`<style>${ESTILO_AVISO_SIN_JS}</style>`} />
 
     <meta property="og:type" content={producto ? 'product' : 'website'} />
     <meta property="og:locale" content="es_UY" />

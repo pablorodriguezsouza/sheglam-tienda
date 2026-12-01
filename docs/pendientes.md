@@ -11,7 +11,7 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 ### Para fases siguientes
 - ~~**Fase 5 (admin):** pantalla de configuración con todos los plazos y topes de `settings` (reservas, `tope_reserva_pendientes_pct`, `max_emails_dia`, `email_avisos_admin`) y unificar el WhatsApp de `src/config/site.ts` con `settings.whatsapp`.~~ Hecho en la 5d (Configuración; el WhatsApp único es el de `settings` y la guarda de producción mira ese). Antes: dashboard con `estado_cron()` (5a); pedidos "revisar", `reactivar_pedido` y borrar comprobantes viejos (5c).
 - ~~**Fase 4 (Mercado Pago):** `crear_pedido` exige `ip_niveles`; usar la API de **Orders**.~~ Hecho en la fase 4.
-- **Fase 7b:** la CSP tiene que permitir `challenges.cloudflare.com` (Turnstile) en `script-src` y `frame-src`.
+- ~~**Fase 7b:** la CSP tiene que permitir `challenges.cloudflare.com` (Turnstile) en `script-src` y `frame-src`.~~ Hecho en la 7b (en todo el sitio).
 - **Fase 8 (deploy):** migración y deploy del código de la fase 3 van juntos; probar concurrencia real de `crear_pedido` contra Postgres (PGlite es una sola conexión); verificar que pg_cron ejecute `CALL public.expirar_reservas_proc()`; cargar `PEDIDOS_HMAC_SECRET`, claves de Turnstile (no las de prueba) y el WhatsApp real **desde el panel → Configuración** (si no, los pedidos responden 503 a propósito); regla de rate limiting en el WAF para `/api/checkout` y `/api/cupones/validar`; no activar el seguimiento de clics de Resend.
 - **Limpieza menor:** `limitarEnNiveles` y el alcance `'amplios'` en `src/lib/pedidos/seguridad.ts` quedaron sin uso.
 
@@ -37,7 +37,7 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 
 ### Para fases siguientes
 - ~~**Fase 5 (admin):** `horas_reserva_mercadopago` en la pantalla de configuración.~~ Hecho en la 5d (Plazos y topes). Hechos en la 5c: pedidos de Mercado Pago "para revisar" con las alertas del historial y "Reactivar" de los pagos tardíos acreditados (criterio en el README → Pedidos).
-- **Fase 8 (deploy):** credenciales de producción de la cuenta de la dueña, webhook en el panel (evento Order) → `https://<dominio>/api/webhooks/mercadopago`, `MP_WEBHOOK_SECRET`, `CRON_SECRET` en el Worker y en los secrets de GitHub (`SITE_URL`, `CRON_SECRET`) para `reconciliar-mp.yml`; regla de rate limiting en el WAF también para `/api/checkout/mercadopago`; CSP (fase 7): `connect-src`/`form-action` no necesitan Mercado Pago (la redirección es un `location.assign`).
+- **Fase 8 (deploy):** credenciales de producción de la cuenta de la dueña, webhook en el panel (evento Order) → `https://<dominio>/api/webhooks/mercadopago`, `MP_WEBHOOK_SECRET`, `CRON_SECRET` en el Worker y en los secrets de GitHub (`SITE_URL`, `CRON_SECRET`) para `reconciliar-mp.yml`; regla de rate limiting en el WAF también para `/api/checkout/mercadopago` (la expresión y los umbrales están en README → Seguridad → Rate limiting); ~~CSP (fase 7): `connect-src`/`form-action` no necesitan Mercado Pago (la redirección es un `location.assign`).~~ Confirmado en la 7b (location.assign y links: la CSP no nombra a Mercado Pago).
 
 ## Fase 5a — acceso al panel
 
@@ -169,7 +169,7 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 - **El CSV exporta emails** (datos personales): solo la admin, `no-store`, sin pasar por la URL. Guardarlo en un lugar seguro y borrarlo después de usarlo.
 
 ### Para fases siguientes
-- **Fase 7 (CSP):** Turnstile ahora puede cargarse en cualquier página con el formulario de la newsletter (footer) y en `/seguimiento`: `script-src` y `frame-src` con `https://challenges.cloudflare.com` en todo el sitio, no solo en `/checkout`.
+- ~~**Fase 7 (CSP):** Turnstile ahora puede cargarse en cualquier página con el formulario de la newsletter (footer) y en `/seguimiento`: `script-src` y `frame-src` con `https://challenges.cloudflare.com` en todo el sitio, no solo en `/checkout`.~~ Hecho en la 7b.
 - **Fase 8 (deploy):** secrets `SITE_URL` y `CRON_SECRET` en GitHub para `avisos-stock.yml` (o el Cron Trigger de Cloudflare del README); verificar que pg_cron programó `sheglam-limpiar-clientas`; dominio verificado en Resend y probar con un email real que Gmail muestre "Darse de baja" (List-Unsubscribe-Post) y que el link de confirmación llegue sin reescribir (seguimiento de clics apagado); revisar el texto de Privacidad (newsletter, avisos, plazos de conservación) con el profesional.
 - **Mandar la newsletter**: la tienda junta las suscripciones con consentimiento y exporta el CSV con el link de baja de cada una; el envío de campañas (Resend Broadcasts u otra herramienta) queda fuera de esta fase. Si se usa otra herramienta, sus bajas no vuelven solas a la tienda: dar de baja a mano en el panel.
 
@@ -183,11 +183,11 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 - **Imagen OG de la ficha**: la versión de 960 px (WebP). Si la foto es SVG (placeholders del demo) va la de la marca (WhatsApp, Instagram y Facebook no muestran SVG).
 - **`compra` en la analítica**: transferencia y efectivo cuentan al crear el pedido; Mercado Pago, recién pagado. La vista pública del pedido no trae ids de producto: los ítems de la compra van con nombre, talle y color (sin id); si la primera vista es `/pago/resultado`, la compra se registra sin ítems (solo número y total).
 
-### Para la fase 7b (CSP y headers)
-- **Scripts en línea**: el del aviso de privacidad (`scriptAvisoEnLinea`, uno por valor de `pedirConsentimiento`) necesita su hash en `script-src` (o nonce). Los `<script type="application/ld+json">` y `application/json` son datos, no se ejecutan.
-- **Estilos en línea**: Astro incrusta como `<style>` el CSS chico (las `@font-face` de las fuentes) y el `<noscript><style>` del aviso; además hay atributos `style=` (colores de los swatches, hotspots del look). Hace falta `style-src 'unsafe-inline'` o hashes.
-- **Cloudflare Web Analytics**: `script-src https://static.cloudflareinsights.com` y `connect-src https://cloudflareinsights.com`.
-- **Si se activan Meta Pixel / GA4**: `script-src https://connect.facebook.net https://www.googletagmanager.com`, `connect-src`/`img-src` `https://www.facebook.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`.
+### Para la fase 7b (CSP y headers) — hecho en la 7b
+- ~~**Scripts en línea**: el del aviso de privacidad (`scriptAvisoEnLinea`, uno por valor de `pedirConsentimiento`) necesita su hash en `script-src` (o nonce). Los `<script type="application/ld+json">` y `application/json` son datos, no se ejecutan.~~ Sus dos hashes van en la config de Astro (`configCspAstro`), calculados del mismo texto en cada build.
+- ~~**Estilos en línea**: Astro incrusta como `<style>` el CSS chico (las `@font-face` de las fuentes) y el `<noscript><style>` del aviso; además hay atributos `style=` (colores de los swatches, hotspots del look). Hace falta `style-src 'unsafe-inline'` o hashes.~~ `<style>` con hashes (los de Astro y el del `<noscript>`); atributos con `style-src-attr 'unsafe-inline'`.
+- ~~**Cloudflare Web Analytics**: `script-src https://static.cloudflareinsights.com` y `connect-src https://cloudflareinsights.com`.~~ Se suman solos con la variable.
+- ~~**Si se activan Meta Pixel / GA4**: `script-src https://connect.facebook.net https://www.googletagmanager.com`, `connect-src`/`img-src` `https://www.facebook.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`.~~ Se suman solos con cada variable.
 
 ### Antes de activar Meta Pixel o GA4
 - Actualizar la sección *Cookies* de Privacidad (herramientas, datos, finalidad, transferencia internacional a Meta/Google, cómo retirar el consentimiento) y revisarla con el profesional.
@@ -197,3 +197,26 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 - **Fase 8 (deploy):** `PUBLIC_SITE_URL` con el dominio real **en el build** (canonical, sitemap, robots y Open Graph; si falta dicen `localhost`). Cargar `PUBLIC_CF_ANALYTICS_TOKEN` en el Worker. Medir con PageSpeed Insights sobre el dominio con fotos reales (el LCP de la ficha pasa a ser la foto) y probar el JSON-LD con la prueba de resultados enriquecidos de Google. Dar de alta el sitemap en Google Search Console.
 - **CSS:** un solo `global.css` de ~54 KB (10 KB comprimido) bloquea el render en todas las páginas, e incluye las utilidades del panel. Si en producción hiciera falta, separar el CSS del panel (Tailwind `@source`) o incrustar el crítico.
 - **Fotos reales**: reemplazar `public/og-default.jpg` y `public/logo-512.png` por las definitivas de la marca si las hay (mismo tamaño), o regenerarlas con `npx tsx scripts/generar-og.ts` si cambian colores o logo.
+
+## Fase 7b — blindaje (CSP, headers y límites)
+
+### Decisiones (para revisar si hiciera falta)
+- **CSP con hashes, no nonces**: Astro arma el header de cada página en el build (`security.csp`) con los hashes de lo que mete en línea y de nuestros dos en línea (script del aviso y su `<noscript><style>`); el middleware suma lo que depende de variables de runtime (Supabase, analítica) y `upgrade-insecure-requests` por https. Todo en `src/lib/seguridad/csp.ts` (README → Seguridad).
+- **`style-src-attr 'unsafe-inline'`** (solo atributos `style=`: swatches, puntos del look, barra de envío gratis); `<style>` y hojas de estilo, estrictos.
+- **Desarrollo y e2e** con una CSP equivalente y `'unsafe-inline'` solo en `script-src`/`style-src` (Vite). Los hashes de producción los prueba `npm run lighthouse` (paso de CSP sobre el build).
+- **Zod `jitless`** antes de hidratar las islas (integración en `astro.config.mjs`): su prueba de `new Function` disparaba una violación de `script-src` en el checkout y el panel.
+- **HSTS sin `preload`** (decisión de dominio; cómo activarlo en el README). **CORP `same-origin`** en todo el Worker y en `/_astro/*`, no en las imágenes de `public/` (og, logo).
+- **Rate limits**: todos los endpoints que escriben o consultan datos sensibles ya tenían el suyo (inventario en el README); no hizo falta agregar ninguno.
+
+### Seguridad (baja)
+- **Sin rate limit por IP** en `GET /pago/resultado` (solo 1 consulta a Mercado Pago cada 5 s por pedido, ver Fase 4) ni en `GET /pedido/<n>` (token de 256 bits: no se puede enumerar, pero cada request es una consulta a la base). Los cubre la regla de WAF de la fase 8; no se tocó la lógica de pagos en esta fase.
+- **Sin `report-uri`**: una violación en producción solo se ve en la consola de quien la sufre. Si el plan de Cloudflare lo tiene, *Page Shield* puede juntar los reportes.
+
+### Para la fase 8 (deploy)
+- Configurar la **regla de rate limiting del WAF** (expresión y umbrales en README → Seguridad → Rate limiting).
+- **Rocket Loader apagado**; si se activan *Bot Fight Mode* / *JavaScript detections*, revisar la consola (inyectan un script en línea que la CSP bloquea). Web Analytics por la variable, **no** por la inyección automática del panel.
+- Verificar en Cloudflare que `public/_headers` se aplica a `/_astro/*` (`nosniff`, `Cross-Origin-Resource-Policy`) y que las páginas salen con HSTS (`curl -sI https://<dominio>/`). HSTS desde el Worker **o** desde el panel de Cloudflare, no los dos.
+- **El panel con la CSP de producción**: `npm run lighthouse` recorre la tienda sobre el build (0 violaciones), pero no pudo entrar al panel (el `astro preview` local no recibe los secrets del Worker y el login no pasa; queda como aviso). El panel sí pasa en los e2e (`astro dev`) y sus islas usan los mismos hashes de Astro que el checkout; igual, en staging entrar al panel (resumen, producto nuevo con foto, configuración) y mirar la consola.
+- **Turnstile con las claves reales**: los e2e corren sin Turnstile; abrir `/checkout`, `/seguimiento` y la newsletter del footer y confirmar en la consola que no hay "Refused to".
+- **Antes de activar Meta Pixel o GA4**: además de lo de arriba (Privacidad), aceptar el aviso en un navegador limpio y confirmar en la consola que la CSP no bloquea nada (los tests no cargan scripts de Meta ni de Google).
+- **`preload` de HSTS**: decidirlo cuando el dominio esté estable (README → Seguridad → Headers).

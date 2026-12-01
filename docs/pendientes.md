@@ -220,3 +220,13 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 - **Turnstile con las claves reales**: los e2e corren sin Turnstile; abrir `/checkout`, `/seguimiento` y la newsletter del footer y confirmar en la consola que no hay "Refused to".
 - **Antes de activar Meta Pixel o GA4**: además de lo de arriba (Privacidad), aceptar el aviso en un navegador limpio y confirmar en la consola que la CSP no bloquea nada (los tests no cargan scripts de Meta ni de Google).
 - **`preload` de HSTS**: decidirlo cuando el dominio esté estable (README → Seguridad → Headers).
+
+## Revisión de seguridad final (fase 7, antes del deploy)
+
+Sin hallazgos medios ni mayores. Bajos:
+
+- ~~**Workflows sin `permissions:`** (`ci.yml`, `backup.yml`).~~ Ahora con `contents: read`. El repo es privado; mantenerlo así (el backup cifrado queda como artifact 90 días).
+- **El Worker también responde en `*.workers.dev` y en las URLs de preview**, donde no aplican las reglas del WAF de la zona. **Fase 8:** cuando el dominio propio funcione, poner `"workers_dev": false, "preview_urls": false` en `wrangler.jsonc` (o apagarlo en el dashboard) y comprobar con `curl -sI https://sheglam-tienda.<cuenta>.workers.dev/`.
+- **Re-alta anónima a la newsletter borra la baja**: `suscribir_newsletter` pone `baja_at`/`baja_origen`/`confirmado_at` en null; alguien que sepa el email puede hacer que le llegue otra confirmación a quien se dio de baja (con Turnstile y los topes por buzón). Arreglo: conservar `baja_at` y limpiarlo recién en `confirmar_newsletter` si `consentimiento_at > baja_at`. Hacerlo antes de mandar la primera newsletter (pasa por dev-critico).
+- **Antes de activar Meta Pixel o GA4** (además de lo de la 7a): no activar la analítica en páginas `noIndexar` (links firmados de newsletter y avisos de stock, pedido, checkout); en GA4 `page_location: location.origin + location.pathname`; en Meta `fbq('set','autoConfig',false,id)` antes del `init` y apagar *Automatic Advanced Matching* en Events Manager (si no, levanta email y teléfono del checkout).
+- **Nota:** `dist/server/.dev.vars` queda con los valores del `.env` local después de un build. No se publica ni se versiona; no compartir `dist/` ni subirlo como artifact.

@@ -10,6 +10,9 @@ on:
     - cron: '0 6 * * 1' # lunes 06:00 UTC (03:00 en Uruguay)
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   backup:
     runs-on: ubuntu-latest

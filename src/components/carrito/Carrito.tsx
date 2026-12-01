@@ -1,6 +1,7 @@
 /**
  * Carrito en drawer lateral. Se abre al agregar un producto o desde el ícono del header.
  * <dialog> nativo: foco atrapado, Escape cierra, el resto de la página queda inerte.
+ * Se monta recién cuando hace falta (cargarCarrito.ts); `alMontar` avisa que ya escucha 'sheglam:agregado'.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
@@ -18,7 +19,7 @@ import { MENSAJE_MAX_UNIDADES } from '../../lib/checkout/limites';
 import { formatearPrecio } from '../../lib/formato/moneda';
 import { totalesVistaPrevia, useCupon, useDatosCarrito, type LineaConCantidad } from './useDatosCarrito';
 
-export default function Carrito({ whatsapp = null }: { whatsapp?: string | null }) {
+export default function Carrito({ whatsapp = null, alMontar }: { whatsapp?: string | null; alMontar?: () => void }) {
   const abierto = useStore($carritoAbierto);
   const dialogo = useRef<HTMLDialogElement>(null);
   const { datos, lineas, items, cargando, error } = useDatosCarrito();
@@ -42,6 +43,11 @@ export default function Carrito({ whatsapp = null }: { whatsapp?: string | null 
     document.addEventListener('sheglam:agregado', alAgregar);
     return () => document.removeEventListener('sheglam:agregado', alAgregar);
   }, []);
+
+  // Después del efecto de arriba: el que montó la isla ya puede mandar 'sheglam:agregado'.
+  useEffect(() => {
+    alMontar?.();
+  }, [alMontar]);
 
   const totales = totalesVistaPrevia(datos, lineas, cupon);
   const hayProblemas = lineas.some((l) => l.disponible < l.cantidad);
@@ -212,6 +218,7 @@ export default function Carrito({ whatsapp = null }: { whatsapp?: string | null 
               )}
 
               {totales && (
+                <div className="space-y-1">
                 <dl className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <dt>Subtotal</dt>
@@ -239,8 +246,10 @@ export default function Carrito({ whatsapp = null }: { whatsapp?: string | null 
                       <dd>{formatearPrecio(totales.totalPorMetodo.transferencia)}</dd>
                     </div>
                   )}
-                  <p className="text-xs text-gris">El envío se calcula en el próximo paso.</p>
                 </dl>
+                {/* Fuera del <dl>: un <dl> solo puede tener grupos dt/dd (axe: definition-list). */}
+                <p className="text-xs text-gris">El envío se calcula en el próximo paso.</p>
+                </div>
               )}
 
               <a

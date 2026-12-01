@@ -5,9 +5,7 @@
  * `navegacion={false}` para el login y la recuperación de contraseña (sin sesión).
  * Siempre noindex (y el middleware manda X-Robots-Tag y Cache-Control: no-store en todo /admin).
  */
-import '@fontsource/pacifico/400.css';
-import '@fontsource/playfair-display/700-italic.css';
-import '@fontsource-variable/dm-sans/index.css';
+import Fuentes from '../components/layout/Fuentes.astro';
 import '../styles/global.css';
 import Logo from '../components/ui/Logo.astro';
 import Icono from '../components/ui/Icono.astro';
@@ -53,6 +51,7 @@ const enMas = seccion === 'mas' || seccion === 'contenido' || seccion === 'confi
     <meta name="referrer" content="same-origin" />
     <meta name="theme-color" content={brand.colores.chocolate} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <Fuentes />
   </head>
   <body class="min-h-dvh bg-cream-claro">
     <a

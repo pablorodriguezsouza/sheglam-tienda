@@ -36,6 +36,8 @@
 @keyframes entrar-abajo { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 @layer components {
+  /* Aviso de privacidad ya respondido: lo marca el script en línea del <head> antes de pintar. */
+  html[data-aviso-cerrado] [data-aviso-privacidad] { display: none; }
   .carrito-drawer[open] { animation: entrar-derecha var(--duracion-lenta) ease-out; }
   dialog[data-dialogo-filtros][open] { animation: entrar-abajo var(--duracion-lenta) ease-out; }
   .contenedor {
@@ -80,7 +82,8 @@
     padding: 0;
     margin: -1px;
     overflow: hidden;
-    clip: rect(0, 0, 0, 0);
+    /* clip-path (no clip): igual que sr-only de Tailwind, así focus:not-sr-only lo muestra entero (salto al contenido). */
+    clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
   }

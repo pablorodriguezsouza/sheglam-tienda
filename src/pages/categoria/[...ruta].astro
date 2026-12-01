@@ -30,12 +30,14 @@ const tabs =
     : [];
 const titulo = camino.length > 1 ? `${raiz.nombre} ${categoria.nombre.toLowerCase()}` : categoria.nombre;
 // Páginas con filtros: no indexar variantes infinitas, canonical a la categoría limpia.
-const conFiltros = hayFiltrosActivos(filtrosDesdeUrl(Astro.url.searchParams));
+const filtros = filtrosDesdeUrl(Astro.url.searchParams);
+const conFiltros = hayFiltrosActivos(filtros);
 ---
 <Tienda
   titulo={titulo}
   descripcion={categoria.descripcion ?? `${titulo} de SHE GLAM: ropa deportiva para mujeres. Envíos a todo Uruguay, cuotas sin interés y descuento por transferencia.`}
   noIndexar={conFiltros}
+  pagina={filtros.pagina}
 >
   <div class="contenedor py-6 md:py-10">
     <Migas items={camino.map((c) => ({ nombre: c.nombre, href: urlCategoria(catalogo, c) }))} />

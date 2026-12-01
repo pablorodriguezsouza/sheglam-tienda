@@ -1,36 +1,67 @@
 ---
-import '@fontsource/pacifico/400.css';
-import '@fontsource/playfair-display/700-italic.css';
-import '@fontsource-variable/dm-sans/index.css';
+import Fuentes from '../components/layout/Fuentes.astro';
 import '../styles/global.css';
 import Header from '../components/layout/Header.astro';
 import Footer from '../components/layout/Footer.astro';
 import BotonWhatsApp from '../components/layout/BotonWhatsApp.astro';
 import AvisoPrivacidad from '../components/layout/AvisoPrivacidad.astro';
-import Carrito from '../components/carrito/Carrito.tsx';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { brand } from '../config/brand';
 import { site } from '../config/site';
 import { whatsappTienda } from '../lib/catalogo/whatsapp-tienda';
 import { siteKeyTurnstile } from '../lib/clientas/servidor';
+import { configAnalitica } from '../lib/analitica-servidor';
+import { requiereConsentimiento, scriptAvisoEnLinea } from '../lib/consentimiento';
+import { imagenAbsoluta, urlCanonica } from '../lib/seo/urls';
 
 interface Props {
   titulo?: string;
   descripcion?: string;
+  /** Imagen para compartir: path de Storage, ruta de public/ o URL absoluta. Sin imagen (o SVG): la de la marca. */
   imagenOg?: string | undefined;
+  imagenOgAlt?: string | undefined;
+  /** Tamaño de imagenOg, si se conoce. */
+  imagenOgTamano?: { ancho: number; alto: number } | undefined;
+  /** Ficha de producto: og:type "product" con precio y disponibilidad. */
+  producto?: { precio: number; disponible: boolean } | undefined;
   noIndexar?: boolean;
+  /** Listados paginados: ?pagina=N (N > 1) va en el canonical y en el título (cada página es distinta). */
+  pagina?: number | undefined;
   /** Sube el botón de WhatsApp (páginas con barra fija abajo en mobile). */
   whatsappArriba?: boolean;
 }
 
-const { titulo, descripcion = site.descripcion, imagenOg = '/og-default.jpg', noIndexar = false, whatsappArriba = false } = Astro.props;
-const tituloCompleto = titulo ? `${titulo} | ${site.nombre}` : `${site.nombre} | Ropa deportiva`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
-const og = new URL(imagenOg, Astro.site);
+const OG_POR_DEFECTO = { path: '/og-default.jpg', ancho: 1200, alto: 630, alt: `${site.nombre}: ropa deportiva para mujeres` };
+
+const {
+  titulo,
+  descripcion = site.descripcion,
+  imagenOg,
+  imagenOgAlt,
+  imagenOgTamano,
+  producto,
+  noIndexar = false,
+  pagina,
+  whatsappArriba = false,
+} = Astro.props;
+const sitio = Astro.site ?? Astro.url.origin;
+const sufijoPagina = pagina && pagina > 1 ? ` (página ${pagina})` : '';
+const tituloCompleto = titulo ? `${titulo}${sufijoPagina} | ${site.nombre}` : `${site.nombre} | Ropa deportiva`;
+const canonical = urlCanonica(Astro.url.pathname, sitio, pagina ?? null);
+// WhatsApp, Instagram y Facebook no muestran SVG: los placeholders del catálogo demo usan la imagen de la marca.
+const ogPropia = imagenOg && !/\.svg$/i.test(imagenOg);
+const og = {
+  url: imagenAbsoluta(ogPropia ? imagenOg : OG_POR_DEFECTO.path, sitio, PUBLIC_SUPABASE_URL),
+  alt: ogPropia ? (imagenOgAlt ?? titulo ?? site.nombre) : OG_POR_DEFECTO.alt,
+  tamano: ogPropia ? imagenOgTamano : { ancho: OG_POR_DEFECTO.ancho, alto: OG_POR_DEFECTO.alto },
+};
 const whatsapp = await whatsappTienda();
 const turnstileSiteKey = siteKeyTurnstile();
+const analitica = configAnalitica();
+const pedirConsentimiento = requiereConsentimiento(analitica);
 ---
 <!doctype html>
-<html lang="es-UY">
+<html lang="es-UY" data-meta-pixel={analitica.metaPixelId ?? undefined} data-ga4={analitica.ga4Id ?? undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -40,15 +71,30 @@ const turnstileSiteKey = siteKeyTurnstile();
     {noIndexar && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content={brand.colores.chocolate} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <Fuentes />
+    <!-- Aviso de privacidad: se oculta antes del primer pintado si ya se respondió (src/lib/consentimiento.ts). -->
+    <script is:inline set:html={scriptAvisoEnLinea(pedirConsentimiento)} />
+    <noscript><style>[data-aviso-privacidad]{display:none}</style></noscript>
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={producto ? 'product' : 'website'} />
     <meta property="og:locale" content="es_UY" />
     <meta property="og:site_name" content={site.nombre} />
     <meta property="og:title" content={tituloCompleto} />
     <meta property="og:description" content={descripcion} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={og} />
+    <meta property="og:image" content={og.url} />
+    {og.url.startsWith('https:') && <meta property="og:image:secure_url" content={og.url} />}
+    {og.tamano && <meta property="og:image:width" content={String(og.tamano.ancho)} />}
+    {og.tamano && <meta property="og:image:height" content={String(og.tamano.alto)} />}
+    <meta property="og:image:alt" content={og.alt} />
+    {producto && <meta property="product:price:amount" content={producto.precio.toFixed(2)} />}
+    {producto && <meta property="product:price:currency" content="UYU" />}
+    {producto && <meta property="product:availability" content={producto.disponible ? 'in stock' : 'out of stock'} />}
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={tituloCompleto} />
+    <meta name="twitter:description" content={descripcion} />
+    <meta name="twitter:image" content={og.url} />
+    <meta name="twitter:image:alt" content={og.alt} />
     <slot name="head" />
   </head>
   <body class="flex min-h-dvh flex-col">
@@ -61,7 +107,11 @@ const turnstileSiteKey = siteKeyTurnstile();
     </main>
     <Footer whatsapp={whatsapp} turnstileSiteKey={turnstileSiteKey} />
     <BotonWhatsApp arriba={whatsappArriba} whatsapp={whatsapp} />
-    <AvisoPrivacidad arriba={whatsappArriba} />
-    <Carrito client:only="react" whatsapp={whatsapp} />
+    <AvisoPrivacidad arriba={whatsappArriba} pedirConsentimiento={pedirConsentimiento} />
+    <!-- Drawer del carrito (isla React): lo monta src/components/carrito/cargarCarrito.ts recién cuando hace falta. -->
+    <div data-carrito-raiz data-whatsapp={whatsapp ?? undefined}></div>
+    {analitica.cfToken && (
+      <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analitica.cfToken })}></script>
+    )}
   </body>
 </html>

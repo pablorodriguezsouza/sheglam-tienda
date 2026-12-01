@@ -33,6 +33,7 @@ import {
   type Totales,
 } from '../../lib/checkout/contrato';
 import { vaciar } from '../../stores/carrito';
+import { registrarEvento } from '../../lib/analitica';
 import { totalesVistaPrevia, useCupon, useDatosCarrito } from '../carrito/useDatosCarrito';
 
 interface Props {
@@ -251,6 +252,17 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
     envioElegido ? { metodo: envioElegido.metodo, costo: envioElegido.costo } : null,
     f.metodoPago || null,
   );
+
+  // Analítica (iniciar_checkout): una vez, cuando ya están las prendas. Solo ids, cantidades y precios de lista
+  // de la vista previa (no cambia nada del pedido, que el servidor recalcula). No envía nada si no hay
+  // herramientas activadas con consentimiento (src/lib/analitica.ts).
+  const checkoutRegistrado = useRef(false);
+  useEffect(() => {
+    if (checkoutRegistrado.current || lineas.length === 0) return;
+    checkoutRegistrado.current = true;
+    const items = lineas.map((l) => ({ id: l.productoId, nombre: l.nombre, precio: l.precioLista, cantidad: l.cantidad, variante: `${l.talle} / ${l.color}` }));
+    registrarEvento({ tipo: 'iniciar_checkout', items, valor: items.reduce((s, i) => s + i.precio * i.cantidad, 0) });
+  }, [lineas]);
 
   const cambiar = <K extends keyof Formulario>(campo: K, valor: Formulario[K]) => {
     setF((x) => ({ ...x, [campo]: valor }));

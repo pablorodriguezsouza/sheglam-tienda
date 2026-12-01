@@ -78,7 +78,9 @@ const visible = (i: Imagen) => !colorInicial || !imagenes.some((x) => x.color ==
       if (indicador) indicador.textContent = visibles.length > 1 ? `${i + 1} / ${visibles.length}` : '';
       const indiceReal = [...pista.children].indexOf(visibles[i]!);
       for (const m of galeria.querySelectorAll<HTMLElement>('[data-miniatura]')) {
-        m.toggleAttribute('aria-current', Number(m.dataset['miniatura']) === indiceReal);
+        // aria-current="true" (vacío equivale a false para los lectores de pantalla y para el estilo aria-current:).
+        if (Number(m.dataset['miniatura']) === indiceReal) m.setAttribute('aria-current', 'true');
+        else m.removeAttribute('aria-current');
       }
     };
     pista.addEventListener('scroll', actualizar, { passive: true });

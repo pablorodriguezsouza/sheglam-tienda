@@ -148,8 +148,10 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
 </dialog>
 
 <script>
-  import { $cantidadTotal, abrirCarrito, agregar } from '../../stores/carrito';
+  import { $cantidadTotal, $carritoAbierto, abrirCarrito, agregar, cerrarCarrito } from '../../stores/carrito';
   import { montarFavoritos } from '../../lib/favoritos-cliente';
+  import { cargarCarrito, precargarCarritoAlInteractuar } from '../carrito/cargarCarrito';
+  import { registrarEvento, type ItemAnalitica } from '../../lib/analitica';
 
   // Favoritos (corazones de las cards y la ficha, contador): solo ids en este navegador.
   montarFavoritos();
@@ -165,12 +167,21 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
     if (contadorTexto) contadorTexto.textContent = String(n);
   });
   document.querySelector('[data-abrir-carrito]')?.addEventListener('click', () => abrirCarrito());
-  // 'Agregar al carrito' desde cualquier página (ficha, conjuntos, looks)
+  // El drawer (isla React) se monta recién al abrirlo o ante la intención de usarlo (cargarCarrito.ts).
+  $carritoAbierto.subscribe((abierto) => {
+    if (abierto) cargarCarrito().catch(() => cerrarCarrito());
+  });
+  precargarCarritoAlInteractuar();
+  // 'Agregar al carrito' desde cualquier página (ficha, conjuntos, looks). Funciona aunque el drawer no haya cargado.
   document.addEventListener('sheglam:agregar', (e) => {
-    const { varianteId, cantidad } = (e as CustomEvent<{ varianteId: string; cantidad: number }>).detail;
+    const { varianteId, cantidad, item } = (e as CustomEvent<{ varianteId: string; cantidad: number; item?: Omit<ItemAnalitica, 'cantidad'> }>).detail;
     agregar(varianteId, cantidad);
     abrirCarrito();
-    document.dispatchEvent(new CustomEvent('sheglam:agregado'));
+    cargarCarrito().then(
+      () => document.dispatchEvent(new CustomEvent('sheglam:agregado')),
+      () => {},
+    );
+    if (item) registrarEvento({ tipo: 'agregar_al_carrito', items: [{ ...item, cantidad }] });
   });
 
   // Header compacto al hacer scroll. Con histéresis: al compactarse el header mide ~24 px menos, el

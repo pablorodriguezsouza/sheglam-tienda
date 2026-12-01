@@ -132,7 +132,8 @@ test.describe('ficha de producto', () => {
     const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents();
     const producto = jsonLd.map((t) => JSON.parse(t)).find((d) => d['@type'] === 'Product');
     expect(producto.offers.priceCurrency).toBe('UYU');
-    expect(producto.offers.highPrice).toBe(1490);
+    // Fase 7a: una Offer al precio de lista (los descuentos por medio de pago no son otra oferta).
+    expect(producto.offers).toMatchObject({ '@type': 'Offer', price: '1490.00', availability: 'https://schema.org/InStock' });
 
     await page.getByRole('button', { name: 'Guía de talles' }).click();
     const guia = page.getByRole('dialog', { name: /Guía de talles/ });
@@ -180,7 +181,7 @@ test.describe('ficha de producto', () => {
     await boton.click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { _agregado?: unknown })._agregado))
-      .toEqual({ varianteId: conStock.id, cantidad: 1 });
+      .toMatchObject({ varianteId: conStock.id, cantidad: 1, item: { id: p.id, nombre: p.nombre, precio: p.precio_lista } });
 
     // WhatsApp con producto, talle y color
     const href = await selector.locator('[data-whatsapp-producto]').getAttribute('href');

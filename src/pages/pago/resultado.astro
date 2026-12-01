@@ -72,6 +72,8 @@ const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
               Ver mi pedido
             </a>
             <div data-vaciar-carrito hidden />
+            {/* Analítica (compra): número y monto, nada personal; una vez por pedido (src/lib/analitica.ts). */}
+            <div data-analitica-compra data-pedido={textoNumero} data-valor={String(v.total)} hidden />
           </>
         )
       }
@@ -155,6 +157,12 @@ const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
 
 <script>
   import { vaciar } from '../../stores/carrito';
+  import { registrarCompraUnaVez } from '../../lib/analitica';
+
+  const compra = document.querySelector<HTMLElement>('[data-analitica-compra]');
+  if (compra?.dataset['pedido']) {
+    registrarCompraUnaVez({ tipo: 'compra', pedido: compra.dataset['pedido'], valor: Number(compra.dataset['valor']) || 0, items: [] });
+  }
 
   // Pago aprobado: recién ahora se vacía el carrito (si el pago no salía, la clienta lo necesitaba para
   // volver a intentar o pagar con transferencia) y el borrador del checkout.

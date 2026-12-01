@@ -4,13 +4,19 @@ import Listado from '../components/listado/Listado.astro';
 import Migas from '../components/ui/Migas.astro';
 import BannerContenido from '../components/layout/BannerContenido.astro';
 import { obtenerCatalogo } from '../lib/catalogo/fuente';
-import { productosEnPromo, textoPromo, urlCategoria } from '../lib/catalogo/consultas';
+import { filtrosDesdeUrl, hayFiltrosActivos, productosEnPromo, textoPromo, urlCategoria } from '../lib/catalogo/consultas';
 
 const catalogo = await obtenerCatalogo();
 const promos = catalogo.promociones;
 const banners = catalogo.banners.filter((b) => b.ubicacion === 'promo');
+const filtros = filtrosDesdeUrl(Astro.url.searchParams);
 ---
-<Tienda titulo="Promo" descripcion="Promos de SHE GLAM: 2x en tops y shorts, precios especiales y más.">
+<Tienda
+  titulo="Promo"
+  descripcion="Promos de SHE GLAM: 2x en tops y shorts, precios especiales y más."
+  noIndexar={hayFiltrosActivos(filtros)}
+  pagina={filtros.pagina}
+>
   {banners.map((b) => <BannerContenido banner={b} />)}
   <div class="contenedor py-6 md:py-10">
     <Migas items={[{ nombre: 'Promo' }]} />

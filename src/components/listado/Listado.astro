@@ -130,6 +130,7 @@ const cantidadFiltros = chips.length;
       </ul>
     )}
 
+    {resultado.productos.length > 0 && <h2 class="solo-lectores">Productos</h2>}
     {resultado.productos.length > 0 ? (
       <ul
         class="grid grid-cols-2 gap-x-3 gap-y-8 data-[movil=1]:grid-cols-1 sm:grid-cols-3 sm:data-[movil=1]:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 xl:data-[desktop=2]:grid-cols-2 lg:data-[desktop=2]:grid-cols-2 md:gap-x-4"

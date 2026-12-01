@@ -1,20 +1,15 @@
 ---
 /** Migas de pan + datos estructurados BreadcrumbList. */
+import { jsonLdMigas, serializarJsonLd } from '../../lib/seo/jsonld';
+import { urlAbsoluta } from '../../lib/seo/urls';
+
 interface Props {
   items: { nombre: string; href?: string }[];
 }
 const { items } = Astro.props;
 const todos = [{ nombre: 'Inicio', href: '/' }, ...items];
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: todos.map((item, i) => ({
-    '@type': 'ListItem',
-    position: i + 1,
-    name: item.nombre,
-    ...(item.href ? { item: new URL(item.href, Astro.site).href } : {}),
-  })),
-};
+const sitio = Astro.site ?? Astro.url.origin;
+const jsonLd = jsonLdMigas(todos.map((item) => ({ nombre: item.nombre, url: item.href ? urlAbsoluta(item.href, sitio) : undefined })));
 ---
 <nav aria-label="Migas de pan" class="text-sm text-gris">
   <ol class="flex flex-wrap items-center gap-1.5">
@@ -30,4 +25,4 @@ const jsonLd = {
     ))}
   </ol>
 </nav>
-<script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+<script type="application/ld+json" set:html={serializarJsonLd(jsonLd)} />

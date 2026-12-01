@@ -41,6 +41,11 @@ export default defineConfig({
       // por prop al componente.
       PUBLIC_TURNSTILE_SITE_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       TURNSTILE_SECRET_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Analítica (README → Calidad → Analítica). Públicas (van al HTML) pero leídas en RUNTIME, como la site key
+      // de Turnstile. Cloudflare Web Analytics: sin cookies. Meta Pixel y GA4: SOLO con consentimiento.
+      PUBLIC_CF_ANALYTICS_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+      PUBLIC_META_PIXEL_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
+      PUBLIC_GA4_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
 });

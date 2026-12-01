@@ -1,31 +1,43 @@
 ---
 /**
- * Aviso de privacidad discreto (src/lib/consentimiento.ts). Arranca oculto y el script lo muestra si
- * este navegador todavía no lo cerró: sin JavaScript no aparece (y no bloquea nada).
+ * Aviso de privacidad discreto (src/lib/consentimiento.ts). Viene en el HTML (se ve en el primer pintado, sin
+ * esperar al JavaScript) y lo oculta antes de pintar el script en línea del <head> si este navegador ya lo
+ * respondió (<html data-aviso-cerrado>, ver global.css); ese mismo script atiende los botones. Sin JavaScript no
+ * aparece (<noscript> del layout).
+ * Con Meta Pixel o GA4 activados (`pedirConsentimiento`) pide "Aceptar" / "Rechazar"; al aceptar se cargan en
+ * esta misma página (src/lib/analitica.ts).
  */
-import { PEDIR_CONSENTIMIENTO } from '../../lib/consentimiento';
-
 interface Props {
   /** Sube el aviso en páginas con barra fija abajo en mobile (igual que el botón de WhatsApp). */
   arriba?: boolean;
+  /** Hay herramientas con cookies de terceros activadas (requiereConsentimiento). */
+  pedirConsentimiento?: boolean;
 }
-const { arriba = false } = Astro.props;
+const { arriba = false, pedirConsentimiento = false } = Astro.props;
 ---
 <section
   data-aviso-privacidad
-  hidden
+  data-pedir-consentimiento={pedirConsentimiento ? '' : undefined}
   aria-label="Aviso de privacidad"
   class:list={[
     'fixed left-4 right-20 z-30 max-w-sm rounded-md border border-sand bg-blanco p-4 text-sm text-chocolate shadow-suave sm:right-auto',
     arriba ? 'bottom-24 lg:bottom-4' : 'bottom-4',
   ]}
 >
-  <p>
-    Usamos almacenamiento local para que funcionen el carrito y tus favoritos. Más info en
-    <a href="/privacidad" class="font-semibold underline underline-offset-2">Privacidad</a>.
-  </p>
+  {pedirConsentimiento ? (
+    <p>
+      Usamos almacenamiento local para que funcionen el carrito y tus favoritos y, si aceptás, cookies de medición de
+      Meta y Google para mejorar la tienda y los anuncios. Más info en
+      <a href="/privacidad" class="font-semibold underline underline-offset-2">Privacidad</a>.
+    </p>
+  ) : (
+    <p>
+      Usamos almacenamiento local para que funcionen el carrito y tus favoritos. Más info en
+      <a href="/privacidad" class="font-semibold underline underline-offset-2">Privacidad</a>.
+    </p>
+  )}
   <div class="mt-3 flex flex-wrap gap-2">
-    {PEDIR_CONSENTIMIENTO ? (
+    {pedirConsentimiento ? (
       <>
         <button type="button" class="btn btn-primario min-h-10 px-4 py-1" data-aviso-respuesta="aceptado">Aceptar</button>
         <button type="button" class="btn btn-secundario min-h-10 px-4 py-1" data-aviso-respuesta="rechazado">Rechazar</button>
@@ -39,16 +51,18 @@ const { arriba = false } = Astro.props;
 </section>
 
 <script>
-  import { almacenLocal, debeMostrarAviso, guardarEstadoAviso, leerEstadoAviso, type EstadoAviso } from '../../lib/consentimiento';
+  import { almacenLocal, debeMostrarAviso, leerEstadoAviso } from '../../lib/consentimiento';
+  import { activarAnalitica } from '../../lib/analitica';
 
+  // Guardar la respuesta y cerrar lo hace el script en línea del <head> (anda desde el primer pintado).
   const aviso = document.querySelector<HTMLElement>('[data-aviso-privacidad]');
-  if (aviso && debeMostrarAviso(leerEstadoAviso(almacenLocal()))) {
-    aviso.hidden = false;
-    aviso.querySelectorAll<HTMLButtonElement>('[data-aviso-respuesta]').forEach((boton) => {
-      boton.addEventListener('click', () => {
-        guardarEstadoAviso(almacenLocal(), boton.dataset['avisoRespuesta'] as EstadoAviso);
-        aviso.hidden = true;
-      });
-    });
+  if (aviso && !debeMostrarAviso(leerEstadoAviso(almacenLocal()), aviso.hasAttribute('data-pedir-consentimiento'))) {
+    aviso.hidden = true; // por si el script del <head> no pudo correr
   }
+  // "Aceptar": Meta Pixel / GA4 (si están activados) en esta misma página.
+  document.addEventListener('sheglam:aviso', (e) => {
+    if ((e as CustomEvent<string>).detail === 'aceptado') activarAnalitica();
+  });
+  // En cada página: solo carga algo si están activados y la clienta ya había aceptado.
+  activarAnalitica();
 </script>

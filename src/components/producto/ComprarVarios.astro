@@ -18,6 +18,9 @@ const { id, titulo, textoBoton, productos } = Astro.props;
 const disponibles = productos.filter((p) => !estaAgotado(p));
 const datos = disponibles.map((p) => ({
   id: p.id,
+  // nombre y precio: solo para la analítica (el carrito y el checkout los recalculan en el servidor).
+  nombre: p.nombre,
+  precio: p.precio_lista,
   variantes: p.variantes.map((v) => ({ id: v.id, talle: v.talle, color: v.color, disponible: v.disponible })),
 }));
 ---
@@ -68,6 +71,8 @@ const datos = disponibles.map((p) => ({
 <script>
   interface Datos {
     id: string;
+    nombre: string;
+    precio: number;
     variantes: { id: string; talle: string; color: string; disponible: number }[];
   }
 
@@ -108,22 +113,22 @@ const datos = disponibles.map((p) => ({
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const elegidas: string[] = [];
+      const elegidas: { varianteId: string; item: { id: string; nombre: string; precio: number; variante: string } }[] = [];
       for (const fs of fieldsets) {
         const producto = datos.find((d) => d.id === fs.dataset['producto']);
         const color = fs.querySelector<HTMLSelectElement>('[data-color]')?.value;
         const talle = fs.querySelector<HTMLSelectElement>('[data-talle]')?.value;
         const v = producto?.variantes.find((x) => x.color === color && x.talle === talle && x.disponible > 0);
-        if (!v) {
+        if (!producto || !v) {
           error.textContent = 'Elegí el talle de cada prenda.';
           fs.querySelector<HTMLSelectElement>('[data-talle]')?.focus();
           return;
         }
-        elegidas.push(v.id);
+        elegidas.push({ varianteId: v.id, item: { id: producto.id, nombre: producto.nombre, precio: producto.precio, variante: `${v.talle} / ${v.color}` } });
       }
       dialogo.close();
-      for (const varianteId of elegidas) {
-        document.dispatchEvent(new CustomEvent('sheglam:agregar', { detail: { varianteId, cantidad: 1 } }));
+      for (const { varianteId, item } of elegidas) {
+        document.dispatchEvent(new CustomEvent('sheglam:agregar', { detail: { varianteId, cantidad: 1, item } }));
       }
     });
   }

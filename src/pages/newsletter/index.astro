@@ -24,7 +24,7 @@ const codigo = Astro.url.searchParams.get('r');
 const mensaje = codigo && Object.hasOwn(MENSAJES, codigo) ? MENSAJES[codigo] : undefined;
 if (mensaje) Astro.response.headers.set('cache-control', 'no-store');
 ---
-<Tienda titulo="Newsletter" descripcion="Enterate primero de los drops, reposiciones y promos de SHE GLAM." noIndexar={Boolean(mensaje)}>
+<Tienda titulo="Newsletter" descripcion="Enterate primero de los drops, reposiciones y promos de SHE GLAM." noIndexar>
   <div class="contenedor max-w-2xl space-y-6 py-12 md:py-16">
     <h1 id="titulo-newsletter-pagina" class="text-4xl">Enterate primero de los drops y promos 🤎</h1>
     {mensaje && (

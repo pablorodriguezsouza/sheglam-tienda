@@ -5,6 +5,7 @@ import { formatearVencimiento } from '../../lib/formato/fecha';
 import { formatearPrecio } from '../../lib/formato/moneda';
 import { parsearNumeroPedido } from '../../lib/formato/numeroPedido';
 import { puedeCancelarCliente, rutaResultadoPago } from '../../lib/pedidos/consulta';
+import { serializarJsonLd } from '../../lib/seo/jsonld';
 
 interface Props {
   pedido: PedidoCliente;
@@ -33,6 +34,17 @@ const avisoCancelacion =
         : null;
 const vence = p.reservaVenceAt ? formatearVencimiento(p.reservaVenceAt) : null;
 const numeroPedido = parsearNumeroPedido(p.numero) ?? 0;
+// Analítica (compra): transferencia y efectivo cuentan al crear el pedido; Mercado Pago, recién pagado. Solo el
+// número, montos y prendas (nombre, talle, color): nada personal. Se registra una vez por pedido (analitica.ts).
+const compraConcretada = p.estado !== 'cancelado' && (p.metodoPago !== 'mercadopago' || p.estado !== 'pendiente_pago');
+const datosCompra = compraConcretada
+  ? {
+      pedido: p.numero,
+      valor: p.total,
+      envio: p.costoEnvio,
+      items: p.items.map((i) => ({ nombre: i.nombre, precio: i.precioUnitario, cantidad: i.cantidad, variante: `${i.talle} / ${i.color}` })),
+    }
+  : null;
 
 const envioTexto = {
   retiro_salinas: 'Retiro en Salinas',
@@ -66,6 +78,7 @@ const estados: Record<PedidoCliente['estado'], string> = {
 };
 ---
 <div class="mx-auto max-w-2xl space-y-8" data-confirmacion data-numero={p.numero}>
+  {datosCompra && <script type="application/json" data-analitica-compra set:html={serializarJsonLd(datosCompra)} />}
   <header class="space-y-2 text-center">
     <p class="font-script text-2xl text-chocolate-claro">{saludo}</p>
     <h1 class="text-4xl">Pedido {p.numero}</h1>
@@ -230,6 +243,16 @@ const estados: Record<PedidoCliente['estado'], string> = {
 
 <script>
   import { formatearVencimiento } from '../../lib/formato/fecha';
+  import { registrarCompraUnaVez, type EventoAnalitica } from '../../lib/analitica';
+
+  const compra = document.querySelector('[data-analitica-compra]')?.textContent;
+  if (compra) {
+    try {
+      registrarCompraUnaVez({ tipo: 'compra', ...(JSON.parse(compra) as Omit<Extract<EventoAnalitica, { tipo: 'compra' }>, 'tipo'>) });
+    } catch {
+      /* la analítica nunca rompe la página */
+    }
+  }
 
   // "¿No hiciste este pedido? Cancelalo" desde el email: llega con #cancelar y abre la confirmación.
   const detalleCancelar = document.querySelector<HTMLDetailsElement>('[data-detalle-cancelar]');

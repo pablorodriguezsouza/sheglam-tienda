@@ -2,7 +2,7 @@
 
 Tienda de ropa deportiva (Uruguay). Astro 7 (SSR en Cloudflare Workers) + islas React + Supabase + Mercado Pago.
 
-> **Estado:** Fase 5 de 8 (5a acceso al panel, 5b productos y 5c pedidos en el panel de la admin; antes: catálogo, checkout con transferencia/efectivo y Mercado Pago). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
+> **Estado:** Fase 7 de 8 (7a: velocidad, SEO, accesibilidad y analítica; antes: catálogo, checkout con transferencia/efectivo y Mercado Pago, panel de la admin, contenido y clientas). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
 > El README completo (deploy, Mercado Pago, backups) se termina en la fase 8.
 
 ## Requisitos
@@ -308,7 +308,7 @@ Las páginas `/sobre-nosotras`, `/contacto`, `/envios`, `/preguntas-frecuentes`,
 - **Markdown permitido:** el de `src/lib/markdown.ts` (títulos `## `/`### `, negrita, itálica, listas y links). El HTML se escapa siempre.
 - **Valores en vivo:** `{{envio_gratis}}`, `{{retiro_salinas}}`, `{{entrega_montevideo}}`, `{{agencia_interior}}`, `{{cuotas}}`, `{{descuento_transferencia}}`, `{{descuento_efectivo}}` y `{{reserva_*}}` salen de `settings` (panel → Configuración); `{{email}}`, `{{instagram}}` y `{{horario}}`, de `src/config/site.ts` (ver `src/lib/paginas.ts`). Una clave mal escrita hace fallar los tests.
 - **Datos que faltan:** van como `[COMPLETAR: …]` y las dudas legales como `[VERIFICAR: …]` (lista en `docs/pendientes.md`). Los legales son **borradores**: revisarlos con un profesional antes de publicar.
-- **Aviso de privacidad:** `src/components/layout/AvisoPrivacidad.astro` + `src/lib/consentimiento.ts`. Si en la fase 7 se activan Meta Pixel o GA4: `PEDIR_CONSENTIMIENTO = true` y cargarlos solo cuando `consentimientoOtorgado()` dé true.
+- **Aviso de privacidad:** `src/components/layout/AvisoPrivacidad.astro` + `src/lib/consentimiento.ts`. Con Meta Pixel o GA4 activados pide consentimiento solo (ver *Calidad → Analítica*).
 
 ## Clientas: newsletter, avisos de stock, seguimiento y favoritos (fase 6b)
 
@@ -343,6 +343,60 @@ Código: [`src/lib/clientas/`](src/lib/clientas/) (sin Astro, con tests), [`src/
 
 **Emails en desarrollo y e2e**: `RESEND_API_URL` (solo fuera de producción; en producción se ignora) apunta el enviador a otra API compatible. Playwright usa el **emulador de Resend** del Supabase local (`POST /resend/emails`, solo con `SUPABASE_LOCAL_TEST=1`): no manda nada, guarda los emails y los tests leen los links en `GET /__test/emails?para=…`.
 
+## Calidad: velocidad, SEO, accesibilidad y analítica (fase 7a)
+
+### Medir la velocidad (Lighthouse)
+
+```bash
+npm run lighthouse                  # build de producción + medición mobile
+npm run lighthouse -- --corridas=3  # 3 corridas por página, se queda con la mediana
+npm run lighthouse -- --sin-build   # reusa el dist/ que dejó la corrida anterior
+```
+
+[`scripts/lighthouse.ts`](scripts/lighthouse.ts) levanta el Supabase local (PGlite, puerto 54331), hace `astro build` apuntando a esa base, sirve el build con `astro preview` (workerd, el runtime de Cloudflare Workers; puerto 4331) y mide con el Chromium de Playwright, con la emulación **mobile** por defecto de Lighthouse (Moto G Power, 4G lenta simulada, CPU ×4), la home, `/categoria/calzas` y `/producto/calza-scrunch`. Muestra Performance, Accesibilidad, Buenas prácticas, SEO, LCP, CLS y TBT, y guarda los reportes (HTML para abrir en el navegador y JSON) en `.lighthouse/` (ignorado por git). Termina con error si alguna puntuación queda debajo de 90. Usa sus propios puertos: no choca con `npm run dev:local` ni con los e2e.
+
+**Los números locales son orientativos.** En local no hay CDN ni compresión (Lighthouse avisa del HTML sin comprimir; en Cloudflare sale con Brotli/gzip), la base corre en la misma máquina y el catálogo demo usa **placeholders SVG** livianos (Chrome no los toma como LCP: localmente el LCP es texto; con fotos reales, el LCP de la ficha es la primera foto, que va con `fetchpriority="high"`). En producción medir con [PageSpeed Insights](https://pagespeed.web.dev/) sobre el dominio (suma datos reales de Chrome).
+
+**Últimas puntuaciones** (mobile, local, 2026-11-30; antes → después de la fase 7a):
+
+| Página | Performance | Accesibilidad | Buenas prácticas | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|
+| `/` | 99 → **100** | 100 → **100** | 100 → **100** | 100 → **100** | 1,6 s → **1,4 s** | 0,001 → **0,001** | 4 ms → **0 ms** |
+| `/categoria/calzas` | 94 → **99** | 98 → **100** | 100 → **100** | 100 → **100** | 3,0 s → **2,0 s** | 0,005 → **0** | 85 ms → **71 ms** |
+| `/producto/calza-scrunch` | 86 → **100** | 100 → **100** | 100 → **100** | 100 → **100** | 4,1 s → **1,2 s** | 0,003 → **0,003** | 0 ms → **0 ms** |
+
+**Qué se hizo para la velocidad**
+- **Carrito diferido:** el drawer (isla React, ~70 KB comprimidos con React) ya no se baja en cada página: [`cargarCarrito.ts`](src/components/carrito/cargarCarrito.ts) lo monta al abrirlo o ante la intención (apuntar o tocar el ícono, elegir talle, un botón de agregar). "Agregar" sigue andando antes de que cargue (el store y el contador son del header, sin React) y el drawer se abre solo al montarse. JavaScript inicial de la ficha: de ~300 KB a ~25 KB (sin comprimir).
+- **Fuentes:** solo subsets latinos ([`Fuentes.astro`](src/components/layout/Fuentes.astro)), `font-display: swap` y `preload` de la crítica (DM Sans, la del texto de arriba).
+- **Aviso de privacidad sin esperar al JavaScript:** viene en el HTML y un script mínimo en el `<head>` lo oculta antes de pintar si ya se respondió y atiende sus botones (antes aparecía tarde y era el LCP de la ficha).
+- **Imágenes:** la del LCP (hero de la home, primeras cards del listado, primera foto de la ficha) con `fetchpriority="high"` y sin lazy; el resto `loading="lazy"`, todas con `srcset`/`sizes` (480/960/1600 WebP) y `width`/`height` (CLS ≈ 0).
+- **Caché:** `/_astro/*` sale `immutable` (lo inyecta el adaptador de Cloudflare en `_headers`).
+
+### SEO
+
+- **`/sitemap.xml`** dinámico ([`src/lib/seo/sitemap.ts`](src/lib/seo/sitemap.ts)): home, categorías, colecciones, promo, productos publicados y páginas de contenido. Nada del panel, checkout, pedidos, pagos, seguimiento, favoritos, newsletter ni avisos de stock.
+- **`/robots.txt`** bloquea esas rutas privadas y apunta al sitemap. Se genera en el build con **`PUBLIC_SITE_URL`**, igual que los canonical y las URLs del sitemap y de Open Graph: **el build de producción tiene que tener `PUBLIC_SITE_URL` con el dominio real** (si falta, dicen `localhost`).
+- **Canonical** sin query (filtros, orden, `?color=`, utm…) salvo la paginación (`?pagina=N`, que también va en el título). Con filtros: `noindex`. También `noindex`: checkout, pedido, pago, seguimiento, favoritos, newsletter, avisos de stock, búsqueda y 404 (el panel ya lo tenía).
+- **Open Graph y Twitter** completos en cada página. Ficha: su primera foto (960 px), `og:type=product` con precio y disponibilidad. Home y páginas sin foto propia: [`public/og-default.jpg`](public/og-default.jpg) (1200×630, de la marca). Si cambia la marca: `npx tsx scripts/generar-og.ts` regenera esa imagen y `public/logo-512.png`.
+- **JSON-LD** ([`src/lib/seo/jsonld.ts`](src/lib/seo/jsonld.ts)): `Product` con `Offer` (precio de lista, `UYU`, disponibilidad) en la ficha; `Organization` y `WebSite` con `SearchAction` (→ `/buscar?q=`) en la home; `BreadcrumbList` en las migas. En producción, probarlo con la [prueba de resultados enriquecidos](https://search.google.com/test/rich-results) de Google.
+
+### Accesibilidad (WCAG 2.1 AA)
+
+[`tests/e2e/accesibilidad.spec.ts`](tests/e2e/accesibilidad.spec.ts) corre axe (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) en **todas** las páginas públicas y en las principales del panel, en mobile y desktop: falla con cualquier violación seria o crítica, y las moderadas o menores quedan como anotación del test (hoy: ninguna). También prueba con teclado el salto al contenido y el foco visible, el menú, el drawer del carrito, los filtros, la galería y los modales (`<dialog>` con el foco adentro, Escape cierra y el foco vuelve al botón). El contraste de los colores de la marca lo verifica `tests/unit/brand.test.ts`.
+
+### Analítica
+
+| Herramienta | Variable (Worker) | Cookies | Consentimiento |
+|---|---|---|---|
+| Cloudflare Web Analytics | `PUBLIC_CF_ANALYTICS_TOKEN` | No | No hace falta |
+| Meta Pixel | `PUBLIC_META_PIXEL_ID` | Sí (de terceros) | **Sí**: se carga solo después de "Aceptar" |
+| Google Analytics 4 | `PUBLIC_GA4_ID` (`G-…`) | Sí (de terceros) | **Sí**: se carga solo después de "Aceptar" |
+
+- Se leen en **runtime** (variables del Worker: `npx wrangler secret put PUBLIC_CF_ANALYTICS_TOKEN`, o en el panel de Cloudflare), sin rebuild. Un valor con formato inválido se ignora (y se avisa en el log).
+- **Cloudflare Web Analytics:** Cloudflare → Analytics & Logs → Web Analytics → *Add a site* → copiar el `token` del snippet. Con la variable cargada, el layout de la tienda agrega el beacon (en el panel no).
+- **Eventos de e-commerce** ([`src/lib/analitica.ts`](src/lib/analitica.ts)): `ver_producto` (ficha), `agregar_al_carrito` (ficha, conjuntos y looks), `iniciar_checkout` (al entrar al checkout con prendas) y `compra` (confirmación del pedido: transferencia y efectivo al crearlo, Mercado Pago ya pagado; y resultado del pago aprobado; una vez por pedido). Llevan ids, nombres de producto, cantidades y montos en UYU: **nunca datos personales**. Se traducen a los eventos estándar de Meta (`ViewContent`, `AddToCart`, `InitiateCheckout`, `Purchase`) y de GA4 (`view_item`, `add_to_cart`, `begin_checkout`, `purchase`). Hoy no se envían a ningún lado: solo se emiten dentro de la página (`CustomEvent('sheglam:analitica')`).
+- **Activar Meta Pixel o GA4 cambia la política de privacidad.** Con alguna de las dos variables, el aviso de privacidad pasa solo a pedir consentimiento ("Aceptar" / "Rechazar", y vuelve a aparecerle a quien solo lo había cerrado), y esas herramientas se cargan únicamente después de "Aceptar". **Antes de activarlas:** actualizar la sección *Cookies* de [`privacidad.md`](src/content/paginas/privacidad.md) (qué herramientas, qué datos, para qué, transferencia de datos a Meta/Google fuera de Uruguay, cómo retirar el consentimiento) y revisarla con el profesional; sumar sus dominios a la CSP (fase 7b) y ver los pendientes en `docs/pendientes.md`.
+
 ## Tests
 
 | Comando | Qué corre |
@@ -350,6 +404,7 @@ Código: [`src/lib/clientas/`](src/lib/clientas/) (sin Astro, con tests), [`src/
 | `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
 | `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (con su emulador de Resend) y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; panel de la admin; newsletter, avisos de stock, seguimiento y favoritos). Antes: los puertos 4321, 54321 y 54329 libres |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
+| `npm run lighthouse` | Lighthouse mobile contra un build de producción local (ver *Calidad*). No corre en el CI |
 
 ## Marca
 

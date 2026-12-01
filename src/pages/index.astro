@@ -25,6 +25,8 @@ import BannerContenido from '../components/layout/BannerContenido.astro';
 import FormularioNewsletter from '../components/clientas/FormularioNewsletter.astro';
 import { siteKeyTurnstile } from '../lib/clientas/servidor';
 import { fuenteImagen } from '../lib/catalogo/imagenes';
+import { jsonLdOrganizacion, jsonLdSitioWeb, serializarJsonLd } from '../lib/seo/jsonld';
+import { urlAbsoluta } from '../lib/seo/urls';
 
 const catalogo = await obtenerCatalogo();
 const { config } = catalogo;
@@ -84,8 +86,16 @@ const beneficios = [
     texto: 'Te ayudamos por WhatsApp',
   },
 ] as const;
+
+// Datos estructurados de la home: la marca (logo, Instagram) y el sitio con su buscador (/buscar?q=).
+const sitio = Astro.site ?? Astro.url.origin;
+const inicio = urlAbsoluta('/', sitio);
+const organizacion = jsonLdOrganizacion({ nombre: site.nombre, url: inicio, logo: urlAbsoluta('/logo-512.png', sitio), redes: [site.instagram] });
+const sitioWeb = jsonLdSitioWeb({ nombre: site.nombre, url: inicio, idioma: site.locale });
 ---
 <Tienda>
+  <script slot="head" type="application/ld+json" set:html={serializarJsonLd(organizacion)} />
+  <script slot="head" type="application/ld+json" set:html={serializarJsonLd(sitioWeb)} />
   <!-- Hero -->
   <section class="bg-cream">
     <div class="contenedor grid grid-cols-1 items-center gap-8 py-10 md:min-h-[70svh] md:grid-cols-2 md:py-16">

@@ -20,6 +20,10 @@ import {
 import { calcularPrecios } from '../../lib/precios/calcularPrecios';
 import { markdownAHtml, markdownATexto } from '../../lib/markdown';
 import { formatearPrecio } from '../../lib/formato/moneda';
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import { jsonLdProducto, serializarJsonLd } from '../../lib/seo/jsonld';
+import { imagenAbsoluta, urlCanonica } from '../../lib/seo/urls';
+import { site } from '../../config/site';
 
 const catalogo = await obtenerCatalogo();
 const producto = catalogo.productos.find((p) => p.slug === Astro.params.slug);
@@ -42,28 +46,35 @@ const descripcion = markdownATexto(producto.descripcion_md) || `${producto.nombr
 const envios = catalogo.config.envios as Record<string, { habilitado?: boolean; precio?: number | null; dias?: string; agencias?: string[] } | undefined>;
 const umbral = catalogo.config.envio_gratis_umbral;
 
-const imagenPrincipal = producto.imagenes[0]?.path;
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: producto.nombre,
-  description: descripcion,
-  sku: producto.variantes[0]?.sku,
-  brand: { '@type': 'Brand', name: 'SHE GLAM' },
-  image: producto.imagenes.slice(0, 4).map((i) => new URL(i.path, Astro.site).href),
-  offers: {
-    '@type': 'AggregateOffer',
-    priceCurrency: 'UYU',
-    lowPrice: precios.transferencia,
-    highPrice: precios.lista,
-    offerCount: producto.variantes.length,
-    availability: estaAgotado(producto) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-    url: new URL(`/producto/${producto.slug}`, Astro.site).href,
-  },
-};
+// Para compartir: la primera foto en su versión de 960 px (WebP), con su proporción si se conoce.
+const imagenPrincipal = producto.imagenes[0];
+const tamanoOg =
+  imagenPrincipal?.ancho && imagenPrincipal.alto ? { ancho: 960, alto: Math.round((960 * imagenPrincipal.alto) / imagenPrincipal.ancho) } : undefined;
+const sitio = Astro.site ?? Astro.url.origin;
+const agotado = estaAgotado(producto);
+const jsonLd = jsonLdProducto({
+  producto,
+  descripcion,
+  url: urlCanonica(`/producto/${producto.slug}`, sitio),
+  imagenes: producto.imagenes.slice(0, 4).map((i) => imagenAbsoluta(i.path, sitio, PUBLIC_SUPABASE_URL)),
+  agotado,
+  marca: site.nombre,
+  categoria: categoria?.nombre,
+});
+// Solo para la analítica (ver_producto): id, nombre y precio de lista. Nada personal.
+const datosAnalitica = { id: producto.id, nombre: producto.nombre, precio: precios.lista, categoria: categoria?.nombre };
 ---
-<Tienda titulo={producto.nombre} descripcion={descripcion} imagenOg={imagenPrincipal} whatsappArriba>
-  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+<Tienda
+  titulo={producto.nombre}
+  descripcion={descripcion}
+  imagenOg={imagenPrincipal?.path}
+  imagenOgAlt={imagenPrincipal?.alt || producto.nombre}
+  imagenOgTamano={tamanoOg}
+  producto={{ precio: precios.lista, disponible: !agotado }}
+  whatsappArriba
+>
+  <script slot="head" type="application/ld+json" set:html={serializarJsonLd(jsonLd)} />
+  <script type="application/json" data-analitica-producto set:html={serializarJsonLd(datosAnalitica)} />
 
   <div class="contenedor pb-28 pt-6 lg:pb-12">
     <Migas items={[...camino.map((c) => ({ nombre: c.nombre, href: urlCategoria(catalogo, c) })), { nombre: producto.nombre }]} />
@@ -155,3 +166,13 @@ const jsonLd = {
     )}
   </div>
 </Tienda>
+
+<script>
+  import { registrarEvento } from '../../lib/analitica';
+
+  const datos = document.querySelector('[data-analitica-producto]')?.textContent;
+  if (datos) {
+    const { id, nombre, precio, categoria } = JSON.parse(datos) as { id: string; nombre: string; precio: number; categoria?: string };
+    registrarEvento({ tipo: 'ver_producto', item: { id, nombre, precio, cantidad: 1, categoria } });
+  }
+</script>

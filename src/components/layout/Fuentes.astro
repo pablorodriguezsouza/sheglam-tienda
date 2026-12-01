@@ -1,0 +1,18 @@
+---
+/**
+ * Fuentes self-hosted (Fontsource), solo los subsets LATINOS: `latin` cubre todo el español (á, ñ, ¿, ¡…) y
+ * `latin-ext` otras tildes (nombres de productos o de clientas); por `unicode-range`, latin-ext se baja solo si
+ * en la página aparece alguno de esos caracteres. Sin cirílico, griego ni vietnamita.
+ * Todas con `font-display: swap` (lo trae Fontsource): el texto se ve enseguida con la fuente del sistema.
+ *
+ * Se precarga la crítica: DM Sans (latin), la del texto de todo lo que está arriba (anuncios, menú, precios,
+ * botones). Las de títulos (Playfair) y la script (Pacifico) llegan por el CSS.
+ */
+import '@fontsource/pacifico/latin-400.css';
+import '@fontsource/pacifico/latin-ext-400.css';
+import '@fontsource/playfair-display/latin-700-italic.css';
+import '@fontsource/playfair-display/latin-ext-700-italic.css';
+import '@fontsource-variable/dm-sans/wght.css';
+import dmSansLatin from '@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2?url';
+---
+<link rel="preload" href={dmSansLatin} as="font" type="font/woff2" crossorigin />

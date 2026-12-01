@@ -67,7 +67,7 @@ const campoInvalido = resultado?.resultado === 'invalido' ? resultado.campo : nu
 const envio = { retiro_salinas: 'Retiro en Salinas', entrega_montevideo: 'Entrega en Montevideo', agencia_interior: 'Envío al interior por agencia' } as const;
 const campo = 'mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base';
 ---
-<Tienda titulo="Seguí tu pedido" descripcion="Mirá en qué anda tu pedido de SHE GLAM con el número de pedido y tu email." noIndexar={resultado !== null}>
+<Tienda titulo="Seguí tu pedido" descripcion="Mirá en qué anda tu pedido de SHE GLAM con el número de pedido y tu email." noIndexar>
   {siteKey && <script is:inline slot="head" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
   <div class="contenedor max-w-2xl space-y-8 py-10 md:py-14">
     <header class="space-y-2">

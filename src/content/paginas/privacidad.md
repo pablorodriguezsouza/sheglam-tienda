@@ -49,7 +49,7 @@ Solo con los proveedores que necesitamos para que la tienda funcione, y solo par
 
 - **Mercado Pago:** procesamiento de los pagos con tarjeta.
 - **Supabase:** base de datos y almacenamiento de la tienda (pedidos, comprobantes, suscripciones y avisos de stock).
-- **Cloudflare:** alojamiento del sitio y protección contra bots (Turnstile).
+- **Cloudflare:** alojamiento del sitio, protección contra bots (Turnstile) y medición de visitas sin cookies (Web Analytics).
 - **Resend:** envío de los emails de tu pedido, de la newsletter y de los avisos de stock.
 - **Agencias de envío** (DAC, UES, Correo Uruguayo u otra que elijas): los datos necesarios para entregarte el paquete.
 
@@ -72,6 +72,7 @@ La tienda no usa cookies de publicidad. Usamos solo lo necesario para que funcio
 - **Almacenamiento local del navegador:** tu carrito, tus favoritos (solo qué productos guardaste, sin ningún dato tuyo) y que ya viste el aviso de privacidad. No se manda a ningún lado: queda en tu navegador y lo podés borrar cuando quieras.
 - **Sesión del panel de administración:** solo para quienes administran la tienda.
 - **Cloudflare Turnstile:** verificación contra bots al confirmar un pedido y en los formularios de newsletter, avisos de stock y seguimiento.
+- **Cloudflare Web Analytics:** cuenta visitas, páginas vistas y velocidad de carga en forma agregada. No usa cookies ni guarda nada en tu navegador, y no te identifica.
 
 Nada de esto necesita un aviso de cookies aparte: es almacenamiento necesario para lo que pediste, y los emails te llegan solo con tu consentimiento.
 

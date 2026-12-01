@@ -3,7 +3,7 @@
  * Selector de color y talle + botón "Agregar al carrito" (sticky en mobile).
  * Los talles sin stock se muestran tachados (no se ocultan) y se pueden elegir para consultar: al elegir uno
  * aparece "Avisame cuando vuelva" (email + consentimiento → POST /api/avisos-stock).
- * Al agregar dispara `sheglam:agregar` con { varianteId, cantidad } (lo escucha el carrito).
+ * Al agregar dispara `sheglam:agregar` con { varianteId, cantidad, item } (lo escucha el header; item es para la analítica).
  * ?talle=S preelige ese talle (el link del email "Volvió tu talle").
  */
 import type { Producto } from '../../lib/catalogo/tipos';
@@ -28,7 +28,10 @@ const talleInicial = talleParam && existe(talleParam, color) ? talleParam : null
 const siteKey = siteKeyTurnstile();
 const campo = 'mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base';
 const datos = {
+  // productoId y precio: solo para la analítica (el carrito y el checkout los recalculan en el servidor).
+  productoId: p.id,
   nombre: p.nombre,
+  precio: p.precio_lista,
   umbral: UMBRAL_ULTIMAS_UNIDADES,
   variantes: p.variantes.map((v) => ({ id: v.id, talle: v.talle, color: v.color, disponible: v.disponible })),
 };
@@ -126,7 +129,9 @@ const numeroWhatsapp = await whatsappTienda();
   import { prepararTurnstile } from '../../lib/turnstile-cliente';
 
   interface DatosSelector {
+    productoId: string;
     nombre: string;
+    precio: number;
     umbral: number;
     variantes: { id: string; talle: string; color: string; disponible: number }[];
   }
@@ -255,7 +260,8 @@ const numeroWhatsapp = await whatsappTienda();
     boton.addEventListener('click', () => {
       const v = variante(valor('talle'), valor('color'));
       if (!v || v.disponible === 0) return;
-      document.dispatchEvent(new CustomEvent('sheglam:agregar', { detail: { varianteId: v.id, cantidad: 1 } }));
+      const item = { id: datos.productoId, nombre: datos.nombre, precio: datos.precio, variante: `${v.talle} / ${v.color}` };
+      document.dispatchEvent(new CustomEvent('sheglam:agregar', { detail: { varianteId: v.id, cantidad: 1, item } }));
     });
 
     actualizar();

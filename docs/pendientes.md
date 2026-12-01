@@ -11,7 +11,7 @@ Hallazgos de severidad **baja** que quedaron abiertos al cerrar cada fase (crite
 ### Para fases siguientes
 - ~~**Fase 5 (admin):** pantalla de configuración con todos los plazos y topes de `settings` (reservas, `tope_reserva_pendientes_pct`, `max_emails_dia`, `email_avisos_admin`) y unificar el WhatsApp de `src/config/site.ts` con `settings.whatsapp`.~~ Hecho en la 5d (Configuración; el WhatsApp único es el de `settings` y la guarda de producción mira ese). Antes: dashboard con `estado_cron()` (5a); pedidos "revisar", `reactivar_pedido` y borrar comprobantes viejos (5c).
 - ~~**Fase 4 (Mercado Pago):** `crear_pedido` exige `ip_niveles`; usar la API de **Orders**.~~ Hecho en la fase 4.
-- **Fase 7:** la CSP tiene que permitir `challenges.cloudflare.com` (Turnstile) en `script-src` y `frame-src`.
+- **Fase 7b:** la CSP tiene que permitir `challenges.cloudflare.com` (Turnstile) en `script-src` y `frame-src`.
 - **Fase 8 (deploy):** migración y deploy del código de la fase 3 van juntos; probar concurrencia real de `crear_pedido` contra Postgres (PGlite es una sola conexión); verificar que pg_cron ejecute `CALL public.expirar_reservas_proc()`; cargar `PEDIDOS_HMAC_SECRET`, claves de Turnstile (no las de prueba) y el WhatsApp real **desde el panel → Configuración** (si no, los pedidos responden 503 a propósito); regla de rate limiting en el WAF para `/api/checkout` y `/api/cupones/validar`; no activar el seguimiento de clics de Resend.
 - **Limpieza menor:** `limitarEnNiveles` y el alcance `'amplios'` en `src/lib/pedidos/seguridad.ts` quedaron sin uso.
 
@@ -146,7 +146,7 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 - Sobre nosotras: la historia real de la marca y algún detalle personal o de la comunidad.
 
 ### Para fases siguientes
-- **Fase 7:** si se activan Meta Pixel o GA4, poner `PEDIR_CONSENTIMIENTO = true` (`src/lib/consentimiento.ts`), cargar esas herramientas solo con `consentimientoOtorgado()` y actualizar la sección de cookies de Privacidad. Cloudflare Web Analytics no usa cookies.
+- ~~**Fase 7:** si se activan Meta Pixel o GA4, pedir consentimiento y cargarlas solo con `consentimientoOtorgado()`.~~ Hecho en la 7a: con `PUBLIC_META_PIXEL_ID` o `PUBLIC_GA4_ID` el aviso pide consentimiento solo (ver *Fase 7a*). Falta actualizar la sección de cookies de Privacidad **antes** de activarlas.
 - ~~"Seguí tu pedido" (footer) lleva a la pregunta de la FAQ.~~ Hecho en la 6b: `/seguimiento` (número + email, rate limit, anti-enumeración); el footer y la FAQ llevan ahí.
 
 ## Fase 6b — clientas (newsletter, avisos de stock, seguimiento, favoritos)
@@ -173,3 +173,27 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 - **Fase 8 (deploy):** secrets `SITE_URL` y `CRON_SECRET` en GitHub para `avisos-stock.yml` (o el Cron Trigger de Cloudflare del README); verificar que pg_cron programó `sheglam-limpiar-clientas`; dominio verificado en Resend y probar con un email real que Gmail muestre "Darse de baja" (List-Unsubscribe-Post) y que el link de confirmación llegue sin reescribir (seguimiento de clics apagado); revisar el texto de Privacidad (newsletter, avisos, plazos de conservación) con el profesional.
 - **Mandar la newsletter**: la tienda junta las suscripciones con consentimiento y exporta el CSV con el link de baja de cada una; el envío de campañas (Resend Broadcasts u otra herramienta) queda fuera de esta fase. Si se usa otra herramienta, sus bajas no vuelven solas a la tienda: dar de baja a mano en el panel.
 
+## Fase 7a — velocidad, SEO, accesibilidad y analítica
+
+### Decisiones (para revisar si hiciera falta)
+- **Carrito diferido** (`src/components/carrito/cargarCarrito.ts`): el drawer se monta al abrirlo o ante la intención (puntero/toque/foco en el ícono, en los talles de la ficha o en los botones de agregar). La primera apertura sin intención previa (p. ej. con teclado directo al ícono en una conexión lenta) espera la descarga (~70 KB comprimidos). En desarrollo carga además el preámbulo de Fast Refresh (`@vitejs/plugin-react/preamble`, que en el build es un módulo vacío).
+- **Consecuencia del carrito diferido:** antes la isla consultaba `/api/carrito` en cada página que tuviera prendas guardadas y quitaba sola las variantes despublicadas. Ahora eso pasa al abrir el carrito o en el checkout (que revalida todo en el servidor): mientras tanto el contador del header puede contar una variante que ya no está.
+- **Aviso de privacidad en el HTML** + script en línea en el `<head>` (oculta el aviso si ya se respondió y atiende sus botones desde el primer pintado). Sin JavaScript no aparece (`<noscript><style>`).
+- **JSON-LD `Product` con una `Offer`** al precio de lista (el que se ve y se paga con tarjeta); los descuentos por transferencia/efectivo dependen del medio de pago, no son otra oferta. Sin `sku` cuando hay varias variantes. **Sitemap sin `lastmod`**: el catálogo público no trae fecha de modificación.
+- **Imagen OG de la ficha**: la versión de 960 px (WebP). Si la foto es SVG (placeholders del demo) va la de la marca (WhatsApp, Instagram y Facebook no muestran SVG).
+- **`compra` en la analítica**: transferencia y efectivo cuentan al crear el pedido; Mercado Pago, recién pagado. La vista pública del pedido no trae ids de producto: los ítems de la compra van con nombre, talle y color (sin id); si la primera vista es `/pago/resultado`, la compra se registra sin ítems (solo número y total).
+
+### Para la fase 7b (CSP y headers)
+- **Scripts en línea**: el del aviso de privacidad (`scriptAvisoEnLinea`, uno por valor de `pedirConsentimiento`) necesita su hash en `script-src` (o nonce). Los `<script type="application/ld+json">` y `application/json` son datos, no se ejecutan.
+- **Estilos en línea**: Astro incrusta como `<style>` el CSS chico (las `@font-face` de las fuentes) y el `<noscript><style>` del aviso; además hay atributos `style=` (colores de los swatches, hotspots del look). Hace falta `style-src 'unsafe-inline'` o hashes.
+- **Cloudflare Web Analytics**: `script-src https://static.cloudflareinsights.com` y `connect-src https://cloudflareinsights.com`.
+- **Si se activan Meta Pixel / GA4**: `script-src https://connect.facebook.net https://www.googletagmanager.com`, `connect-src`/`img-src` `https://www.facebook.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`.
+
+### Antes de activar Meta Pixel o GA4
+- Actualizar la sección *Cookies* de Privacidad (herramientas, datos, finalidad, transferencia internacional a Meta/Google, cómo retirar el consentimiento) y revisarla con el profesional.
+- Agregar un link "Preferencias de privacidad" (por ejemplo en el footer) que borre la respuesta guardada (`sg-aviso-privacidad`) y vuelva a mostrar el aviso: retirar el consentimiento tiene que ser tan fácil como darlo. Hoy no hace falta (no se pide consentimiento).
+
+### Para fases siguientes
+- **Fase 8 (deploy):** `PUBLIC_SITE_URL` con el dominio real **en el build** (canonical, sitemap, robots y Open Graph; si falta dicen `localhost`). Cargar `PUBLIC_CF_ANALYTICS_TOKEN` en el Worker. Medir con PageSpeed Insights sobre el dominio con fotos reales (el LCP de la ficha pasa a ser la foto) y probar el JSON-LD con la prueba de resultados enriquecidos de Google. Dar de alta el sitemap en Google Search Console.
+- **CSS:** un solo `global.css` de ~54 KB (10 KB comprimido) bloquea el render en todas las páginas, e incluye las utilidades del panel. Si en producción hiciera falta, separar el CSS del panel (Tailwind `@source`) o incrustar el crítico.
+- **Fotos reales**: reemplazar `public/og-default.jpg` y `public/logo-512.png` por las definitivas de la marca si las hay (mismo tamaño), o regenerarlas con `npx tsx scripts/generar-og.ts` si cambian colores o logo.

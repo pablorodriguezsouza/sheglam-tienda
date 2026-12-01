@@ -20,6 +20,8 @@ export interface LinksEmailPedido {
   urlPedido: string;
   /** El mismo con &cancelar=1 (abre la confirmación para cancelar). Solo si el pedido se puede cancelar. */
   urlCancelar?: string | undefined;
+  /** https://sheglam.uy/seguimiento (número + email, sin token: sirve aunque se pierda este email). */
+  urlSeguimiento?: string | undefined;
 }
 
 export interface Email {
@@ -58,7 +60,7 @@ function lineasTotales(p: PedidoCliente): [string, string][] {
 }
 
 /** "Recibimos tu pedido": transferencia (datos bancarios y plazo) o efectivo (cómo sigue). */
-export function emailPedidoRecibido(p: PedidoCliente, { urlPedido, urlCancelar }: LinksEmailPedido): Email {
+export function emailPedidoRecibido(p: PedidoCliente, { urlPedido, urlCancelar, urlSeguimiento }: LinksEmailPedido): Email {
   const cancelar = urlCancelar && puedeCancelarCliente(p) ? urlCancelar : null;
   const vence = p.reservaVenceAt ? formatearVencimiento(p.reservaVenceAt) : null;
   const total = formatearPrecio(p.total);
@@ -96,6 +98,7 @@ export function emailPedidoRecibido(p: PedidoCliente, { urlPedido, urlCancelar }
     pasos,
     urlPedido,
     cancelar,
+    seguimiento: urlSeguimiento ?? null,
   });
 }
 
@@ -108,6 +111,7 @@ export function emailPagoRecibido(p: PedidoCliente, { urlPedido }: { urlPedido: 
     pasos: ['Ahora preparamos tu pedido y te escribimos para coordinar la entrega.'],
     urlPedido,
     cancelar: null,
+    seguimiento: null,
   });
 }
 
@@ -119,9 +123,13 @@ interface PartesEmailPedido {
   pasos: string[];
   urlPedido: string;
   cancelar: string | null;
+  /** Link a /seguimiento (o null). */
+  seguimiento: string | null;
 }
 
-function armarEmailPedido(p: PedidoCliente, { asunto, intro, introHtml, pasos, urlPedido, cancelar }: PartesEmailPedido): Email {
+const textoSeguimiento = (numero: string) => `También podés seguirlo con el número ${numero} y tu email en:`;
+
+function armarEmailPedido(p: PedidoCliente, { asunto, intro, introHtml, pasos, urlPedido, cancelar, seguimiento }: PartesEmailPedido): Email {
   const total = formatearPrecio(p.total);
   const items = p.items.map((i) => ({
     detalle: `${i.nombre} — ${i.talle} / ${i.color} × ${String(i.cantidad)}`,
@@ -141,6 +149,7 @@ function armarEmailPedido(p: PedidoCliente, { asunto, intro, introHtml, pasos, u
     ...pasos,
     '',
     `Mirá tu pedido: ${urlPedido}`,
+    ...(seguimiento ? [`${textoSeguimiento(p.numero)} ${seguimiento}`] : []),
     ...(cancelar ? ['', `¿No hiciste este pedido? Cancelalo acá: ${cancelar}`] : []),
     '',
     'Gracias por elegirnos 🤎',
@@ -164,6 +173,7 @@ ${fila('Total', total, true)}
 </table>
 ${pasos.map((t) => `<p style="margin:12px 0">${escapar(t)}</p>`).join('\n')}
 <p style="margin:24px 0"><a href="${escapar(urlPedido)}" style="background:${c.chocolate};color:${c.cream};padding:12px 20px;border-radius:12px;text-decoration:none;display:inline-block">Ver mi pedido</a></p>
+${seguimiento ? `<p style="margin:12px 0;font-size:14px">${escapar(textoSeguimiento(p.numero))} <a href="${escapar(seguimiento)}" style="color:${c.chocolate}">${escapar(seguimiento)}</a></p>` : ''}
 ${cancelar ? `<p style="margin:16px 0;font-size:14px">¿No hiciste este pedido? <a href="${escapar(cancelar)}" style="color:${c.chocolate}">Cancelalo</a></p>` : ''}
 <p style="margin:24px 0 0">Gracias por elegirnos 🤎<br>SHE GLAM</p>
 </div></body></html>`;
@@ -275,6 +285,8 @@ export interface DatosEmailEstado {
   metodoEnvio: PedidoCliente['metodoEnvio'];
   agencia: string | null;
   seguimiento: string | null;
+  /** https://sheglam.uy/seguimiento: la clienta ve el estado con el número y su email (sin token). */
+  urlSeguimiento?: string | undefined;
 }
 
 export function emailEstadoPedido(d: DatosEmailEstado): Email {
@@ -299,6 +311,7 @@ export function emailEstadoPedido(d: DatosEmailEstado): Email {
     intro = `Tu pedido ${d.numero} ya salió para la entrega en Montevideo.`;
     if (d.seguimiento) pasos.push(`Número de seguimiento: ${d.seguimiento}`);
   }
+  if (d.urlSeguimiento) pasos.push(`Seguí tu pedido con el número ${d.numero} y tu email en ${d.urlSeguimiento}`);
   const lineas = d.items.map((i) => `${i.nombre} — ${i.talle} / ${i.color} × ${String(i.cantidad)}`);
   const total = formatearPrecio(d.total);
   const texto = ['¡Hola!', '', intro, '', ...lineas.map((l) => `· ${l}`), `Total: ${total}`, '', ...pasos, '', 'Gracias por elegirnos 🤎', 'SHE GLAM'].join('\n');

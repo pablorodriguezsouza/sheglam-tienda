@@ -1,0 +1,65 @@
+---
+/**
+ * /newsletter/baja?id=…&f=… — link de baja de cada email (sin login). GET: verifica la firma y muestra el
+ * botón "Darme de baja"; POST desde ese botón (mismo Origin): da de baja. También acepta el POST "un clic"
+ * del cliente de correo (List-Unsubscribe-Post, RFC 8058: cuerpo List-Unsubscribe=One-Click, sin Origin).
+ */
+import Tienda from '../../layouts/Tienda.astro';
+import PaginaEnlace from '../../components/clientas/PaginaEnlace.astro';
+import { camposDe } from '../../lib/admin/formularios';
+import { mensajeMuchosIntentos } from '../../lib/checkout/limites';
+import { esBajaUnClic, linkBajaValido, procesarBajaNewsletter, type ResultadoEnlace } from '../../lib/clientas/newsletter';
+import { crearDepsClientas, secretoLinks } from '../../lib/clientas/servidor';
+import { leerFormulario, verificarSolicitud } from '../../lib/pedidos/http';
+
+export const prerender = false;
+
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+Astro.response.headers.set('referrer-policy', 'same-origin');
+
+const link = { id: Astro.url.searchParams.get('id'), firma: Astro.url.searchParams.get('f') };
+const contexto = { request: Astro.request, url: Astro.url, locals: Astro.locals };
+
+let vista: ResultadoEnlace | { resultado: 'boton' };
+if (Astro.request.method === 'POST') {
+  const leido = await leerFormulario(Astro.request, 1024);
+  const campos = leido.ok ? camposDe(leido.formulario) : {};
+  if (esBajaUnClic(campos)) {
+    const deps = await crearDepsClientas('newsletter (baja un clic)', contexto);
+    const r = deps ? await procesarBajaNewsletter(link, 'un_clic', deps) : { resultado: 'error' as const };
+    const ok = r.resultado === 'baja' || r.resultado === 'ya_baja';
+    return new Response(ok ? 'OK' : 'No se pudo', { status: ok ? 200 : r.resultado === 'invalido' ? 400 : 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: 1024 });
+  if (rechazo || !leido.ok) {
+    return new Response(rechazo?.motivo ?? 'Solicitud inválida', { status: rechazo?.status ?? 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  }
+  const deps = await crearDepsClientas('newsletter (baja)', contexto);
+  vista = deps ? await procesarBajaNewsletter(link, 'link', deps) : { resultado: 'error' };
+} else {
+  const secreto = secretoLinks();
+  vista = !secreto ? { resultado: 'error' } : (await linkBajaValido(link, 'baja-newsletter', { secreto })) ? { resultado: 'boton' } : { resultado: 'invalido' };
+}
+
+const pantallas = {
+  boton: { titulo: 'Darte de baja', mensaje: '¿Querés dejar de recibir los emails de SHE GLAM? Tocá el botón y listo.', tipo: 'info' as const },
+  baja: { titulo: 'Listo, te diste de baja', mensaje: 'No te vamos a escribir más. Si cambiás de idea, te podés volver a suscribir cuando quieras 🤎', tipo: 'exito' as const },
+  ya_baja: { titulo: 'Ya estabas dada de baja', mensaje: 'No te vamos a escribir más. Si cambiás de idea, te podés volver a suscribir cuando quieras 🤎', tipo: 'exito' as const },
+  invalido: { titulo: 'El link no es válido', mensaje: 'Puede que esté incompleto. Copiá el link entero del email o escribinos y te damos de baja nosotras.', tipo: 'error' as const },
+  limite: { titulo: 'Probá en un rato', mensaje: mensajeMuchosIntentos(vista.resultado === 'limite' ? vista.reintentarEnSegundos : 60), tipo: 'error' as const },
+  error: { titulo: 'No pudimos hacerlo ahora', mensaje: 'Probá de nuevo en un rato o escribinos por WhatsApp y te damos de baja 🤎', tipo: 'error' as const },
+} as const;
+const clave = vista.resultado === 'confirmada' || vista.resultado === 'ya_confirmada' || vista.resultado === 'baja_previa' ? 'error' : vista.resultado;
+const p = pantallas[clave];
+if (clave === 'limite') Astro.response.status = 429;
+---
+<Tienda titulo={p.titulo} noIndexar>
+  <PaginaEnlace
+    titulo={p.titulo}
+    mensaje={p.mensaje}
+    tipo={p.tipo}
+    boton={clave === 'boton' ? 'Darme de baja' : undefined}
+    link={clave === 'baja' || clave === 'ya_baja' ? { texto: 'Volver a suscribirme', href: '/newsletter' } : { texto: 'Ir a la tienda', href: '/' }}
+  />
+</Tienda>

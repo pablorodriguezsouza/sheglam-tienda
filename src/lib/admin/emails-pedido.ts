@@ -22,6 +22,8 @@ export interface DepsEmailEstado {
   detalle: () => Promise<Detalle | null>;
   /** La base avisó que se llegó al 80 % de la cuota diaria: UNA alerta a la admin. */
   alertaCuota?: (() => Promise<void>) | undefined;
+  /** Origen del sitio (https://sheglam.uy) para el link a /seguimiento. */
+  origen?: string | undefined;
 }
 
 export async function enviarEmailEstado(deps: DepsEmailEstado, reserva: ReservaEmail): Promise<boolean> {
@@ -39,6 +41,7 @@ export async function enviarEmailEstado(deps: DepsEmailEstado, reserva: ReservaE
       metodoEnvio: p.metodo_envio,
       agencia: p.agencia,
       seguimiento: p.seguimiento,
+      ...(deps.origen ? { urlSeguimiento: `${deps.origen}/seguimiento` } : {}),
     });
     await deps.enviador.enviar({ para: reserva.para, ...email, idempotencia: `estado-${reserva.tipo}/${numero}` });
     return true;

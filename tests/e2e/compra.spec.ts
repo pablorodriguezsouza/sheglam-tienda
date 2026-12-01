@@ -59,7 +59,7 @@ async function agregarDesdeFicha(page: Page, slug: string, color: string, talle:
 
 async function completarDatos(page: Page) {
   await page.getByLabel('Nombre y apellido').fill(DATOS.nombre);
-  await page.getByLabel('Email').fill(DATOS.email);
+  await page.getByLabel('Email', { exact: true }).fill(DATOS.email);
   await page.getByLabel('Celular').fill(DATOS.telefono);
 }
 

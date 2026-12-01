@@ -31,8 +31,8 @@ import {
   type DisponibilidadCheckout,
   type TurnstileResuelto,
 } from './config';
-import type { RepositorioPedidos } from './repositorio';
-import { repositorioDesdeSupabase } from './repositorio-supabase-cliente';
+import type { LlamarRpc, RepositorioPedidos } from './repositorio';
+import { repositorioDesdeSupabase, rpcDesdeSupabase } from './repositorio-supabase-cliente';
 
 let cliente: SupabaseClient | null = null;
 
@@ -73,6 +73,15 @@ export function crearRepositorioSupabase(origen: string, url: URL): RepositorioP
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   return repositorioDesdeSupabase(cliente);
+}
+
+/**
+ * Las funciones SQL con la service role (las de la fase 6b, src/lib/clientas/repositorio.ts). null en los
+ * mismos casos que crearRepositorioSupabase.
+ */
+export function crearRpcServicio(origen: string, url: URL): LlamarRpc | null {
+  if (!crearRepositorioSupabase(origen, url) || !cliente) return null;
+  return rpcDesdeSupabase(cliente);
 }
 
 /**

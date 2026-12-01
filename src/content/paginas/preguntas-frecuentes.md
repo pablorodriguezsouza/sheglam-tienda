@@ -39,7 +39,7 @@ Depende del envío que elijas: mirá los detalles y costos en [Envíos y entrega
 
 ### ¿Cómo sigo mi pedido?
 
-Cuando hacés tu compra te llega un **email con el link a tu pedido**: ahí ves en qué estado está. Si lo enviamos por agencia, también te pasamos el número de seguimiento. ¿No encontrás el email? Revisá la carpeta de spam o escribinos por WhatsApp con tu número de pedido.
+Entrá a [Seguí tu pedido](/seguimiento) con tu **número de pedido** (por ejemplo SG-000123) y el **email con el que compraste**: ahí ves en qué estado está y, si lo enviamos por agencia, el número de seguimiento. El número está en el email que te llega al comprar, que además tiene el link directo a tu pedido. ¿No encontrás el email? Revisá la carpeta de spam o escribinos por WhatsApp.
 
 ### ¿Puedo retirar en Salinas?
 

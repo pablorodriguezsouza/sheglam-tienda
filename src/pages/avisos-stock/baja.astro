@@ -1,0 +1,64 @@
+---
+/**
+ * /avisos-stock/baja?id=…&f=… — link "No quiero más avisos de stock" del email "Volvió tu talle": los avisos
+ * pendientes de ese buzón quedan con baja. Igual que /newsletter/baja: GET muestra el botón, POST (mismo
+ * Origin) lo hace, y acepta el POST "un clic" del cliente de correo (RFC 8058).
+ */
+import Tienda from '../../layouts/Tienda.astro';
+import PaginaEnlace from '../../components/clientas/PaginaEnlace.astro';
+import { camposDe } from '../../lib/admin/formularios';
+import { mensajeMuchosIntentos } from '../../lib/checkout/limites';
+import { esBajaUnClic, linkBajaValido, procesarBajaAvisos, type ResultadoEnlace } from '../../lib/clientas/newsletter';
+import { crearDepsClientas, secretoLinks } from '../../lib/clientas/servidor';
+import { leerFormulario, verificarSolicitud } from '../../lib/pedidos/http';
+
+export const prerender = false;
+
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+Astro.response.headers.set('referrer-policy', 'same-origin');
+
+const link = { id: Astro.url.searchParams.get('id'), firma: Astro.url.searchParams.get('f') };
+const contexto = { request: Astro.request, url: Astro.url, locals: Astro.locals };
+
+let vista: ResultadoEnlace | { resultado: 'boton' };
+if (Astro.request.method === 'POST') {
+  const leido = await leerFormulario(Astro.request, 1024);
+  const campos = leido.ok ? camposDe(leido.formulario) : {};
+  if (esBajaUnClic(campos)) {
+    const deps = await crearDepsClientas('avisos de stock (baja un clic)', contexto);
+    const r = deps ? await procesarBajaAvisos(link, deps) : { resultado: 'error' as const };
+    const ok = r.resultado === 'baja';
+    return new Response(ok ? 'OK' : 'No se pudo', { status: ok ? 200 : r.resultado === 'invalido' ? 400 : 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: 1024 });
+  if (rechazo || !leido.ok) {
+    return new Response(rechazo?.motivo ?? 'Solicitud inválida', { status: rechazo?.status ?? 400, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  }
+  const deps = await crearDepsClientas('avisos de stock (baja)', contexto);
+  vista = deps ? await procesarBajaAvisos(link, deps) : { resultado: 'error' };
+} else {
+  const secreto = secretoLinks();
+  vista = !secreto ? { resultado: 'error' } : (await linkBajaValido(link, 'baja-aviso', { secreto })) ? { resultado: 'boton' } : { resultado: 'invalido' };
+}
+
+const pantallas = {
+  boton: { titulo: 'Avisos de stock', mensaje: '¿No querés que te avisemos más cuando vuelve un talle? Tocá el botón y cancelamos los avisos pendientes de tu email.', tipo: 'info' as const },
+  baja: { titulo: 'Listo, no te avisamos más', mensaje: 'Cancelamos los avisos de stock pendientes de tu email. Si querés otro, lo pedís desde el producto 🤎', tipo: 'exito' as const },
+  invalido: { titulo: 'El link no es válido', mensaje: 'Puede que esté incompleto. Copiá el link entero del email o escribinos por WhatsApp.', tipo: 'error' as const },
+  limite: { titulo: 'Probá en un rato', mensaje: mensajeMuchosIntentos(vista.resultado === 'limite' ? vista.reintentarEnSegundos : 60), tipo: 'error' as const },
+  error: { titulo: 'No pudimos hacerlo ahora', mensaje: 'Probá de nuevo en un rato o escribinos por WhatsApp 🤎', tipo: 'error' as const },
+} as const;
+const clave = vista.resultado === 'boton' || vista.resultado === 'baja' || vista.resultado === 'invalido' || vista.resultado === 'limite' ? vista.resultado : vista.resultado === 'ya_baja' ? 'baja' : 'error';
+const p = pantallas[clave];
+if (clave === 'limite') Astro.response.status = 429;
+---
+<Tienda titulo={p.titulo} noIndexar>
+  <PaginaEnlace
+    titulo={p.titulo}
+    mensaje={p.mensaje}
+    tipo={p.tipo}
+    boton={clave === 'boton' ? 'No quiero más avisos' : undefined}
+    link={{ texto: 'Ir a la tienda', href: '/' }}
+  />
+</Tienda>

@@ -28,6 +28,9 @@ export default defineConfig({
       // Bearer de POST /api/mercadopago/reconciliar (el cron que concilia los pagos vencidos: README → Mercado Pago).
       CRON_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
       RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // SOLO fuera de producción: otra base para la API de Resend (el emulador de emails de los e2e, en el
+      // Supabase local). En producción se ignora.
+      RESEND_API_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
       // Secreto propio de las claves HMAC de pedidos (token, idempotencia, rate limit). OBLIGATORIO en
       // producción (sin él el checkout responde 503); en desarrollo, si falta, se deriva de la service role.
       PEDIDOS_HMAC_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),

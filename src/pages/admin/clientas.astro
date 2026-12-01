@@ -1,0 +1,240 @@
+---
+/**
+ * /admin/clientas — newsletter y avisos de stock (fase 6b). Resumen (activas / sin confirmar / bajas; avisos
+ * pendientes, listos para mandar y enviados), suscriptoras por estado (con "Dar de baja" y "Exportar CSV de
+ * activas"), avisos de stock por producto y talle, y los topes de emails (settings, editables acá). Los datos
+ * los arman admin_clientas / admin_listar_suscriptoras con el JWT de la admin. Protección: src/middleware.ts.
+ */
+import Admin from '../../layouts/Admin.astro';
+import Dialogos from '../../components/admin/Dialogos.astro';
+import { CLASE_CAMPO, CLASE_ETIQUETA } from '../../components/admin/productos/comun';
+import {
+  ClientasSchema,
+  ESTADOS_SUSCRIPTORA,
+  ETIQUETA_BAJA,
+  ETIQUETA_ESTADO_SUSCRIPTORA,
+  ETIQUETA_ORIGEN,
+  ListadoSuscriptorasSchema,
+  POR_PAGINA_SUSCRIPTORAS,
+  filtrosSuscriptoras,
+  urlClientas,
+  type Clientas,
+  type ListadoSuscriptoras,
+} from '../../lib/admin/clientas';
+import { formatearFechaCorta } from '../../lib/admin/resumen';
+
+const filtros = filtrosSuscriptoras(Astro.url.searchParams);
+const admin = Astro.locals.admin;
+let datos: Clientas | null = null;
+let listado: ListadoSuscriptoras | null = null;
+if (admin) {
+  const [r1, r2] = await Promise.all([
+    admin.supabase.rpc('admin_clientas'),
+    admin.supabase.rpc('admin_listar_suscriptoras', { p_estado: filtros.estado, p_pagina: filtros.pagina, p_por_pagina: POR_PAGINA_SUSCRIPTORAS }),
+  ]);
+  const v1 = r1.error ? null : ClientasSchema.safeParse(r1.data);
+  const v2 = r2.error ? null : ListadoSuscriptorasSchema.safeParse(r2.data);
+  if (v1?.success && v2?.success) {
+    datos = v1.data;
+    listado = v2.data;
+  } else {
+    console.error(`admin/clientas: ${r1.error || r2.error ? `rpc falló (${String(r1.error?.code ?? r2.error?.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+const paginas = listado ? Math.max(1, Math.ceil(listado.total / POR_PAGINA_SUSCRIPTORAS)) : 1;
+const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n === 1 ? uno : varios}`;
+const tarjeta = 'block min-h-full rounded-lg bg-white p-4 shadow-suave';
+// Agrupados por producto (la base ya los ordena por pendientes).
+const porProducto = new Map<string, { producto: string; producto_id: string; variantes: Clientas['avisos_por_variante'] }>();
+for (const v of datos?.avisos_por_variante ?? []) {
+  const g = porProducto.get(v.producto_id) ?? { producto: v.producto, producto_id: v.producto_id, variantes: [] };
+  g.variantes.push(v);
+  porProducto.set(v.producto_id, g);
+}
+---
+<Admin titulo="Clientas" seccion="clientas" bajada="Newsletter y avisos de stock">
+  {
+    !datos || !listado ? (
+      <p class="rounded-lg bg-white p-4 shadow-suave" role="alert">No pudimos cargar los datos. Probá de nuevo en un rato.</p>
+    ) : (
+      <div class="space-y-8">
+        <section aria-labelledby="titulo-resumen-clientas">
+          <h2 id="titulo-resumen-clientas" class="text-xl">Newsletter</h2>
+          <ul class="mt-3 grid gap-3 sm:grid-cols-3">
+            <li class={tarjeta} data-tarjeta="activas">
+              <p class="text-sm font-medium text-gris">Suscriptoras activas</p>
+              <p class="mt-1 text-3xl font-bold">{datos.suscriptoras.activas}</p>
+              <p class="text-sm text-gris">Confirmaron por email</p>
+            </li>
+            <li class={tarjeta} data-tarjeta="pendientes">
+              <p class="text-sm font-medium text-gris">Sin confirmar</p>
+              <p class="mt-1 text-3xl font-bold">{datos.suscriptoras.pendientes}</p>
+              <p class="text-sm text-gris">Se borran solas a los 30 días</p>
+            </li>
+            <li class={tarjeta} data-tarjeta="bajas">
+              <p class="text-sm font-medium text-gris">Bajas</p>
+              <p class="mt-1 text-3xl font-bold">{datos.suscriptoras.bajas}</p>
+              <p class="text-sm text-gris">No se les escribe más</p>
+            </li>
+          </ul>
+          <p class="mt-3 text-sm text-gris">
+            Emails de newsletter y avisos hoy: {datos.emails_hoy.suscripciones} de {datos.emails_hoy.max_suscripciones} · todos los emails de la tienda hoy:
+            {' '}{datos.emails_hoy.enviados} de {datos.emails_hoy.max_dia}.
+          </p>
+        </section>
+
+        <section aria-labelledby="titulo-suscriptoras">
+          <div class="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="titulo-suscriptoras" class="text-xl">Suscriptoras</h2>
+            <a href="/api/admin/clientas/suscriptoras.csv" class="btn btn-secundario min-h-11 text-sm" data-exportar-csv download>
+              Exportar CSV de activas
+            </a>
+          </div>
+          <p class="mt-1 text-sm text-gris">El CSV trae el link de baja de cada una: si mandás la newsletter desde otra herramienta, ponelo en cada email.</p>
+          <nav aria-label="Estado de las suscriptoras" class="mt-3 -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+            <ul class="flex gap-2 pb-1">
+              {ESTADOS_SUSCRIPTORA.map((e) => (
+                <li class="shrink-0">
+                  <a
+                    href={urlClientas(e)}
+                    aria-current={filtros.estado === e ? 'page' : undefined}
+                    class:list={['flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold', filtros.estado === e ? 'bg-chocolate text-cream' : 'bg-white shadow-suave']}
+                    data-pestana-suscriptoras={e}
+                  >
+                    {ETIQUETA_ESTADO_SUSCRIPTORA[e]}
+                    <span class="rounded-full bg-cream px-2 text-chocolate">{datos.suscriptoras[e]}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {listado.filas.length === 0 ? (
+            <p class="mt-3 rounded-lg bg-white p-4 text-gris shadow-suave">No hay suscriptoras en esta lista.</p>
+          ) : (
+            <ul class="mt-3 divide-y divide-cream rounded-lg bg-white shadow-suave" data-lista-suscriptoras>
+              {listado.filas.map((f) => (
+                <li class="flex flex-wrap items-center justify-between gap-3 p-4" data-suscriptora={f.email}>
+                  <div class="min-w-0">
+                    <p class="truncate font-medium">{f.email}</p>
+                    <p class="text-sm text-gris">
+                      {f.baja_at
+                        ? `Baja el ${formatearFechaCorta(f.baja_at)}${f.baja_origen ? ` (${ETIQUETA_BAJA[f.baja_origen] ?? f.baja_origen})` : ''}`
+                        : f.confirmado_at
+                          ? `Confirmó el ${formatearFechaCorta(f.confirmado_at)}`
+                          : `Se anotó el ${formatearFechaCorta(f.consentimiento_at)}, sin confirmar`}
+                      {' · '}
+                      {ETIQUETA_ORIGEN[f.origen] ?? f.origen}
+                    </p>
+                  </div>
+                  {!f.baja_at && (
+                    <>
+                      <button type="button" class="btn btn-secundario min-h-11 text-sm" data-abrir-dialogo={`baja-${f.id}`}>
+                        Dar de baja
+                      </button>
+                      <dialog id={`baja-${f.id}`} data-dialogo class="m-auto w-[min(28rem,92vw)] rounded-lg p-0 backdrop:bg-chocolate/40" aria-labelledby={`titulo-baja-${f.id}`}>
+                        <form method="post" action="/api/admin/clientas/accion" class="space-y-4 p-5">
+                          <h3 id={`titulo-baja-${f.id}`} class="text-lg">¿Dar de baja a {f.email}?</h3>
+                          <p class="text-sm">No le van a llegar más emails de la newsletter. Si quiere volver, se suscribe de nuevo.</p>
+                          <input type="hidden" name="accion" value="baja" />
+                          <input type="hidden" name="id" value={f.id} />
+                          <input type="hidden" name="estado" value={filtros.estado} />
+                          <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" class="btn btn-secundario" data-cerrar-dialogo>Cancelar</button>
+                            <button type="submit" class="btn btn-primario">Dar de baja</button>
+                          </div>
+                        </form>
+                      </dialog>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {paginas > 1 && (
+            <nav aria-label="Páginas" class="mt-3 flex items-center justify-between gap-3 text-sm">
+              {filtros.pagina > 1 ? <a href={urlClientas(filtros.estado, filtros.pagina - 1)} class="btn btn-secundario min-h-11">Anterior</a> : <span />}
+              <span>Página {filtros.pagina} de {paginas}</span>
+              {filtros.pagina < paginas ? <a href={urlClientas(filtros.estado, filtros.pagina + 1)} class="btn btn-secundario min-h-11">Siguiente</a> : <span />}
+            </nav>
+          )}
+        </section>
+
+        <section aria-labelledby="titulo-avisos">
+          <h2 id="titulo-avisos" class="text-xl">Avisos de stock («Avisame cuando vuelva»)</h2>
+          <ul class="mt-3 grid gap-3 sm:grid-cols-3">
+            <li class={tarjeta} data-tarjeta="avisos-pendientes">
+              <p class="text-sm font-medium text-gris">Esperando que vuelva</p>
+              <p class="mt-1 text-3xl font-bold">{datos.avisos.pendientes}</p>
+              <p class="text-sm text-gris">Avisos pedidos sin mandar</p>
+            </li>
+            <li class={tarjeta} data-tarjeta="avisos-listos">
+              <p class="text-sm font-medium text-gris">Listos para mandar</p>
+              <p class="mt-1 text-3xl font-bold">{datos.avisos.listos}</p>
+              <p class="text-sm text-gris">Volvió el stock: salen en la próxima media hora</p>
+            </li>
+            <li class={tarjeta} data-tarjeta="avisos-enviados">
+              <p class="text-sm font-medium text-gris">Enviados</p>
+              <p class="mt-1 text-3xl font-bold">{datos.avisos.enviados}</p>
+              <p class="text-sm text-gris">Un email por aviso</p>
+            </li>
+          </ul>
+          {porProducto.size === 0 ? (
+            <p class="mt-3 rounded-lg bg-white p-4 text-gris shadow-suave">Todavía nadie pidió un aviso.</p>
+          ) : (
+            <ul class="mt-3 space-y-3" data-avisos-por-producto>
+              {[...porProducto.values()].map((g) => (
+                <li class="rounded-lg bg-white p-4 shadow-suave" data-avisos-producto={g.producto}>
+                  <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 class="font-sans text-base font-semibold not-italic">{g.producto}</h3>
+                    <a href={`/admin/productos/${g.producto_id}`} class="inline-block min-h-11 py-3 text-sm font-medium underline">Cargar stock</a>
+                  </div>
+                  <ul class="divide-y divide-cream">
+                    {g.variantes.map((v) => (
+                      <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-avisos-variante={`${v.talle}|${v.color}`}>
+                        <span>
+                          {v.talle} · {v.color} — {v.disponible === 0 ? 'agotado' : plural(v.disponible, 'disponible', 'disponibles')}
+                        </span>
+                        <span class="text-gris">
+                          {plural(v.pendientes, 'esperando', 'esperando')}
+                          {v.listos > 0 && ` (${String(v.listos)} listos)`} · {plural(v.enviados, 'enviado', 'enviados')}
+                          {v.ultimo_envio && ` · último ${formatearFechaCorta(v.ultimo_envio)}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="titulo-ajustes-clientas" class="rounded-lg bg-white p-4 shadow-suave md:p-6">
+          <h2 id="titulo-ajustes-clientas" class="text-xl">Topes de emails</h2>
+          <p class="mt-1 text-sm text-gris">
+            Los emails de newsletter y avisos de stock gastan la cuota diaria de la tienda ({datos.emails_hoy.max_dia} por día, en Configuración) y, además,
+            este tope propio: así nunca se quedan sin cupo los emails de los pedidos.
+          </p>
+          <form method="post" action="/api/admin/clientas/accion" class="mt-4 grid gap-4 sm:grid-cols-2" data-form-ajustes-clientas>
+            <input type="hidden" name="accion" value="ajustes" />
+            <input type="hidden" name="version" value={datos.ajustes.version} />
+            <div>
+              <label for="max-emails-suscripciones" class={CLASE_ETIQUETA}>Emails por día para newsletter y avisos</label>
+              <input id="max-emails-suscripciones" name="max_emails_suscripciones_dia" type="number" inputmode="numeric" min="0" max="10000" required value={datos.ajustes.max_emails_suscripciones_dia} class={CLASE_CAMPO} aria-describedby="ayuda-max-emails-suscripciones" />
+              <p id="ayuda-max-emails-suscripciones" class="mt-1 text-sm text-gris">0 = no se manda ninguno. Lo que no entra sale al otro día.</p>
+            </div>
+            <div>
+              <label for="max-avisos-email" class={CLASE_ETIQUETA}>Avisos de stock pendientes por email</label>
+              <input id="max-avisos-email" name="max_avisos_stock_por_email" type="number" inputmode="numeric" min="1" max="100" required value={datos.ajustes.max_avisos_stock_por_email} class={CLASE_CAMPO} aria-describedby="ayuda-max-avisos-email" />
+              <p id="ayuda-max-avisos-email" class="mt-1 text-sm text-gris">Para que nadie anote un email en cientos de talles.</p>
+            </div>
+            <div class="sm:col-span-2">
+              <button type="submit" class="btn btn-primario w-full sm:w-auto">Guardar topes</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    )
+  }
+  <Dialogos />
+</Admin>

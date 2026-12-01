@@ -85,7 +85,10 @@ describe('páginas de src/content/paginas', () => {
 
   it('existen todas las del footer (menos las rutas propias)', () => {
     const slugs = archivos.map((f) => f.replace(/\.md$/, ''));
+    // Rutas con su propia página en src/pages (no son markdown): el e2e de páginas verifica que respondan 200.
+    const RUTAS_PROPIAS = ['/seguimiento'];
     for (const { href } of [...enlacesFooter.ayuda, ...enlacesFooter.marca, ...enlacesFooter.legal]) {
+      if (RUTAS_PROPIAS.includes(href)) continue;
       expect(slugs).toContain(href.replace(/^\//, '').replace(/#.*$/, ''));
     }
   });

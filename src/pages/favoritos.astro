@@ -1,0 +1,94 @@
+---
+/**
+ * /favoritos — los productos guardados con el corazón. Los ids están SOLO en el localStorage de este
+ * navegador: la página los lee con JavaScript y trae las cards del catálogo público (/favoritos/tarjetas?ids=…,
+ * HTML renderizado por el servidor con la misma TarjetaProducto). Los que ya no existen (o no están publicados)
+ * se descartan de lo guardado. Sin datos personales.
+ */
+import Tienda from '../layouts/Tienda.astro';
+
+export const prerender = false;
+---
+<Tienda titulo="Favoritos" descripcion="Tus productos favoritos de SHE GLAM, guardados en este navegador." noIndexar>
+  <div class="contenedor py-10 md:py-14" data-pagina-favoritos>
+    <h1 class="mb-2 text-4xl" tabindex="-1" data-favoritos-titulo>Tus favoritos 🤎</h1>
+    <p class="mb-8 text-gris">Se guardan en este navegador (no hace falta cuenta).</p>
+
+    <p class="text-gris" data-favoritos-cargando>Cargando tus favoritos…</p>
+    <noscript><p>Para ver tus favoritos necesitás tener JavaScript activado.</p></noscript>
+
+    <div hidden data-favoritos-vacio class="space-y-4 rounded-lg bg-cream-claro p-8 text-center">
+      <p class="text-lg">Todavía no guardaste favoritos.</p>
+      <p>Tocá el corazón de los productos que te gusten y los encontrás acá.</p>
+      <a href="/" class="btn btn-primario">Ver la tienda</a>
+    </div>
+
+    <p class="solo-lectores" role="status" aria-live="polite" data-favoritos-estado></p>
+    <div data-favoritos-lista></div>
+  </div>
+</Tienda>
+
+<script>
+  import { EVENTO_FAVORITOS, favoritosActuales, quitarFavorito, reemplazarFavoritos, sincronizarFavoritos } from '../lib/favoritos-cliente';
+
+  const pagina = document.querySelector<HTMLElement>('[data-pagina-favoritos]');
+  if (pagina) {
+    const cargando = pagina.querySelector<HTMLElement>('[data-favoritos-cargando]')!;
+    const vacio = pagina.querySelector<HTMLElement>('[data-favoritos-vacio]')!;
+    const lista = pagina.querySelector<HTMLElement>('[data-favoritos-lista]')!;
+    const estado = pagina.querySelector<HTMLElement>('[data-favoritos-estado]')!;
+
+    const actualizarVacio = () => {
+      const hay = lista.querySelector('[data-favorito-item]') !== null;
+      vacio.hidden = hay;
+    };
+
+    const cargar = async () => {
+      const ids = favoritosActuales();
+      if (ids.length === 0) {
+        cargando.hidden = true;
+        lista.replaceChildren();
+        actualizarVacio();
+        return;
+      }
+      try {
+        const r = await fetch(`/favoritos/tarjetas?ids=${encodeURIComponent(ids.join(','))}`, { headers: { accept: 'text/html' } });
+        if (!r.ok) throw new Error(String(r.status));
+        lista.innerHTML = await r.text();
+        // Los que ya no existen (o no están publicados) se descartan de lo guardado.
+        const validos = (lista.querySelector<HTMLElement>('[data-ids-validos]')?.dataset['idsValidos'] ?? '').split(',').filter(Boolean);
+        if (validos.length !== ids.length) reemplazarFavoritos(ids.filter((id) => validos.includes(id)));
+        sincronizarFavoritos(lista);
+      } catch {
+        lista.innerHTML = '<p>No pudimos cargar tus favoritos. Probá de nuevo en un rato.</p>';
+      } finally {
+        cargando.hidden = true;
+        actualizarVacio();
+      }
+    };
+
+    // "Quitar" (y el corazón de la card) sacan la card de la lista.
+    lista.addEventListener('click', (e) => {
+      const boton = (e.target as Element | null)?.closest<HTMLButtonElement>('button[data-quitar-favorito]');
+      if (!boton) return;
+      quitarFavorito(boton.dataset['quitarFavorito'] ?? '');
+    });
+    document.addEventListener(EVENTO_FAVORITOS, () => {
+      const ids = new Set(favoritosActuales());
+      let quitados = 0;
+      lista.querySelectorAll<HTMLElement>('[data-favorito-item]').forEach((item) => {
+        if (!ids.has(item.dataset['favoritoItem'] ?? '')) {
+          const teniaFoco = item.contains(document.activeElement);
+          item.remove();
+          quitados += 1;
+          // El botón que se tocó ya no existe: el foco vuelve al título (no se pierde en el body).
+          if (teniaFoco) pagina.querySelector<HTMLElement>('[data-favoritos-titulo]')?.focus();
+        }
+      });
+      if (quitados > 0) estado.textContent = 'Lo sacamos de tus favoritos.';
+      actualizarVacio();
+    });
+
+    void cargar();
+  }
+</script>

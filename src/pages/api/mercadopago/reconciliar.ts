@@ -6,23 +6,13 @@
  * Sin CRON_SECRET (o con uno de menos de 32 caracteres) responde 503; con otro Bearer, 401.
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
-import { crearEnviadorResend } from '../../../lib/email/resend';
+import { enviadorEmailServidor } from '../../../lib/email/servidor';
 import { reconciliarMercadoPago } from '../../../lib/mercadopago/pago';
 import { enSegundoPlanoDe, respuestaJson } from '../../../lib/pedidos/http';
 import { crearRepositorioSupabase, mercadoPagoServidor, secretoCron } from '../../../lib/pedidos/repositorio-supabase';
-import { sha256Hex } from '../../../lib/pedidos/seguridad';
+import { bearerValido } from '../../../lib/pedidos/seguridad';
 
 export const prerender = false;
-
-/** Compara los SHA-256 (mismo largo siempre): no se filtra el secreto por el tiempo de comparación. */
-async function bearerValido(header: string | null, secreto: string): Promise<boolean> {
-  const recibido = /^Bearer (.{1,512})$/.exec(header ?? '')?.[1] ?? '';
-  const [a, b] = await Promise.all([sha256Hex(recibido), sha256Hex(secreto)]);
-  let distinto = 0;
-  for (let i = 0; i < a.length; i++) distinto |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return distinto === 0 && recibido.length > 0;
-}
 
 export const POST: APIRoute = async ({ request, url, locals }) => {
   await request.body?.cancel().catch(() => undefined);
@@ -40,7 +30,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     const resultado = await reconciliarMercadoPago({
       repo,
       mp: mp.cliente,
-      email: crearEnviadorResend(RESEND_API_KEY),
+      email: enviadorEmailServidor(),
       origen: url.origin,
       enSegundoPlano: enSegundoPlanoDe(locals),
     });

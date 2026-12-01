@@ -53,8 +53,8 @@ export const enlacesFooter = {
     { nombre: 'Envíos y entregas', href: '/envios' },
     { nombre: 'Cambios y devoluciones', href: '/cambios-y-devoluciones' },
     { nombre: 'Preguntas frecuentes', href: '/preguntas-frecuentes' },
-    // El seguimiento es el link de cada pedido (llega por email): la FAQ explica cómo encontrarlo.
-    { nombre: 'Seguí tu pedido', href: '/preguntas-frecuentes#como-sigo-mi-pedido' },
+    // /seguimiento: número de pedido + email (fase 6b). El link del email del pedido sigue andando.
+    { nombre: 'Seguí tu pedido', href: '/seguimiento' },
   ],
   marca: [
     { nombre: 'Sobre nosotras', href: '/sobre-nosotras' },

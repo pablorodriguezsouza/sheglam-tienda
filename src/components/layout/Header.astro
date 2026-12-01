@@ -90,9 +90,14 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
         <Icono nombre="buscar" />
         <span class="solo-lectores">Buscar</span>
       </a>
-      <a href="/favoritos" class="hidden size-11 place-items-center rounded-full hover:bg-cream sm:grid">
+      <a href="/favoritos" class="relative hidden size-11 place-items-center rounded-full hover:bg-cream sm:grid" data-link-favoritos>
         <Icono nombre="corazon" />
-        <span class="solo-lectores">Favoritos</span>
+        <span class="solo-lectores">Favoritos, <span data-favoritos-cantidad-texto>0</span> guardados</span>
+        <span
+          class="absolute right-0.5 top-0.5 grid min-w-5 place-items-center rounded-full bg-blush-ink px-1 text-xs font-semibold text-blanco"
+          data-favoritos-cantidad
+          aria-hidden="true"
+          hidden>0</span>
       </a>
       <button type="button" class="relative grid size-11 place-items-center rounded-full hover:bg-cream" data-abrir-carrito>
         <Icono nombre="bolsa" />
@@ -144,6 +149,10 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
 
 <script>
   import { $cantidadTotal, abrirCarrito, agregar } from '../../stores/carrito';
+  import { montarFavoritos } from '../../lib/favoritos-cliente';
+
+  // Favoritos (corazones de las cards y la ficha, contador): solo ids en este navegador.
+  montarFavoritos();
 
   // Contador y botón del carrito
   const contador = document.querySelector<HTMLElement>('[data-carrito-cantidad]');

@@ -5,9 +5,8 @@
  * Path=/pedido/<numero>. CSRF: Origin obligatorio del mismo sitio + cookie SameSite=Lax.
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
 import type { ComprobanteRespuesta } from '../../../lib/checkout/contrato';
-import { crearEnviadorResend } from '../../../lib/email/resend';
+import { enviadorEmailServidor } from '../../../lib/email/servidor';
 import { parsearNumeroPedido } from '../../../lib/formato/numeroPedido';
 import { MAX_CUERPO_COMPROBANTE, procesarComprobante } from '../../../lib/pedidos/comprobante';
 import { nombreCookiePedido } from '../../../lib/pedidos/consulta';
@@ -44,7 +43,7 @@ export const POST: APIRoute = async ({ request, url, params, cookies, locals }) 
       whatsapp: servidor.whatsapp,
       ip: ipDe(request),
       // Aviso a la admin de cada comprobante (si está settings.email_avisos_admin).
-      email: crearEnviadorResend(RESEND_API_KEY),
+      email: enviadorEmailServidor(),
       origen: url.origin,
       enSegundoPlano: enSegundoPlanoDe(locals),
     },

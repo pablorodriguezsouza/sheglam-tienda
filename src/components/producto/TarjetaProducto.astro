@@ -1,6 +1,7 @@
 ---
 import ImagenProducto from './ImagenProducto.astro';
 import BloquePrecios from './BloquePrecios.astro';
+import BotonFavorito from './BotonFavorito.astro';
 import type { Catalogo, Producto } from '../../lib/catalogo/tipos';
 import { badgesDe, coloresDe, estaAgotado, imagenesDeColor, promosDeProducto } from '../../lib/catalogo/consultas';
 
@@ -56,6 +57,10 @@ const estiloBadge = {
       )}
     </div>
   </a>
+
+  <div class="absolute right-2 top-2 z-20">
+    <BotonFavorito productoId={p.id} nombre={p.nombre} />
+  </div>
 
   {badges.length > 0 && (
     <ul class="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1" aria-label="Etiquetas">

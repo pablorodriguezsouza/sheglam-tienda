@@ -29,10 +29,10 @@ test.describe('páginas de contenido', () => {
       expect(respuesta.status(), href).toBe(200);
       await expect(footer.getByRole('link', { name: nombre, exact: true })).toHaveAttribute('href', href);
     }
-    // Y se navega de verdad desde el footer.
+    // Y se navega de verdad desde el footer (fase 6b: "Seguí tu pedido" es /seguimiento).
     await footer.getByRole('link', { name: 'Seguí tu pedido', exact: true }).click();
-    await expect(page).toHaveURL(/\/preguntas-frecuentes#como-sigo-mi-pedido$/);
-    await expect(page.locator('details#como-sigo-mi-pedido')).toHaveAttribute('open', '');
+    await expect(page).toHaveURL(/\/seguimiento$/);
+    await expect(page.getByRole('heading', { name: 'Seguí tu pedido', level: 1 })).toBeVisible();
   });
 
   for (const { ruta, titulo, ...resto } of PAGINAS) {

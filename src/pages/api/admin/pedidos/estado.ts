@@ -6,11 +6,10 @@
  * (en segundo plano; nunca hace fallar el cambio).
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
 import { enviarEmailEstado } from '../../../../lib/admin/emails-pedido';
 import { camposDe } from '../../../../lib/admin/formularios';
 import { CambioEstadoEntradaSchema, CambioEstadoSalidaSchema, DetalleSchema, avisoDeCambio, avisoDeErrorRpc, urlDetalle } from '../../../../lib/admin/pedidos';
-import { crearEnviadorResend } from '../../../../lib/email/resend';
+import { enviadorEmailServidor } from '../../../../lib/email/servidor';
 import { parsearNumeroPedido } from '../../../../lib/formato/numeroPedido';
 import { avisarCuotaEmails } from '../../../../lib/pedidos/avisos';
 import { enSegundoPlanoDe, leerFormulario, respuestaJson, verificarSolicitud } from '../../../../lib/pedidos/http';
@@ -36,7 +35,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
     return redirigir(numero ? urlDetalle(numero, 'datos-invalidos') : '/admin/pedidos?aviso=datos-invalidos');
   }
   const { numero, accion, desde, nota, seguimiento } = entrada.data;
-  const enviador = crearEnviadorResend(RESEND_API_KEY);
+  const enviador = enviadorEmailServidor();
 
   const { data, error } = await admin.supabase.rpc('admin_cambiar_estado', {
     p_numero: numero,
@@ -64,6 +63,7 @@ export const POST: APIRoute = async ({ locals, request, url }) => {
     const tarea = enviarEmailEstado(
       {
         enviador,
+        origen: url.origin,
         detalle: async () => {
           const d = await admin.supabase.rpc('admin_pedido', { p_numero: numero });
           const v = d.error ? null : DetalleSchema.safeParse(d.data);

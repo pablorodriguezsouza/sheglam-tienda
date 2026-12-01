@@ -13,6 +13,9 @@ const MP_FALSO = {
   secretoWebhook: 'e2e-secreto-del-webhook-de-mercado-pago',
 };
 
+/** Igual que en tests/e2e/clientas.spec.ts. */
+const CRON_SECRET_E2E = 'e2e-cron-secret-solo-para-pruebas-0123456789';
+
 /** Tests que cambian la configuración global (proyectos config-*). */
 const CONFIG_GLOBAL = /admin-configuracion\.spec\.ts/;
 
@@ -32,6 +35,12 @@ const ENTORNO_LOCAL = {
   MP_ACCESS_TOKEN: MP_FALSO.token,
   MP_WEBHOOK_SECRET: MP_FALSO.secretoWebhook,
   MP_API_URL: MP_FALSO.url,
+  // Emails → el emulador de Resend del Supabase local (POST /resend/emails; los tests los leen en
+  // /__test/emails). Ningún e2e usa Resend de verdad.
+  RESEND_API_KEY: 're_e2e_emulador',
+  RESEND_API_URL: `http://localhost:${PUERTO_SUPABASE}/resend`,
+  // Bearer de los crons (reconciliar Mercado Pago, avisos de stock): 32+ caracteres, solo de prueba.
+  CRON_SECRET: CRON_SECRET_E2E,
 };
 
 export default defineConfig({

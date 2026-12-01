@@ -3,9 +3,8 @@
  * El checkout lo revalida siempre; esto es solo para mostrarlo antes.
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
 import type { ValidarCuponRespuesta } from '../../../lib/checkout/contrato';
-import { crearEnviadorResend } from '../../../lib/email/resend';
+import { enviadorEmailServidor } from '../../../lib/email/servidor';
 import { validarCuponPreview } from '../../../lib/pedidos/cupones';
 import { enSegundoPlanoDe, ipDe, leerJson, respuestaJson, verificarSolicitud } from '../../../lib/pedidos/http';
 import { crearServidorPedidos } from '../../../lib/pedidos/repositorio-supabase';
@@ -40,7 +39,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     whatsapp: servidor.whatsapp,
     ip: ipDe(request),
     // Alerta a la admin si se pasa el contador global (y está settings.email_avisos_admin).
-    email: crearEnviadorResend(RESEND_API_KEY),
+    email: enviadorEmailServidor(),
     origen: url.origin,
     enSegundoPlano: enSegundoPlanoDe(locals),
   });

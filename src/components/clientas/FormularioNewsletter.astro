@@ -1,0 +1,136 @@
+---
+/**
+ * "Enterate primero de los drops y promos 🤎": email + consentimiento EXPLÍCITO (checkbox sin marcar, Ley
+ * 18.331) con link a Privacidad. Con JavaScript se manda por fetch (JSON) y el resultado aparece acá mismo;
+ * sin JavaScript es un <form> común que vuelve a /newsletter con el resultado. Turnstile (si el servidor pasa
+ * la site key) se carga recién al empezar a usar el formulario. Puede haber varios en la misma página (footer
+ * e inicio): los ids llevan el origen.
+ */
+import { TEXTO_CONSENTIMIENTO_NEWSLETTER } from '../../lib/clientas/comun';
+import type { OrigenNewsletter } from '../../lib/clientas/repositorio';
+
+interface Props {
+  origen: OrigenNewsletter;
+  /** Sobre fondo chocolate (footer). */
+  oscuro?: boolean;
+  /** Site key de Turnstile (siteKeyTurnstile()); null = no se pide. */
+  siteKey: string | null;
+  /** Id del título que lo describe (aria-labelledby). */
+  tituloId: string;
+}
+const { origen, oscuro = false, siteKey, tituloId } = Astro.props;
+const id = (nombre: string) => `newsletter-${nombre}-${origen}`;
+const campo = 'mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base text-chocolate';
+---
+<form
+  method="post"
+  action="/api/newsletter"
+  class="space-y-3"
+  aria-labelledby={tituloId}
+  data-newsletter
+  data-sitekey={siteKey ?? undefined}
+>
+  <input type="hidden" name="origen" value={origen} />
+  <div class="flex gap-2 max-sm:flex-col sm:items-end">
+    <div class="flex-1">
+      <label for={id('email')} class="block text-sm font-semibold">Tu email</label>
+      <input
+        id={id('email')}
+        name="email"
+        type="email"
+        required
+        maxlength="120"
+        autocomplete="email"
+        inputmode="email"
+        placeholder="tu@email.com"
+        class={campo}
+        aria-describedby={id('estado')}
+      />
+    </div>
+    <button type="submit" class:list={['btn shrink-0', oscuro ? 'bg-cream text-chocolate hover:bg-cream-claro' : 'btn-primario']} data-newsletter-enviar>
+      Suscribirme
+    </button>
+  </div>
+  <div class="flex items-start gap-2 text-sm">
+    <input id={id('consentimiento')} name="consentimiento" type="checkbox" required class="mt-0.5 size-5 shrink-0 accent-chocolate" />
+    <label for={id('consentimiento')}>{TEXTO_CONSENTIMIENTO_NEWSLETTER}</label>
+  </div>
+  <p class="text-sm">
+    Cómo usamos tu email: <a href="/privacidad#newsletter-y-avisos-de-stock" class="underline underline-offset-2">política de privacidad</a>.
+  </p>
+  {siteKey && <div class="min-h-[65px]" data-turnstile-contenedor></div>}
+  <p id={id('estado')} class="min-h-5 text-sm font-semibold" role="status" aria-live="polite" data-newsletter-estado></p>
+</form>
+
+<script>
+  import { prepararTurnstile } from '../../lib/turnstile-cliente';
+
+  interface Respuesta {
+    ok?: boolean;
+    error?: string;
+    campo?: string;
+    mensaje?: string;
+    whatsapp?: string;
+  }
+
+  document.querySelectorAll<HTMLFormElement>('form[data-newsletter]').forEach((formulario) => {
+    if (formulario.dataset['montado']) return;
+    formulario.dataset['montado'] = '1';
+    const estado = formulario.querySelector<HTMLElement>('[data-newsletter-estado]')!;
+    const boton = formulario.querySelector<HTMLButtonElement>('[data-newsletter-enviar]')!;
+    const email = formulario.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const consentimiento = formulario.querySelector<HTMLInputElement>('input[name="consentimiento"]')!;
+    const origen = formulario.querySelector<HTMLInputElement>('input[name="origen"]')!.value;
+    const turnstile = prepararTurnstile(formulario, formulario.querySelector('[data-turnstile-contenedor]'), formulario.dataset['sitekey'], 'newsletter');
+
+    const mostrar = (texto: string, whatsapp?: string) => {
+      estado.textContent = texto;
+      if (whatsapp) {
+        const link = document.createElement('a');
+        link.href = whatsapp;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'ml-1 underline';
+        link.textContent = 'Escribinos por WhatsApp';
+        estado.append(' ', link);
+      }
+    };
+
+    formulario.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      email.removeAttribute('aria-invalid');
+      consentimiento.removeAttribute('aria-invalid');
+      const token = turnstile.token();
+      if (turnstile.activo && !token) {
+        mostrar('Esperá a que termine la verificación de seguridad y probá de nuevo.');
+        return;
+      }
+      boton.disabled = true;
+      mostrar('Enviando…');
+      try {
+        const r = await fetch('/api/newsletter', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: email.value, consentimiento: consentimiento.checked, origen, ...(token ? { turnstile: token } : {}) }),
+        });
+        const cuerpo = (await r.json().catch(() => ({}))) as Respuesta;
+        if (cuerpo.ok) {
+          formulario.reset();
+          mostrar(cuerpo.mensaje ?? '¡Gracias!');
+        } else {
+          if (cuerpo.campo === 'email' || cuerpo.campo === 'consentimiento') {
+            const input = cuerpo.campo === 'email' ? email : consentimiento;
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+          }
+          mostrar(cuerpo.mensaje ?? 'No pudimos suscribirte ahora. Probá de nuevo en un rato.', cuerpo.whatsapp);
+        }
+      } catch {
+        mostrar('No pudimos conectarnos. Revisá tu conexión y probá de nuevo.');
+      } finally {
+        turnstile.reiniciar();
+        boton.disabled = false;
+      }
+    });
+  });
+</script>

@@ -11,6 +11,7 @@ import Carrito from '../components/carrito/Carrito.tsx';
 import { brand } from '../config/brand';
 import { site } from '../config/site';
 import { whatsappTienda } from '../lib/catalogo/whatsapp-tienda';
+import { siteKeyTurnstile } from '../lib/clientas/servidor';
 
 interface Props {
   titulo?: string;
@@ -26,6 +27,7 @@ const tituloCompleto = titulo ? `${titulo} | ${site.nombre}` : `${site.nombre} |
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const og = new URL(imagenOg, Astro.site);
 const whatsapp = await whatsappTienda();
+const turnstileSiteKey = siteKeyTurnstile();
 ---
 <!doctype html>
 <html lang="es-UY">
@@ -57,7 +59,7 @@ const whatsapp = await whatsappTienda();
     <main id="contenido" class="flex-1">
       <slot />
     </main>
-    <Footer whatsapp={whatsapp} />
+    <Footer whatsapp={whatsapp} turnstileSiteKey={turnstileSiteKey} />
     <BotonWhatsApp arriba={whatsappArriba} whatsapp={whatsapp} />
     <AvisoPrivacidad arriba={whatsappArriba} />
     <Carrito client:only="react" whatsapp={whatsapp} />

@@ -341,6 +341,18 @@ export function limitarEnNiveles(
   return limites.length > 0 ? repo.limitarTasas(limites) : Promise.resolve(0);
 }
 
+/**
+ * `Authorization: Bearer <secreto>` de los crons (reconciliar Mercado Pago, avisos de stock). Compara los
+ * SHA-256 (mismo largo siempre): el tiempo de comparación no filtra el secreto.
+ */
+export async function bearerValido(header: string | null, secreto: string): Promise<boolean> {
+  const recibido = /^Bearer (.{1,512})$/.exec(header ?? '')?.[1] ?? '';
+  const [a, b] = await Promise.all([sha256Hex(recibido), sha256Hex(secreto)]);
+  let distinto = 0;
+  for (let i = 0; i < a.length; i++) distinto |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return distinto === 0 && recibido.length > 0;
+}
+
 /** Error para logs: tipo y mensaje técnico, nunca el payload (que tiene datos de la clienta). */
 export function describirError(error: unknown): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`.slice(0, 300);

@@ -1,0 +1,59 @@
+---
+/**
+ * /newsletter/confirmar?id=…&v=…&f=… — link del email de confirmación (doble opt-in). GET: verifica la firma
+ * (sin tocar la base) y muestra el botón "Confirmar mi suscripción"; POST (mismo Origin): confirma.
+ */
+import Tienda from '../../layouts/Tienda.astro';
+import PaginaEnlace from '../../components/clientas/PaginaEnlace.astro';
+import { linkConfirmacionValido, procesarConfirmacion, type ResultadoEnlace } from '../../lib/clientas/newsletter';
+import { crearDepsClientas, secretoLinks } from '../../lib/clientas/servidor';
+import { leerCuerpoAcotado, verificarSolicitud } from '../../lib/pedidos/http';
+import { mensajeMuchosIntentos } from '../../lib/checkout/limites';
+
+export const prerender = false;
+
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+// La URL lleva la firma: que no viaje como Referer a otros sitios ('same-origin': el POST manda Origin).
+Astro.response.headers.set('referrer-policy', 'same-origin');
+
+const link = {
+  id: Astro.url.searchParams.get('id'),
+  vence: Astro.url.searchParams.get('v'),
+  firma: Astro.url.searchParams.get('f'),
+};
+
+let vista: ResultadoEnlace | { resultado: 'boton' };
+if (Astro.request.method === 'POST') {
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: 1024 });
+  if (rechazo) return new Response(rechazo.motivo, { status: rechazo.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  await leerCuerpoAcotado(Astro.request, 1024);
+  const deps = await crearDepsClientas('newsletter (confirmar)', { request: Astro.request, url: Astro.url, locals: Astro.locals });
+  vista = deps ? await procesarConfirmacion(link, deps) : { resultado: 'error' };
+} else {
+  const secreto = secretoLinks();
+  vista = !secreto ? { resultado: 'error' } : (await linkConfirmacionValido(link, { secreto })) ? { resultado: 'boton' } : { resultado: 'invalido' };
+}
+
+const pantallas = {
+  boton: { titulo: 'Confirmá tu suscripción', mensaje: 'Tocá el botón para empezar a recibir las novedades, drops y promos de SHE GLAM.', tipo: 'info' as const },
+  confirmada: { titulo: '¡Listo, ya estás adentro! 🤎', mensaje: 'Confirmamos tu suscripción. Te vamos a escribir cuando haya drops y promos.', tipo: 'exito' as const },
+  ya_confirmada: { titulo: 'Ya estabas suscripta 🤎', mensaje: 'Tu suscripción ya estaba confirmada: no hace falta hacer nada más.', tipo: 'exito' as const },
+  baja_previa: { titulo: 'Te habías dado de baja', mensaje: 'Este link es de antes de tu baja. Si querés volver a recibir nuestros emails, suscribite de nuevo.', tipo: 'info' as const },
+  invalido: { titulo: 'El link no es válido', mensaje: 'Puede que haya vencido (dura 7 días) o que esté incompleto. Suscribite de nuevo y te mandamos otro.', tipo: 'error' as const },
+  limite: { titulo: 'Probá en un rato', mensaje: mensajeMuchosIntentos(vista.resultado === 'limite' ? vista.reintentarEnSegundos : 60), tipo: 'error' as const },
+  error: { titulo: 'No pudimos hacerlo ahora', mensaje: 'Probá de nuevo en un rato o escribinos por WhatsApp 🤎', tipo: 'error' as const },
+} as const;
+const clave = vista.resultado === 'baja' || vista.resultado === 'ya_baja' ? 'error' : vista.resultado;
+const p = pantallas[clave];
+if (clave === 'limite') Astro.response.status = 429;
+---
+<Tienda titulo={p.titulo} noIndexar>
+  <PaginaEnlace
+    titulo={p.titulo}
+    mensaje={p.mensaje}
+    tipo={p.tipo}
+    boton={clave === 'boton' ? 'Confirmar mi suscripción' : undefined}
+    link={clave === 'invalido' || clave === 'baja_previa' ? { texto: 'Suscribirme de nuevo', href: '/newsletter' } : { texto: 'Ir a la tienda', href: '/' }}
+  />
+</Tienda>

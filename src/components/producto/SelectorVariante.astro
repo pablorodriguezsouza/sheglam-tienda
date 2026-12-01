@@ -1,13 +1,17 @@
 ---
 /**
  * Selector de color y talle + botón "Agregar al carrito" (sticky en mobile).
- * Los talles sin stock se muestran tachados (no se ocultan) y se pueden elegir para consultar.
+ * Los talles sin stock se muestran tachados (no se ocultan) y se pueden elegir para consultar: al elegir uno
+ * aparece "Avisame cuando vuelva" (email + consentimiento → POST /api/avisos-stock).
  * Al agregar dispara `sheglam:agregar` con { varianteId, cantidad } (lo escucha el carrito).
+ * ?talle=S preelige ese talle (el link del email "Volvió tu talle").
  */
 import type { Producto } from '../../lib/catalogo/tipos';
 import { coloresDe, tallesDe, UMBRAL_ULTIMAS_UNIDADES } from '../../lib/catalogo/consultas';
 import { whatsappTienda } from '../../lib/catalogo/whatsapp-tienda';
 import { urlWhatsApp } from '../../lib/whatsapp';
+import { TEXTO_CONSENTIMIENTO_AVISO } from '../../lib/clientas/comun';
+import { siteKeyTurnstile } from '../../lib/clientas/servidor';
 
 interface Props {
   producto: Producto;
@@ -19,6 +23,10 @@ const talles = tallesDe(p);
 const color = colorInicial ?? colores.find((c) => c.disponible)?.nombre ?? colores[0]?.nombre ?? '';
 const disponible = (talle: string, c: string) => p.variantes.find((v) => v.talle === talle && v.color === c)?.disponible ?? 0;
 const existe = (talle: string, c: string) => p.variantes.some((v) => v.talle === talle && v.color === c);
+const talleParam = Astro.url.searchParams.get('talle');
+const talleInicial = talleParam && existe(talleParam, color) ? talleParam : null;
+const siteKey = siteKeyTurnstile();
+const campo = 'mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base';
 const datos = {
   nombre: p.nombre,
   umbral: UMBRAL_ULTIMAS_UNIDADES,
@@ -57,7 +65,7 @@ const numeroWhatsapp = await whatsappTienda();
         const sinStock = disponible(t, color) === 0;
         return (
           <label class="cursor-pointer" data-opcion-talle={t} hidden={!existe(t, color)}>
-            <input type="radio" name="talle" value={t} class="peer sr-only" />
+            <input type="radio" name="talle" value={t} class="peer sr-only" checked={t === talleInicial} />
             <span
               class:list={[
                 'grid min-h-12 min-w-14 place-items-center rounded-md border px-3 font-medium transition-colors duration-150',
@@ -76,6 +84,24 @@ const numeroWhatsapp = await whatsappTienda();
   </fieldset>
 
   <p class="min-h-6 text-sm" aria-live="polite" data-estado-stock></p>
+
+  <form class="space-y-3 rounded-lg bg-cream p-4" hidden data-aviso-stock data-sitekey={siteKey ?? undefined} aria-labelledby="titulo-aviso-stock">
+    <h2 id="titulo-aviso-stock" class="font-sans text-base font-semibold not-italic">Avisame cuando vuelva 🤎</h2>
+    <p class="text-sm">Te escribimos una sola vez, cuando vuelva <span data-aviso-variante>este talle</span>.</p>
+    <input type="hidden" name="varianteId" value="" />
+    <div>
+      <label for="aviso-stock-email" class="block text-sm font-semibold">Tu email</label>
+      <input id="aviso-stock-email" name="email" type="email" required maxlength="120" autocomplete="email" inputmode="email" class={campo} aria-describedby="aviso-stock-estado" />
+    </div>
+    <div class="flex items-start gap-2 text-sm">
+      <input id="aviso-stock-consentimiento" name="consentimiento" type="checkbox" required class="mt-0.5 size-5 shrink-0 accent-chocolate" />
+      <label for="aviso-stock-consentimiento">{TEXTO_CONSENTIMIENTO_AVISO}</label>
+    </div>
+    <p class="text-sm">Más info en la <a href="/privacidad#newsletter-y-avisos-de-stock" class="underline underline-offset-2">política de privacidad</a>.</p>
+    {siteKey && <div class="min-h-[65px]" data-turnstile-contenedor></div>}
+    <button type="submit" class="btn btn-primario w-full" data-aviso-enviar>Avisame cuando vuelva</button>
+    <p id="aviso-stock-estado" class="min-h-5 text-sm font-semibold" role="status" aria-live="polite" data-aviso-estado></p>
+  </form>
 
   <div class="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:border-sand/60 max-lg:bg-blanco max-lg:p-3 max-lg:shadow-suave">
     <button type="button" class="btn btn-primario w-full text-base" data-agregar disabled aria-describedby="ayuda-agregar">
@@ -97,6 +123,7 @@ const numeroWhatsapp = await whatsappTienda();
 
 <script>
   import { urlWhatsApp } from '../../lib/whatsapp';
+  import { prepararTurnstile } from '../../lib/turnstile-cliente';
 
   interface DatosSelector {
     nombre: string;
@@ -115,6 +142,14 @@ const numeroWhatsapp = await whatsappTienda();
     const numeroWhatsapp = raiz.dataset['whatsappNumero'];
     const colorElegido = raiz.querySelector<HTMLElement>('[data-color-elegido]');
     const talleElegido = raiz.querySelector<HTMLElement>('[data-talle-elegido]')!;
+    const aviso = raiz.querySelector<HTMLFormElement>('[data-aviso-stock]')!;
+    const avisoVariante = aviso.querySelector<HTMLInputElement>('input[name="varianteId"]')!;
+    const avisoTexto = aviso.querySelector<HTMLElement>('[data-aviso-variante]')!;
+    const avisoEstado = aviso.querySelector<HTMLElement>('[data-aviso-estado]')!;
+    const avisoEmail = aviso.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const avisoConsentimiento = aviso.querySelector<HTMLInputElement>('input[name="consentimiento"]')!;
+    const avisoBoton = aviso.querySelector<HTMLButtonElement>('[data-aviso-enviar]')!;
+    const turnstile = prepararTurnstile(aviso, aviso.querySelector('[data-turnstile-contenedor]'), aviso.dataset['sitekey'], 'aviso_stock');
 
     const valor = (nombre: string) => raiz.querySelector<HTMLInputElement>(`input[name="${nombre}"]:checked`)?.value ?? null;
     const variante = (talle: string | null, color: string | null) =>
@@ -138,6 +173,13 @@ const numeroWhatsapp = await whatsappTienda();
 
       const v = variante(valor('talle'), color);
       talleElegido.textContent = v ? v.talle : 'Elegí tu talle';
+      const agotada = Boolean(talle && v && v.disponible === 0);
+      aviso.hidden = !agotada;
+      if (agotada && v && avisoVariante.value !== v.id) {
+        avisoVariante.value = v.id;
+        avisoTexto.textContent = `el talle ${v.talle} en ${v.color.toLowerCase()}`;
+        avisoEstado.textContent = '';
+      }
       if (!talle || !v) {
         boton.disabled = true;
         boton.textContent = 'Elegí tu talle';
@@ -147,7 +189,7 @@ const numeroWhatsapp = await whatsappTienda();
         boton.disabled = true;
         boton.textContent = 'Sin stock en este talle';
         ayuda.textContent = 'Este talle está agotado en este color.';
-        estado.textContent = 'Este talle está agotado. Escribinos por WhatsApp y te avisamos cuando vuelva 🤎';
+        estado.textContent = 'Este talle está agotado. Dejanos tu email y te avisamos cuando vuelva 🤎';
       } else {
         boton.disabled = false;
         boton.textContent = 'Agregar al carrito';
@@ -168,6 +210,46 @@ const numeroWhatsapp = await whatsappTienda();
         history.replaceState(null, '', url);
       }
       actualizar();
+    });
+
+    aviso.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      avisoEmail.removeAttribute('aria-invalid');
+      avisoConsentimiento.removeAttribute('aria-invalid');
+      const token = turnstile.token();
+      if (turnstile.activo && !token) {
+        avisoEstado.textContent = 'Esperá a que termine la verificación de seguridad y probá de nuevo.';
+        return;
+      }
+      avisoBoton.disabled = true;
+      avisoEstado.textContent = 'Enviando…';
+      try {
+        const r = await fetch('/api/avisos-stock', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            varianteId: avisoVariante.value,
+            email: avisoEmail.value,
+            consentimiento: avisoConsentimiento.checked,
+            ...(token ? { turnstile: token } : {}),
+          }),
+        });
+        const cuerpo = (await r.json().catch(() => ({}))) as { ok?: boolean; campo?: string; mensaje?: string };
+        if (cuerpo.ok) {
+          avisoEmail.value = '';
+          avisoConsentimiento.checked = false;
+        } else if (cuerpo.campo === 'email' || cuerpo.campo === 'consentimiento') {
+          const input = cuerpo.campo === 'email' ? avisoEmail : avisoConsentimiento;
+          input.setAttribute('aria-invalid', 'true');
+          input.focus();
+        }
+        avisoEstado.textContent = cuerpo.mensaje ?? 'No pudimos guardar el aviso. Probá de nuevo en un rato.';
+      } catch {
+        avisoEstado.textContent = 'No pudimos conectarnos. Revisá tu conexión y probá de nuevo.';
+      } finally {
+        turnstile.reiniciar();
+        avisoBoton.disabled = false;
+      }
     });
 
     boton.addEventListener('click', () => {

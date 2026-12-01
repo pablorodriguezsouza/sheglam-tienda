@@ -1,0 +1,38 @@
+---
+/**
+ * /newsletter — la suscripción en una página propia y, sin JavaScript, la vuelta del formulario del footer o
+ * del inicio (?r=<código>: textos fijos, nunca texto de la URL).
+ */
+import Tienda from '../../layouts/Tienda.astro';
+import FormularioNewsletter from '../../components/clientas/FormularioNewsletter.astro';
+import { MENSAJE_FALTA_CONSENTIMIENTO, MENSAJE_NEWSLETTER_OK } from '../../lib/clientas/newsletter';
+import { MENSAJE_EMAIL_INVALIDO, MENSAJE_INTERNO } from '../../lib/clientas/comun';
+import { siteKeyTurnstile } from '../../lib/clientas/servidor';
+import { MENSAJE_TURNSTILE } from '../../lib/pedidos/turnstile';
+
+export const prerender = false;
+
+const MENSAJES: Readonly<Record<string, { texto: string; exito: boolean }>> = {
+  ok: { texto: MENSAJE_NEWSLETTER_OK, exito: true },
+  email: { texto: MENSAJE_EMAIL_INVALIDO, exito: false },
+  consentimiento: { texto: MENSAJE_FALTA_CONSENTIMIENTO, exito: false },
+  turnstile: { texto: MENSAJE_TURNSTILE, exito: false },
+  limite: { texto: 'Hiciste muchos intentos seguidos. Probá de nuevo en unos minutos 🤎', exito: false },
+  error: { texto: MENSAJE_INTERNO, exito: false },
+};
+const codigo = Astro.url.searchParams.get('r');
+const mensaje = codigo && Object.hasOwn(MENSAJES, codigo) ? MENSAJES[codigo] : undefined;
+if (mensaje) Astro.response.headers.set('cache-control', 'no-store');
+---
+<Tienda titulo="Newsletter" descripcion="Enterate primero de los drops, reposiciones y promos de SHE GLAM." noIndexar={Boolean(mensaje)}>
+  <div class="contenedor max-w-2xl space-y-6 py-12 md:py-16">
+    <h1 id="titulo-newsletter-pagina" class="text-4xl">Enterate primero de los drops y promos 🤎</h1>
+    {mensaje && (
+      <p class:list={['rounded-lg border-2 px-5 py-4 font-semibold', mensaje.exito ? 'border-chocolate' : 'border-blush-ink']} role="status" data-resultado-newsletter={codigo}>
+        {mensaje.texto}
+      </p>
+    )}
+    <p>Te escribimos cuando hay lanzamientos, reposiciones y promos. Para que nadie te suscriba sin que quieras, te mandamos un email para confirmar. Te das de baja cuando quieras con el link que va en cada email.</p>
+    <FormularioNewsletter origen="pagina" siteKey={siteKeyTurnstile()} tituloId="titulo-newsletter-pagina" />
+  </div>
+</Tienda>

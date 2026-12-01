@@ -172,7 +172,41 @@ export const LIMITES_IP = {
   adminLogin: { ventanaSegundos: 600, max: { 'v6-64': 10, 'v4-32': 10 } } satisfies LimiteIndividual,
   adminRecuperar: { ventanaSegundos: 3600, max: { 'v6-64': 5, 'v4-32': 5 } } satisfies LimiteIndividual,
   adminNuevaContrasena: { ventanaSegundos: 600, max: { 'v6-64': 10, 'v4-32': 10 } } satisfies LimiteIndividual,
+  /**
+   * Fase 6b (clientas). SOLO la conexión individual (lo que todavía no costó nada no bloquea a una red; con
+   * Turnstile configurado, cada intento además cuesta un captcha). Cuentan antes de leer la base.
+   *   - POST /api/newsletter: además del presupuesto de confirmaciones por buzón (abajo).
+   *   - POST /api/avisos-stock: una clienta puede pedir varios talles seguidos.
+   *   - POST /seguimiento: anti-enumeración (número + email); el número es correlativo.
+   *   - Confirmar / dar de baja (links firmados): no consultan nada sin una firma válida, pero igual tienen tope.
+   */
+  newsletter: { ventanaSegundos: 600, max: { 'v6-64': 10, 'v4-32': 20 } } satisfies LimiteIndividual,
+  avisosStock: { ventanaSegundos: 600, max: { 'v6-64': 20, 'v4-32': 30 } } satisfies LimiteIndividual,
+  seguimiento: { ventanaSegundos: 600, max: { 'v6-64': 10, 'v4-32': 20 } } satisfies LimiteIndividual,
+  enlacesClientas: { ventanaSegundos: 600, max: { 'v6-64': 20, 'v4-32': 30 } } satisfies LimiteIndividual,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Newsletter y avisos de stock (fase 6b)
+// ---------------------------------------------------------------------------
+/** Entre dos emails de confirmación al mismo buzón (email normalizado). */
+export const INTERVALO_CONFIRMACION_NEWSLETTER_SEGUNDOS = 600;
+/** Confirmaciones por buzón (sumando sus variantes "+etiqueta" / con puntos de Gmail) en 24 h. */
+export const MAX_CONFIRMACIONES_NEWSLETTER_DIA = 3;
+/** El link de confirmación vence a los 7 días (después, hay que volver a suscribirse). */
+export const VIGENCIA_CONFIRMACION_NEWSLETTER_SEGUNDOS = 7 * 24 * 60 * 60;
+/** Avisos de stock por corrida del envío (POST /api/avisos-stock/enviar); el resto queda para la próxima. */
+export const MAX_AVISOS_STOCK_POR_CORRIDA = 50;
+/**
+ * Seguimiento de pedido: la respuesta tarda al menos esto (ms), encuentre o no el pedido, para que el tiempo
+ * de respuesta no diga si existe (anti-enumeración).
+ */
+export const TIEMPO_MINIMO_SEGUIMIENTO_MS = 600;
+/** Lo mismo para el alta de la newsletter y de los avisos de stock (no revela si el email ya estaba). */
+export const TIEMPO_MINIMO_ALTA_MS = 300;
+/** Defaults de settings (un test verifica que coincidan con la migración). */
+export const MAX_EMAILS_SUSCRIPCIONES_DIA_POR_DEFECTO = 30;
+export const MAX_AVISOS_STOCK_POR_EMAIL_POR_DEFECTO = 10;
 
 /**
  * Llamadas a siteverify por minuto en toda la tienda (cuentan solo las que pasaron el tope de su conexión).

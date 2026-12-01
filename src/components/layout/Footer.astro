@@ -1,12 +1,15 @@
 ---
 import Icono from '../ui/Icono.astro';
 import Logo from '../ui/Logo.astro';
+import FormularioNewsletter from '../clientas/FormularioNewsletter.astro';
 import { enlacesFooter, site } from '../../config/site';
 import { urlWhatsApp } from '../../lib/whatsapp';
 
 interface Props {
   /** WhatsApp de la tienda ya resuelto (settings: whatsappTienda()). */
   whatsapp: string | null;
+  /** Site key de Turnstile para el formulario de la newsletter (null = no se pide). */
+  turnstileSiteKey?: string | null;
 }
 const whatsapp = Astro.props.whatsapp ? urlWhatsApp(Astro.props.whatsapp, '¡Hola! Tengo una consulta 🤎') : null;
 
@@ -18,6 +21,15 @@ const medios = [
 ] as const;
 ---
 <footer class="mt-16 bg-chocolate text-cream">
+  <section class="border-b border-cream/15" aria-labelledby="titulo-newsletter-footer">
+    <div class="contenedor grid gap-6 py-10 md:grid-cols-2 md:items-center">
+      <div class="space-y-2">
+        <h2 id="titulo-newsletter-footer" class="text-2xl">Enterate primero de los drops y promos 🤎</h2>
+        <p class="text-cream/90">Un email cuando hay lanzamientos y promos. Nada más.</p>
+      </div>
+      <FormularioNewsletter origen="footer" oscuro siteKey={Astro.props.turnstileSiteKey ?? null} tituloId="titulo-newsletter-footer" />
+    </div>
+  </section>
   <div class="contenedor grid gap-10 py-12 md:grid-cols-2 lg:grid-cols-4">
     <div class="space-y-4">
       <Logo tamano={72} clase="size-18" />

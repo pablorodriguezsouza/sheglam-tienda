@@ -5,9 +5,8 @@
  * cerrada: 503) y se dejan las cookies del pedido (la de /pedido/<numero> y la de /pago/resultado).
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
 import type { CheckoutMercadoPagoRespuesta } from '../../../lib/checkout/contrato';
-import { crearEnviadorResend } from '../../../lib/email/resend';
+import { enviadorEmailServidor } from '../../../lib/email/servidor';
 import { parsearNumeroPedido } from '../../../lib/formato/numeroPedido';
 import { procesarCheckoutMercadoPago } from '../../../lib/mercadopago/pago';
 import { nombreCookiePago, nombreCookiePedido, opcionesCookiePago, opcionesCookiePedido } from '../../../lib/pedidos/consulta';
@@ -48,7 +47,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
     ip: ipDe(request),
     turnstile: turnstile.verificar,
     hostname: url.hostname,
-    email: crearEnviadorResend(RESEND_API_KEY),
+    email: enviadorEmailServidor(),
     origen: url.origin,
     enSegundoPlano: enSegundoPlanoDe(locals),
     mp: mp.cliente,

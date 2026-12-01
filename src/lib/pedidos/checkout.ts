@@ -645,6 +645,7 @@ async function programarEmail(
     const email = emailPedidoRecibido(datos, {
       urlPedido: `${origen}${urlPedidoConToken(pedido.numero, pedido.token)}`,
       urlCancelar: `${origen}${urlPedidoConToken(pedido.numero, pedido.token, { cancelar: true })}`,
+      urlSeguimiento: `${origen}/seguimiento`,
     });
     await enviador.enviar({ para: pedido.para, ...email, idempotencia: `pedido-recibido/${numero}` });
   })().catch((error: unknown) => {

@@ -123,6 +123,12 @@ export const AVISOS: Readonly<Record<string, Aviso>> = {
   'config-guardada': { tipo: 'exito', texto: 'Listo: guardamos la configuración. La tienda la usa enseguida (en producción, en menos de medio minuto).' },
   'config-sin-cambios': { tipo: 'info', texto: 'No había cambios para guardar.' },
   'precios-recalculados': { tipo: 'exito', texto: 'Listo: guardamos las comisiones y los precios de lista nuevos.' },
+  // Clientas (6b)
+  'suscriptora-baja': { tipo: 'exito', texto: 'Listo: la diste de baja. No le van a llegar más emails de la newsletter.' },
+  'suscriptora-sin-cambios': { tipo: 'info', texto: 'Ya estaba dada de baja: no cambió nada.' },
+  'clientas-ajustes-guardados': { tipo: 'exito', texto: 'Listo: guardamos los topes de emails y avisos.' },
+  'clientas-version': { tipo: 'error', texto: 'La configuración cambió mientras tanto (otra pestaña). Fijate los valores y guardá de nuevo.' },
+  'clientas-error': { tipo: 'error', texto: 'No pudimos hacerlo ahora. Probá de nuevo en un rato.' },
 };
 
 export function avisoDe(codigo: string | null | undefined): Aviso | undefined {

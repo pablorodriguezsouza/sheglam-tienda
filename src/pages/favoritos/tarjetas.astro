@@ -1,0 +1,42 @@
+---
+/**
+ * GET /favoritos/tarjetas?ids=<uuid>,<uuid>… — fragmento HTML (partial) con las cards de los favoritos, del
+ * catálogo PÚBLICO (solo productos publicados; los ids que no están se omiten y la lista de los válidos va en
+ * data-ids-validos para que /favoritos limpie lo guardado). Ids saneados (uuid, hasta 100). Sin datos
+ * personales: no se cachea igual (cada navegador pide su lista) y no se indexa.
+ */
+import TarjetaProducto from '../../components/producto/TarjetaProducto.astro';
+import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { idsDesdeParametro } from '../../lib/favoritos';
+
+export const prerender = false;
+export const partial = true;
+
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+
+const ids = idsDesdeParametro(Astro.url.searchParams.get('ids'));
+const catalogo = await obtenerCatalogo();
+const porId = new Map(catalogo.productos.map((p) => [p.id, p]));
+// Los más nuevos primero (se guardan al final).
+const productos = [...ids].reverse().flatMap((id) => {
+  const p = porId.get(id);
+  return p ? [p] : [];
+});
+---
+<div data-ids-validos={productos.map((p) => p.id).join(',')}>
+  {
+    productos.length > 0 && (
+      <ul class="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4" aria-label="Tus favoritos">
+        {productos.map((p) => (
+          <li class="flex flex-col gap-2" data-favorito-item={p.id}>
+            <TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 1024px) 23vw, (min-width: 768px) 31vw, 46vw" />
+            <button type="button" class="btn btn-secundario min-h-11 w-full px-3 py-2 text-sm" data-quitar-favorito={p.id}>
+              Quitar<span class="solo-lectores"> {p.nombre} de favoritos</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</div>

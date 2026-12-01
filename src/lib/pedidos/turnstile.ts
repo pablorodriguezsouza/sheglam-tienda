@@ -17,6 +17,12 @@ import { describirError } from './seguridad';
 export const URL_SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 /** La acción del widget del checkout (data-action / opción `action` de turnstile.render). */
 export const ACCION_TURNSTILE = 'checkout';
+/**
+ * Acciones de los widgets de la tienda: cada formulario pone la suya y el servidor exige ESA (un token del
+ * widget de la newsletter no sirve para el checkout ni para el seguimiento).
+ */
+export const ACCIONES_TURNSTILE = ['checkout', 'newsletter', 'aviso_stock', 'seguimiento'] as const;
+export type AccionTurnstile = (typeof ACCIONES_TURNSTILE)[number];
 export const MENSAJE_TURNSTILE =
   'No pudimos verificar que sos una persona. Esperá a que termine la verificación y probá de nuevo.';
 
@@ -34,6 +40,8 @@ export interface ContextoTurnstile {
   ip: string;
   /** Host de la request ('sheglam.uy'): tiene que coincidir con el `hostname` de siteverify. */
   hostname: string;
+  /** Acción del widget que se exige (de fábrica ACCION_TURNSTILE: el checkout). */
+  accion?: AccionTurnstile | undefined;
 }
 
 const RespuestaSiteverify = z.object({
@@ -77,7 +85,7 @@ export async function verificarTurnstile(
       console.warn('turnstile: el token es de otro sitio (hostname no coincide)');
       return false;
     }
-    if (datos.data.action !== ACCION_TURNSTILE) {
+    if (datos.data.action !== (contexto.accion ?? ACCION_TURNSTILE)) {
       console.warn('turnstile: el token es de otra acción (action no coincide)');
       return false;
     }

@@ -1,0 +1,31 @@
+---
+/**
+ * Corazón de favoritos (cards y ficha): botón con aria-pressed que maneja src/lib/favoritos-cliente.ts (lo
+ * monta el Header). Sale oculto: sin JavaScript no hace nada, así que no se muestra. Solo guarda el id del
+ * producto en este navegador.
+ */
+import Icono from '../ui/Icono.astro';
+
+interface Props {
+  productoId: string;
+  nombre: string;
+  /** 'tarjeta': redondo sobre la foto; 'ficha': al lado del título, con texto. */
+  variante?: 'tarjeta' | 'ficha';
+}
+const { productoId, nombre, variante = 'tarjeta' } = Astro.props;
+---
+<button
+  type="button"
+  class:list={[
+    'group/favorito inline-flex items-center justify-center gap-2 transition-colors duration-150',
+    variante === 'tarjeta'
+      ? 'size-11 rounded-full bg-blanco/90 text-chocolate shadow-suave hover:bg-blanco'
+      : 'min-h-11 rounded-md border border-sand px-3 text-sm font-medium hover:border-chocolate',
+  ]}
+  aria-pressed="false"
+  data-favorito={productoId}
+  hidden
+>
+  <Icono nombre="corazon" tamano={22} clase="group-aria-pressed/favorito:fill-blush-ink group-aria-pressed/favorito:text-blush-ink" />
+  {variante === 'ficha' ? <span>Favorito<span class="solo-lectores">: {nombre}</span></span> : <span class="solo-lectores">Favorito: {nombre}</span>}
+</button>

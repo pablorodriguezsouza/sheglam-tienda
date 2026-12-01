@@ -26,7 +26,7 @@ async function irAPagarConTarjeta(page: Page, slug: string): Promise<number> {
   await agregarDesdeFicha(page, producto.slug, variante.color, variante.talle);
   await page.goto('/checkout');
   await page.getByLabel('Nombre y apellido').fill(DATOS.nombre);
-  await page.getByLabel('Email').fill(DATOS.email);
+  await page.getByLabel('Email', { exact: true }).fill(DATOS.email);
   await page.getByLabel('Celular').fill(DATOS.telefono);
   await page.getByLabel(/Retiro en Salinas/).check();
   await page.getByLabel(/Tarjeta con Mercado Pago/).check();
@@ -90,7 +90,7 @@ test('tarjeta rechazada: "no se completó", la reserva se libera y se puede paga
   // El carrito y los datos siguen: se paga con transferencia sin volver a cargar nada.
   await page.locator('[data-reintentar-pago]').click();
   await expect(page).toHaveURL(/\/checkout$/);
-  await expect(page.getByLabel('Email')).toHaveValue(DATOS.email);
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue(DATOS.email);
   await page.getByLabel(/Transferencia bancaria/).check();
   await page.getByLabel(/Acepto los/).check();
   await expect(page.locator('[data-confirmar]')).toContainText('Confirmar pedido');

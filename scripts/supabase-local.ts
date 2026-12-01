@@ -37,6 +37,11 @@
  *   GET  /__test/storage  lista lo subido
  *   POST /__test/usuario  { email, password, admin? } → { id } (usuaria de Auth confirmada, con su perfil)
  *   GET  /__test/recuperaciones?email=…  links de recuperación "enviados" por /auth/v1/recover
+ *   GET  /__test/emails?para=…  emails "enviados" al emulador de Resend (abajo), los más nuevos al final
+ *
+ * Emulador de la API de Resend (solo con SUPABASE_LOCAL_TEST=1): POST /resend/emails con el cuerpo de
+ * https://api.resend.com/emails → { id }; no manda nada, los guarda en memoria (hasta 500). La tienda lo usa
+ * con RESEND_API_URL=<este servidor>/resend (solo fuera de producción) para que los e2e lean los links.
  *
  * Protecciones (aunque sea solo para desarrollo, /__test/sql es SQL como superusuario):
  *   - Escucha solo en loopback (127.0.0.1, ::1, localhost) y rechaza un Host que no lo sea (DNS
@@ -82,12 +87,24 @@ export interface ObjetoGuardado {
   bytes: Buffer;
 }
 
+export interface EmailEmulado {
+  id: string;
+  para: string[];
+  asunto: string;
+  html: string;
+  texto: string;
+  cabeceras: Record<string, string>;
+  fecha: string;
+}
+
 export interface SupabaseLocal {
   url: string;
   puerto: number;
   /** La base actual (cambia con /__test/reset). */
   base(): Base;
   objetos: Map<string, ObjetoGuardado>;
+  /** Emails recibidos por el emulador de Resend (POST /resend/emails). */
+  emails: EmailEmulado[];
   auth: {
     /** Clave HS256 de los access tokens (para que los tests armen JWT vencidos o adulterados). */
     secretoJwt: string;
@@ -215,6 +232,7 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
   // Foto inicial: el reset la restaura, así los ids de productos y variantes no cambian entre tests.
   const volcado = await base.db.dumpDataDir('none');
   const objetos = new Map<string, ObjetoGuardado>();
+  const emails: EmailEmulado[] = [];
 
   // PGlite es una sola conexión: todo lo que toca la base va de a uno (incluido el reset).
   let cola: Promise<unknown> = Promise.resolve();
@@ -552,6 +570,22 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
         return;
       }
 
+      // Emulador de Resend (como https://api.resend.com/emails). Solo en modo test.
+      if (permitirTest && req.method === 'POST' && ruta === '/resend/emails') {
+        if (!esJson) throw new ErrorHttp(415, { message: 'Se espera content-type: application/json' });
+        if (!/^Bearer \S+$/.test(cabecera(req, 'authorization') ?? '')) throw new ErrorHttp(401, { message: 'Falta la API key' });
+        const cuerpo = await leerObjetoJson();
+        const texto = (v: unknown) => (typeof v === 'string' ? v : '');
+        const para = Array.isArray(cuerpo['to']) ? cuerpo['to'].filter((x): x is string => typeof x === 'string').map((x) => x.toLowerCase()) : [];
+        if (para.length === 0 || !texto(cuerpo['subject'])) throw new ErrorHttp(422, { message: 'Faltan to / subject' });
+        const cabeceras = typeof cuerpo['headers'] === 'object' && cuerpo['headers'] !== null ? (cuerpo['headers'] as Record<string, string>) : {};
+        const email: EmailEmulado = { id: randomUUID(), para, asunto: texto(cuerpo['subject']), html: texto(cuerpo['html']), texto: texto(cuerpo['text']), cabeceras, fecha: new Date().toISOString() };
+        emails.push(email);
+        if (emails.length > 500) emails.splice(0, emails.length - 500);
+        responder(200, { id: email.id });
+        return;
+      }
+
       if (permitirTest && ruta.startsWith('/__test/')) {
         // application/json obligatorio: desde otra página no se puede mandar sin preflight (que se rechaza).
         if (!esJson) throw new ErrorHttp(415, { message: 'Los endpoints /__test/* exigen content-type: application/json' });
@@ -598,6 +632,14 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
           } catch (error) {
             throw new ErrorHttp(400, { message: (error as Error).message });
           }
+          return;
+        }
+        if (req.method === 'GET' && ruta === '/__test/emails') {
+          const para = urlPedido.searchParams.get('para')?.trim().toLowerCase();
+          responder(
+            200,
+            emails.filter((e) => !para || e.para.includes(para)),
+          );
           return;
         }
         if (req.method === 'GET' && ruta === '/__test/recuperaciones') {
@@ -721,6 +763,7 @@ export async function iniciarSupabaseLocal(opciones: OpcionesSupabaseLocal = {})
     puerto: port,
     base: () => base,
     objetos,
+    emails,
     auth: { secretoJwt, recuperaciones: auth.recuperaciones },
     cerrar: async () => {
       await new Promise<void>((resolver) => {

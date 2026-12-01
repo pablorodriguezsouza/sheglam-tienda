@@ -157,7 +157,7 @@ Para usarlo con `npm run dev`, en `.env`: `PUBLIC_SUPABASE_URL=http://127.0.0.1:
 
 ## Panel de administración (`/admin`)
 
-Fase 5a: acceso, layout y resumen. Fase 5b: productos. Fase 5c: pedidos. Fase 5d: contenido y configuración (abajo). Arquitectura: [`docs/admin-arquitectura.md`](docs/admin-arquitectura.md).
+Fase 5a: acceso, layout y resumen. Fase 5b: productos. Fase 5c: pedidos. Fase 5d: contenido y configuración (abajo). Fase 6b: Clientas (newsletter y avisos de stock: ver *Clientas*). Arquitectura: [`docs/admin-arquitectura.md`](docs/admin-arquitectura.md).
 
 **Crear la admin real** (una vez, desde una máquina de confianza: usa la service role):
 
@@ -286,7 +286,7 @@ Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`)
 |---|---|
 | `MP_ACCESS_TOKEN` | Access token de la aplicación. Sin él, la opción de tarjeta no se ofrece y la API responde 503 |
 | `MP_WEBHOOK_SECRET` | "Clave secreta" del webhook (panel → Tus integraciones → tu aplicación → Webhooks). **Obligatoria en producción**: sin ella Mercado Pago no se ofrece |
-| `CRON_SECRET` | Bearer de `/api/mercadopago/reconciliar` (32 caracteres o más; el mismo valor en el secret de GitHub) |
+| `CRON_SECRET` | Bearer de `/api/mercadopago/reconciliar` y `/api/avisos-stock/enviar` (32 caracteres o más; el mismo valor en el secret de GitHub) |
 | `MP_API_URL` | **Solo fuera de producción**: otra base para la API (el MP falso). En producción se ignora |
 
 **Probar con el sandbox real** (la API de Orders **no acepta credenciales de prueba**: responde 401 `invalid_credentials`):
@@ -310,12 +310,45 @@ Las páginas `/sobre-nosotras`, `/contacto`, `/envios`, `/preguntas-frecuentes`,
 - **Datos que faltan:** van como `[COMPLETAR: …]` y las dudas legales como `[VERIFICAR: …]` (lista en `docs/pendientes.md`). Los legales son **borradores**: revisarlos con un profesional antes de publicar.
 - **Aviso de privacidad:** `src/components/layout/AvisoPrivacidad.astro` + `src/lib/consentimiento.ts`. Si en la fase 7 se activan Meta Pixel o GA4: `PEDIR_CONSENTIMIENTO = true` y cargarlos solo cuando `consentimientoOtorgado()` dé true.
 
+## Clientas: newsletter, avisos de stock, seguimiento y favoritos (fase 6b)
+
+Código: [`src/lib/clientas/`](src/lib/clientas/) (sin Astro, con tests), [`src/lib/favoritos.ts`](src/lib/favoritos.ts) y la migración [`20261130000001_clientas.sql`](supabase/migrations/20261130000001_clientas.sql). Las tablas `newsletter_subscribers` y `stock_alerts` no las lee ni escribe `anon`: todo pasa por funciones `SECURITY DEFINER` con la service role (el servidor) o `admin_*` con el JWT de la admin.
+
+**Protecciones comunes** (`POST /api/newsletter`, `POST /api/avisos-stock`, `POST /seguimiento`): mismo `Origin`, cuerpo acotado (4 KB), Zod con el email **normalizado** (NFKC, sin espacios, minúsculas; la base compara además sin `+etiqueta` y Gmail sin puntos), rate limit **de la conexión individual** (`LIMITES_IP.newsletter` / `avisosStock` / `seguimiento`, cada 10 min) y **Turnstile si está configurado** (cada formulario con su `action`: `newsletter`, `aviso_stock`, `seguimiento`; el servidor exige esa misma; usa el tope de la conexión y el contador global de siteverify del checkout). El script de Turnstile se carga **recién al empezar a usar** el formulario (newsletter, avisos) o solo en `/seguimiento`. En producción sin Turnstile, estos endpoints responden 503 (falla cerrada, como el checkout).
+
+**Newsletter (doble opt-in, Ley 18.331)**
+- Formulario en el footer, en el inicio y en `/newsletter` ("Enterate primero de los drops y promos 🤎"): email + **checkbox de consentimiento sin marcar** + link a Privacidad. Con JavaScript va por `fetch`; sin JavaScript, el formulario común vuelve a `/newsletter?r=<código>`.
+- La respuesta es **siempre la misma** ("Si el email es correcto, te mandamos un link para confirmar…") y tarda al menos `TIEMPO_MINIMO_ALTA_MS`: no revela si ya estaba suscripta, pendiente o dada de baja.
+- Se guarda la **fecha, el origen** (`footer` / `inicio` / `pagina`) **y la versión del texto** del consentimiento (`VERSION_CONSENTIMIENTO` en `src/lib/clientas/comun.ts`: si cambiás el texto del checkbox, cambiá la versión). Queda **pendiente** hasta confirmar.
+- Email de confirmación con un **link firmado** (HMAC-SHA256 con una clave derivada de `PEDIDOS_HMAC_SECRET`, sal propia; `?id=<uuid>&v=<vencimiento>&f=<firma>`, vence a los 7 días; nada personal en la URL). La página muestra un **botón** "Confirmar mi suscripción" (POST): un antivirus del correo que abre los links no confirma a nadie. Recién ahí queda **activa**.
+- **Baja con un clic** en cada email: `/newsletter/baja?id=…&f=…` (no vence, sin login) con el botón "Darme de baja", y las cabeceras `List-Unsubscribe` + `List-Unsubscribe-Post` (RFC 8058) para el botón "Darse de baja" de Gmail / Apple Mail (ese POST no trae `Origin`: lo autoriza la firma). La baja se conserva (para no volver a escribirle); si se vuelve a suscribir, hay que confirmar de nuevo.
+- **Presupuestos de emails**: por buzón (email normalizado) una confirmación cada 10 min y como mucho 3 cada 24 h; **subtope diario** `settings.max_emails_suscripciones_dia` (30 de fábrica, editable en el panel → Clientas) **dentro de** la cuota diaria de la tienda (`max_emails_dia`): un abuso del formulario nunca deja sin cupo a las confirmaciones de pedidos. Al 80 % de la cuota, la alerta de siempre.
+- Limpieza diaria (pg_cron `sheglam-limpiar-clientas`, `limpiar_datos_clientas()`): las suscripciones **sin confirmar** de más de 30 días se borran; los avisos ya mandados o con baja, a los 180 días.
+- Sin `RESEND_API_KEY`, en desarrollo el link de confirmación queda en la consola (`[desarrollo] …`); en producción, un error en el log.
+
+**"Avisame cuando vuelva" (avisos de stock)**
+- En la ficha, al elegir un talle/color **sin stock** aparece el formulario (email + consentimiento). `POST /api/avisos-stock` → `crear_aviso_stock`: solo variantes agotadas de productos publicados. La respuesta es la misma si se creó, si ya existía o si el buzón llegó a `settings.max_avisos_stock_por_email` (10 de fábrica, editable en Clientas). Solo dice algo distinto si el talle **ya tiene stock** (dato público) o si el producto ya no existe.
+- **Encolado**: un trigger en `product_variants` encola los avisos cuando la variante pasa de disponible 0 (o archivada) a disponible > 0, por **cualquier** camino (guardado en el panel, cancelación o vencimiento de una reserva, reactivar una variante).
+- **Envío**: `POST /api/avisos-stock/enviar` con `Authorization: Bearer <CRON_SECRET>` (sin `CRON_SECRET` de 32+ → 503; otro Bearer → 401). `reclamar_avisos_stock` toma hasta 50 encolados cuya variante tiene stock **ahora** (si se volvió a agotar, esperan), reserva el email (subtope + cuota) y los marca `notificado_at` en la misma transacción (`FOR UPDATE SKIP LOCKED`): **una sola notificación por alta**. El email lleva el link a la ficha con el talle y el color (`?color=…&talle=…` preelige el talle) y el link de baja (`/avisos-stock/baja?…`: cancela los avisos pendientes de ese buzón). Si Resend falla, el aviso vuelve a la cola (hasta 3 intentos). Lo que no entra en la cuota sale en la próxima corrida.
+- **Programarlo**: [`.github/workflows/avisos-stock.yml`](.github/workflows/avisos-stock.yml) cada 30 min (secrets `SITE_URL` y `CRON_SECRET`, los mismos de la reconciliación de Mercado Pago). **Alternativa: Cloudflare Cron Trigger**: un Worker chico aparte (el de Astro no expone `scheduled`) con `triggers.crons = ["*/30 * * * *"]` en su `wrangler.jsonc` y un `scheduled()` que haga `fetch("https://<dominio>/api/avisos-stock/enviar", { method: "POST", headers: { authorization: "Bearer " + env.CRON_SECRET } })` (con `CRON_SECRET` cargado en ese Worker con `wrangler secret put`). Sirve igual para `/api/mercadopago/reconciliar`. Cualquier otro cron que haga ese POST también sirve.
+
+**Seguimiento de pedido** (`/seguimiento`: el "Seguí tu pedido" del footer, del email de confirmación, de los emails de estado y de la página del pedido)
+- Número (`SG-000123`, `sg-123` o `123`) + email de la compra. Funciona **sin JavaScript** (formulario POST a la misma página; los datos nunca van en la URL). Con Turnstile activo, el widget necesita JavaScript (lo avisa un `<noscript>`).
+- Si coinciden (`seguimiento_pedido`, email comparado normalizado): línea de tiempo (recibido → pago confirmado → preparando → enviado / listo para retirar → entregado, o cancelado) con las fechas de `order_events` (solo los cambios de estado, **nunca las notas internas**), agencia y número de seguimiento, prendas y total. **Sin nombre, dirección, teléfono ni email.**
+- Si no coinciden: el **mismo mensaje**, el mismo status (200) y el **mismo tiempo** (`TIEMPO_MINIMO_SEGUIMIENTO_MS`) que si el pedido no existe (anti-enumeración: el número es correlativo). Rate limit por conexión.
+
+**Favoritos** (sin cuenta y sin datos personales): corazón en las cards y en la ficha (botón con `aria-pressed`, oculto sin JavaScript), guardado en `localStorage` (`sg-favoritos`: solo uuids de producto saneados, hasta 100, con try/catch), contador en el header (en pantallas medianas y grandes) y `/favoritos`, que trae las cards del **catálogo público** por ids (`/favoritos/tarjetas?ids=…`, un fragmento HTML) y descarta de lo guardado los que ya no existen. Botón "Quitar" en cada una. Es almacenamiento necesario: no requiere banner de cookies.
+
+**Panel → Clientas** (`/admin/clientas`; en el celular, *Más* → *Clientas*): suscriptoras activas / sin confirmar / bajas (lista paginada con *Dar de baja* a pedido de la clienta), **Exportar CSV de activas** (`GET /api/admin/clientas/suscriptoras.csv`: solo admin, `no-store`, UTF-8 con BOM, celdas protegidas contra fórmulas y **el link de baja firmado de cada una** para usarlo si la newsletter se manda desde otra herramienta), avisos de stock por producto y talle (esperando / listos / enviados) y los **topes** (`max_emails_suscripciones_dia`, `max_avisos_stock_por_email`, con la versión de settings como Configuración). Funciones: `admin_clientas`, `admin_listar_suscriptoras`, `admin_exportar_suscriptoras`, `admin_baja_suscriptora` (queda en `admin_eventos`, sin el email) y `admin_guardar_ajustes_clientas`.
+
+**Emails en desarrollo y e2e**: `RESEND_API_URL` (solo fuera de producción; en producción se ignora) apunta el enviador a otra API compatible. Playwright usa el **emulador de Resend** del Supabase local (`POST /resend/emails`, solo con `SUPABASE_LOCAL_TEST=1`): no manda nada, guarda los emails y los tests leen los links en `GET /__test/emails?para=…`.
+
 ## Tests
 
 | Comando | Qué corre |
 |---|---|
 | `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
-| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; acceso al panel de la admin). Antes: los puertos 4321, 54321 y 54329 libres |
+| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (con su emulador de Resend) y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; panel de la admin; newsletter, avisos de stock, seguimiento y favoritos). Antes: los puertos 4321, 54321 y 54329 libres |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
 
 ## Marca
@@ -328,4 +361,5 @@ Después de cambiarlos: `npm run brand` (regenera `src/styles/theme.css`). Un te
 - **CI** (`ci.yml`): lint + typecheck + tests en cada push.
 - **Keep-alive** (`keep-alive.yml`): consulta liviana a Supabase cada 3 días. Secrets: `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`.
 - **Reconciliar Mercado Pago** (`reconciliar-mp.yml`): cada 15 min, `POST /api/mercadopago/reconciliar`. Secrets: `SITE_URL`, `CRON_SECRET` (ver *Mercado Pago*).
+- **Avisos de stock** (`avisos-stock.yml`): cada 30 min, `POST /api/avisos-stock/enviar`. Mismos secrets; sin ninguno de los dos no hace nada, con uno solo falla; no imprime la respuesta y corre con `permissions: {}` (ver *Clientas*).
 - **Backup** (`backup.yml`): `pg_dump` semanal cifrado, guardado 90 días como artifact. Secrets: `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE`. **El repo tiene que ser privado.**

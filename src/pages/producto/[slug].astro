@@ -7,6 +7,7 @@ import SelectorVariante from '../../components/producto/SelectorVariante.astro';
 import GuiaTalles from '../../components/producto/GuiaTalles.astro';
 import TarjetaProducto from '../../components/producto/TarjetaProducto.astro';
 import Carrusel from '../../components/ui/Carrusel.astro';
+import BotonFavorito from '../../components/producto/BotonFavorito.astro';
 import { obtenerCatalogo } from '../../lib/catalogo/fuente';
 import {
   coloresDe,
@@ -73,7 +74,10 @@ const jsonLd = {
       <div class="space-y-6">
         <div class="space-y-2">
           {producto.es_nuevo && <p class="text-xs font-bold tracking-widest text-blush-ink">NUEVO</p>}
-          <h1 class="text-3xl md:text-4xl">{producto.nombre}</h1>
+          <div class="flex items-start justify-between gap-3">
+            <h1 class="text-3xl md:text-4xl">{producto.nombre}</h1>
+            <BotonFavorito productoId={producto.id} nombre={producto.nombre} variante="ficha" />
+          </div>
         </div>
 
         <BloquePrecios precioLista={producto.precio_lista} precioAnterior={producto.precio_anterior} config={catalogo.config} tamano="ficha" />

@@ -7,8 +7,7 @@
  * emails van en segundo plano.
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
-import { crearEnviadorResend } from '../../../lib/email/resend';
+import { enviadorEmailServidor } from '../../../lib/email/servidor';
 import { procesarWebhookMp } from '../../../lib/mercadopago/pago';
 import { enSegundoPlanoDe, respuestaJson } from '../../../lib/pedidos/http';
 import { crearRepositorioSupabase, mercadoPagoServidor } from '../../../lib/pedidos/repositorio-supabase';
@@ -28,7 +27,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
       repo,
       mp: mp.cliente,
       secreto: mp.webhookSecret,
-      email: crearEnviadorResend(RESEND_API_KEY),
+      email: enviadorEmailServidor(),
       origen: url.origin,
       enSegundoPlano: enSegundoPlanoDe(locals),
     },

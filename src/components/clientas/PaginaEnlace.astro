@@ -1,0 +1,31 @@
+---
+/**
+ * Pantalla de los links firmados de los emails (confirmar la newsletter, darse de baja): un mensaje y, si el
+ * link es válido y todavía no se usó, UN botón que hace el POST (un antivirus que "abre" el link no confirma
+ * ni da de baja a nadie). Funciona sin JavaScript.
+ */
+interface Props {
+  titulo: string;
+  mensaje: string;
+  /** Texto del botón (POST a esta misma URL); sin botón si no hay nada para hacer. */
+  boton?: string | undefined;
+  /** 'exito' | 'error' | 'info' (estilo del mensaje). */
+  tipo?: 'exito' | 'error' | 'info';
+  /** Link secundario (volver a la tienda, suscribirse de nuevo…). */
+  link?: { texto: string; href: string } | undefined;
+}
+const { titulo, mensaje, boton, tipo = 'info', link } = Astro.props;
+---
+<div class="contenedor max-w-xl space-y-6 py-16 text-center md:py-24" data-pagina-enlace data-tipo={tipo}>
+  <h1 class="text-4xl">{titulo}</h1>
+  <p class:list={['text-lg', tipo === 'error' && 'font-semibold']} role={boton ? undefined : 'status'} data-mensaje-enlace>{mensaje}</p>
+  {
+    boton && (
+      <form method="post" class="mx-auto max-w-sm" data-form-enlace>
+        <input type="hidden" name="confirmar" value="1" />
+        <button type="submit" class="btn btn-primario w-full">{boton}</button>
+      </form>
+    )
+  }
+  {link && <p><a href={link.href} class="underline underline-offset-2">{link.texto}</a></p>}
+</div>

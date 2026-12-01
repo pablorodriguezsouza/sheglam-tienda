@@ -4,18 +4,23 @@
  * SERVICE ROLE: las funciones de pedidos no las puede ejecutar anon.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ErrorRepositorio, repositorioDesdeRpc, type RepositorioPedidos } from './repositorio';
+import { ErrorRepositorio, repositorioDesdeRpc, type LlamarRpc, type RepositorioPedidos } from './repositorio';
 
 export const BUCKET_COMPROBANTES = 'comprobantes';
 
+/** Llamar funciones SQL con este cliente; un error solo lleva código y mensaje. */
+export function rpcDesdeSupabase(supabase: SupabaseClient): LlamarRpc {
+  return async (fn, args) => {
+    const { data, error } = await supabase.rpc(fn, args);
+    // Solo código y mensaje: `details` puede traer la fila con datos de la clienta.
+    if (error) throw new ErrorRepositorio(`rpc ${fn}`, error.code || 'sin-codigo', error.message);
+    return data as unknown;
+  };
+}
+
 export function repositorioDesdeSupabase(supabase: SupabaseClient): RepositorioPedidos {
   return repositorioDesdeRpc(
-    async (fn, args) => {
-      const { data, error } = await supabase.rpc(fn, args);
-      // Solo código y mensaje: `details` puede traer la fila con datos de la clienta.
-      if (error) throw new ErrorRepositorio(`rpc ${fn}`, error.code || 'sin-codigo', error.message);
-      return data as unknown;
-    },
+    rpcDesdeSupabase(supabase),
     {
       async subir(path, bytes, contentType) {
         const { error } = await supabase.storage

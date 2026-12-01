@@ -147,4 +147,29 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 
 ### Para fases siguientes
 - **Fase 7:** si se activan Meta Pixel o GA4, poner `PEDIR_CONSENTIMIENTO = true` (`src/lib/consentimiento.ts`), cargar esas herramientas solo con `consentimientoOtorgado()` y actualizar la sección de cookies de Privacidad. Cloudflare Web Analytics no usa cookies.
-- "Seguí tu pedido" (footer) lleva a la pregunta de la FAQ: no hay buscador de pedidos por número (el acceso es el link del email). Si se quiere uno, tiene que pedir un dato más que el número (email/teléfono) y rate limit.
+- ~~"Seguí tu pedido" (footer) lleva a la pregunta de la FAQ.~~ Hecho en la 6b: `/seguimiento` (número + email, rate limit, anti-enumeración); el footer y la FAQ llevan ahí.
+
+## Fase 6b — clientas (newsletter, avisos de stock, seguimiento, favoritos)
+
+### Decisiones (para revisar si hiciera falta)
+- **Confirmar y dar de baja con un botón** (POST) en la página del link, no al abrir el link: los antivirus del correo (p. ej. Safe Links) abren los links solos y confirmarían suscripciones o darían de baja a gente. La baja "de un clic" real la da el cliente de correo con `List-Unsubscribe-Post` (RFC 8058), que la página acepta sin `Origin` (la autoriza la firma).
+- **Links firmados con el id de la fila** (uuid), no con el email (nada personal en la URL). Confirmación: vence a los 7 días; baja: no vence. Una baja no se revive con un link de confirmación viejo.
+- **Avisos de stock sin doble opt-in**: es un solo email por alta, con consentimiento explícito, tope por buzón (`max_avisos_stock_por_email`), rate limit, Turnstile y link de baja.
+- **Subtope de emails de suscripciones** (`settings.max_emails_suscripciones_dia`, 30) dentro de `max_emails_dia`: el formulario de la newsletter es anónimo y no puede dejar sin cupo a las confirmaciones de pedidos. Los avisos de stock que no entran salen al otro día (quedan encolados). Si un talle muy pedido vuelve con 30 personas esperando, conviene subir el tope ese día (panel → Clientas).
+- **Los topes de Clientas se editan en su sección** (panel → Clientas → Topes de emails), no en Configuración (para no tocar `admin_guardar_configuracion`); usan la misma versión de settings que Configuración.
+- **Seguimiento**: muestra estado, fechas de cambio de estado (sin notas internas), agencia y número de seguimiento, prendas y total. Sin nombre, dirección, teléfono ni email. El número de seguimiento solo aparece con el pedido enviado o entregado.
+- **e2e con emails**: Playwright pone `RESEND_API_KEY` de mentira y `RESEND_API_URL` al emulador del Supabase local, así que en los e2e **todos** los flujos mandan emails (al emulador), también los de pedidos; `tests/e2e/preparar.ts` sube `max_emails_dia` y el subtope para que una corrida entera no agote la cuota.
+- **Favoritos**: el contador del header se ve en pantallas medianas y grandes (en el celular el corazón del header ya estaba oculto; está en el menú).
+
+### Seguridad / robustez (baja)
+- **Timing con `waitUntil`**: la respuesta del alta de la newsletter iguala el tiempo (300 ms mínimo) y el email sale en segundo plano. Si el runtime no tuviera `ctx.waitUntil`, el email se esperaría dentro de la request y un alta nueva tardaría más que una existente. En Workers está; verificarlo en la fase 8 (que la respuesta no tarde distinto).
+- **Rate limit solo de la conexión individual** en newsletter, avisos y seguimiento (como el login del panel): una enumeración repartida entre muchas IPs la frenan Turnstile (obligatorio en producción) y que el seguimiento necesita número **y** email. Regla de WAF recomendada para `POST /api/newsletter`, `POST /api/avisos-stock` y `POST /seguimiento` (fase 8).
+- **Sin Turnstile y sin JavaScript** el seguimiento funciona; **con** Turnstile (producción) necesita JavaScript para el widget (lo avisa un `<noscript>`). Alternativa si molestara: pedir Turnstile solo después de N intentos fallidos.
+- **Reintentos del aviso de stock**: si Resend acepta el email pero la respuesta se pierde, el reintento lleva la misma clave de idempotencia (`aviso-stock/<id>/<alta>`), que Resend respeta 24 h: no se duplica.
+- **El CSV exporta emails** (datos personales): solo la admin, `no-store`, sin pasar por la URL. Guardarlo en un lugar seguro y borrarlo después de usarlo.
+
+### Para fases siguientes
+- **Fase 7 (CSP):** Turnstile ahora puede cargarse en cualquier página con el formulario de la newsletter (footer) y en `/seguimiento`: `script-src` y `frame-src` con `https://challenges.cloudflare.com` en todo el sitio, no solo en `/checkout`.
+- **Fase 8 (deploy):** secrets `SITE_URL` y `CRON_SECRET` en GitHub para `avisos-stock.yml` (o el Cron Trigger de Cloudflare del README); verificar que pg_cron programó `sheglam-limpiar-clientas`; dominio verificado en Resend y probar con un email real que Gmail muestre "Darse de baja" (List-Unsubscribe-Post) y que el link de confirmación llegue sin reescribir (seguimiento de clics apagado); revisar el texto de Privacidad (newsletter, avisos, plazos de conservación) con el profesional.
+- **Mandar la newsletter**: la tienda junta las suscripciones con consentimiento y exporta el CSV con el link de baja de cada una; el envío de campañas (Resend Broadcasts u otra herramienta) queda fuera de esta fase. Si se usa otra herramienta, sus bajas no vuelven solas a la tienda: dar de baja a mano en el panel.
+

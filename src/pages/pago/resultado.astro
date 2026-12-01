@@ -7,10 +7,9 @@
  * llegado). Solo con la cookie sg_pago_<numero> (la deja POST /api/checkout/mercadopago): sin ella, un mensaje
  * genérico (404) que no dice si el pedido existe.
  */
-import { RESEND_API_KEY } from 'astro:env/server';
 import Tienda from '../../layouts/Tienda.astro';
 import { urlWhatsAppTienda } from '../../lib/catalogo/whatsapp-tienda';
-import { crearEnviadorResend } from '../../lib/email/resend';
+import { enviadorEmailServidor } from '../../lib/email/servidor';
 import { formatearPrecio } from '../../lib/formato/moneda';
 import { formatearNumeroPedido, parsearNumeroPedido } from '../../lib/formato/numeroPedido';
 import { vistaResultadoPago, type VistaPago } from '../../lib/mercadopago/pago';
@@ -43,7 +42,7 @@ if (numero !== null && repo) {
       {
         repo,
         mp: mp?.cliente ?? null,
-        email: crearEnviadorResend(RESEND_API_KEY),
+        email: enviadorEmailServidor(),
         origen: Astro.url.origin,
         enSegundoPlano: enSegundoPlanoDe(Astro.locals),
       },

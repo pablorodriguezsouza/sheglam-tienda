@@ -1,0 +1,174 @@
+---
+/**
+ * /seguimiento — "Seguí tu pedido" con el número (SG-000123) y el email de la compra. Funciona SIN
+ * JavaScript: es un <form method="post"> a esta misma página, que responde con el resultado (los datos nunca
+ * van en la URL). Si no coinciden, el MISMO mensaje, el mismo status (200) y el mismo tiempo que si el pedido
+ * no existe (src/lib/clientas/seguimiento.ts). Rate limit por conexión y Turnstile si está configurado (el
+ * widget de Cloudflare necesita JavaScript: sin JavaScript y con Turnstile activo, el aviso de <noscript>).
+ */
+import Tienda from '../layouts/Tienda.astro';
+import { formatearVencimiento } from '../lib/formato/fecha';
+import { formatearPrecio } from '../lib/formato/moneda';
+import { camposDe } from '../lib/admin/formularios';
+import { mensajeMuchosIntentos } from '../lib/checkout/limites';
+import {
+  MAX_BYTES_SEGUIMIENTO,
+  MENSAJE_SEGUIMIENTO_NO_ENCONTRADO,
+  consultarSeguimiento,
+  lineaDeTiempo,
+  type ResultadoSeguimiento,
+} from '../lib/clientas/seguimiento';
+import { crearDepsClientas, siteKeyTurnstile } from '../lib/clientas/servidor';
+import { leerFormulario, verificarSolicitud } from '../lib/pedidos/http';
+import { MENSAJE_TURNSTILE } from '../lib/pedidos/turnstile';
+import { whatsappTienda } from '../lib/catalogo/whatsapp-tienda';
+import { urlWhatsApp } from '../lib/whatsapp';
+
+export const prerender = false;
+
+Astro.response.headers.set('cache-control', 'no-store');
+// 'same-origin' (no 'no-referrer'): con no-referrer el navegador manda Origin: null en el POST del formulario.
+Astro.response.headers.set('referrer-policy', 'same-origin');
+
+let resultado: ResultadoSeguimiento | null = null;
+let valores = { numero: '', email: '' };
+if (Astro.request.method === 'POST') {
+  const rechazo = verificarSolicitud(Astro.request, Astro.url.origin, { tipo: 'formulario', maxBytes: MAX_BYTES_SEGUIMIENTO });
+  if (rechazo) return new Response(rechazo.motivo, { status: rechazo.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const leido = await leerFormulario(Astro.request, MAX_BYTES_SEGUIMIENTO);
+  if (!leido.ok) return new Response('No pudimos leer los datos.', { status: leido.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const campos = camposDe(leido.formulario);
+  valores = { numero: (campos['numero'] ?? '').slice(0, 40), email: (campos['email'] ?? '').slice(0, 120) };
+  const deps = await crearDepsClientas('seguimiento', { request: Astro.request, url: Astro.url, locals: Astro.locals });
+  resultado = deps
+    ? await consultarSeguimiento({ numero: valores.numero, email: valores.email, turnstile: campos['cf-turnstile-response'] || undefined }, deps)
+    : { resultado: 'error' };
+  if (resultado.resultado === 'limite') Astro.response.status = 429;
+}
+
+const siteKey = siteKeyTurnstile();
+const numeroWhatsapp = await whatsappTienda();
+const whatsapp = numeroWhatsapp ? urlWhatsApp(numeroWhatsapp, '¡Hola! Quería consultar por mi pedido 🤎') : null;
+const pedido = resultado?.resultado === 'encontrado' ? resultado.pedido : null;
+const pasos = pedido ? lineaDeTiempo(pedido) : [];
+const mensaje =
+  resultado === null || resultado.resultado === 'encontrado'
+    ? null
+    : resultado.resultado === 'no_encontrado'
+      ? MENSAJE_SEGUIMIENTO_NO_ENCONTRADO
+      : resultado.resultado === 'invalido'
+        ? resultado.mensaje
+        : resultado.resultado === 'turnstile'
+          ? MENSAJE_TURNSTILE
+          : resultado.resultado === 'limite'
+            ? mensajeMuchosIntentos(resultado.reintentarEnSegundos)
+            : 'No pudimos consultar el pedido ahora. Probá de nuevo en un rato o escribinos por WhatsApp 🤎';
+const campoInvalido = resultado?.resultado === 'invalido' ? resultado.campo : null;
+const envio = { retiro_salinas: 'Retiro en Salinas', entrega_montevideo: 'Entrega en Montevideo', agencia_interior: 'Envío al interior por agencia' } as const;
+const campo = 'mt-1 block min-h-12 w-full rounded-md border border-sand bg-white px-3 text-base';
+---
+<Tienda titulo="Seguí tu pedido" descripcion="Mirá en qué anda tu pedido de SHE GLAM con el número de pedido y tu email." noIndexar={resultado !== null}>
+  {siteKey && <script is:inline slot="head" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+  <div class="contenedor max-w-2xl space-y-8 py-10 md:py-14">
+    <header class="space-y-2">
+      <h1 class="text-4xl">Seguí tu pedido</h1>
+      <p>Escribí el número de pedido (está en el email de tu compra, por ejemplo <strong>SG-000123</strong>) y el email con el que compraste.</p>
+    </header>
+
+    {mensaje && (
+      <p class="rounded-lg border-2 border-blush-ink px-5 py-4 font-semibold" role="alert" data-seguimiento-mensaje={resultado?.resultado}>
+        {mensaje}
+        {whatsapp && resultado?.resultado !== 'invalido' && (
+          <>
+            {' '}
+            <a href={whatsapp} rel="noopener" target="_blank" class="underline">Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span></a>
+          </>
+        )}
+      </p>
+    )}
+
+    {pedido && (
+      <section class="space-y-6 rounded-lg bg-cream-claro p-5 md:p-6" aria-labelledby="titulo-pedido" data-seguimiento-pedido={pedido.numero}>
+        <h2 id="titulo-pedido" class="text-2xl">Pedido {pedido.numero}</h2>
+        <ol class="space-y-0" aria-label="Estado del pedido" data-linea-tiempo>
+          {pasos.map((paso, i) => (
+            <li class="relative flex gap-4 pb-6 last:pb-0" aria-current={paso.estado === 'actual' ? 'step' : undefined} data-paso={paso.clave} data-estado-paso={paso.estado}>
+              {i < pasos.length - 1 && <span class="absolute left-[11px] top-7 h-[calc(100%-1.5rem)] w-0.5 bg-sand" aria-hidden="true" />}
+              <span
+                class:list={[
+                  'relative mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs',
+                  paso.estado === 'pendiente' ? 'border-sand bg-blanco' : paso.clave === 'cancelado' ? 'border-chocolate bg-blanco' : 'border-chocolate bg-chocolate text-cream',
+                ]}
+                aria-hidden="true"
+              >{paso.estado === 'pendiente' ? '' : paso.clave === 'cancelado' ? '×' : '✓'}</span>
+              <div>
+                <p class:list={['font-semibold', paso.estado === 'pendiente' && 'text-gris']}>
+                  {paso.titulo}
+                  {paso.estado === 'actual' && <span class="solo-lectores"> (estado actual)</span>}
+                  {paso.estado === 'pendiente' && <span class="solo-lectores"> (todavía no)</span>}
+                </p>
+                {paso.fecha && <p class="text-sm text-gris"><time datetime={paso.fecha}>{formatearVencimiento(paso.fecha)}</time></p>}
+                {paso.detalle && <p class="text-sm" data-detalle-paso>{paso.detalle}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {pedido.estado === 'pendiente_pago' && pedido.reserva_vence_at && (
+          <p class="text-sm">Te guardamos los productos hasta el {formatearVencimiento(pedido.reserva_vence_at)}.</p>
+        )}
+        <div class="space-y-2 border-t border-sand/60 pt-4">
+          <h3 class="font-sans text-base font-semibold not-italic">Tu pedido</h3>
+          <ul class="space-y-1 text-sm">
+            {pedido.items.map((item) => (
+              <li>{item.nombre} — {item.talle} / {item.color} × {item.cantidad}</li>
+            ))}
+          </ul>
+          <p class="text-sm">{envio[pedido.metodo_envio]}{pedido.agencia && pedido.metodo_envio === 'agencia_interior' ? ` (${pedido.agencia})` : ''}</p>
+          <p class="font-semibold">Total: {formatearPrecio(pedido.total)}</p>
+        </div>
+        <p class="text-sm">¿Algo no está bien? {whatsapp ? <a href={whatsapp} rel="noopener" target="_blank" class="underline">Escribinos por WhatsApp<span class="solo-lectores"> (abre en una pestaña nueva)</span></a> : 'Escribinos.'}</p>
+      </section>
+    )}
+
+    <form method="post" class="space-y-4" data-form-seguimiento>
+      <div>
+        <label for="seguimiento-numero" class="block text-sm font-semibold">Número de pedido</label>
+        <input
+          id="seguimiento-numero"
+          name="numero"
+          required
+          maxlength="20"
+          autocomplete="off"
+          autocapitalize="characters"
+          placeholder="SG-000123"
+          value={valores.numero}
+          class={campo}
+          aria-invalid={campoInvalido === 'numero' ? 'true' : undefined}
+        />
+      </div>
+      <div>
+        <label for="seguimiento-email" class="block text-sm font-semibold">Email de la compra</label>
+        <input
+          id="seguimiento-email"
+          name="email"
+          type="email"
+          required
+          maxlength="120"
+          autocomplete="email"
+          inputmode="email"
+          value={valores.email}
+          class={campo}
+          aria-invalid={campoInvalido === 'email' ? 'true' : undefined}
+        />
+      </div>
+      {siteKey && (
+        <>
+          <div class="cf-turnstile min-h-[65px]" data-sitekey={siteKey} data-action="seguimiento" data-language="es"></div>
+          <noscript><p class="text-sm">Para consultar tu pedido acá necesitás JavaScript activado (es la verificación de seguridad). También podés escribirnos por WhatsApp.</p></noscript>
+        </>
+      )}
+      <button type="submit" class="btn btn-primario w-full sm:w-auto">Ver mi pedido</button>
+    </form>
+    <p class="text-sm text-gris">Los datos de tu pedido no se guardan en este dispositivo. Para cambios o consultas, escribinos por WhatsApp.</p>
+  </div>
+</Tienda>

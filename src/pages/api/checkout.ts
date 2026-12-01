@@ -4,9 +4,8 @@
  * la configuración de seguridad (falla cerrada en producción: 503) y se deja la cookie del pedido.
  */
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY } from 'astro:env/server';
 import type { CheckoutRespuesta } from '../../lib/checkout/contrato';
-import { crearEnviadorResend } from '../../lib/email/resend';
+import { enviadorEmailServidor } from '../../lib/email/servidor';
 import { parsearNumeroPedido } from '../../lib/formato/numeroPedido';
 import { procesarCheckout } from '../../lib/pedidos/checkout';
 import { nombreCookiePedido, opcionesCookiePedido } from '../../lib/pedidos/consulta';
@@ -47,7 +46,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
     ip: ipDe(request),
     turnstile: turnstile.verificar,
     hostname: url.hostname,
-    email: crearEnviadorResend(RESEND_API_KEY),
+    email: enviadorEmailServidor(),
     origen: url.origin,
     enSegundoPlano: enSegundoPlanoDe(locals),
   });

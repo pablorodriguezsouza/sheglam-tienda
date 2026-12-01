@@ -16,4 +16,7 @@ export default async function preparar() {
     `select 1 from auth.users u join public.profiles p on p.id = u.id where u.email = '${ADMIN_PRUEBA.email}' and p.rol = 'admin'`,
   );
   if (admins.length !== 1) throw new Error('Falta la admin de prueba en el Supabase local (SUPABASE_LOCAL_ADMIN_PRUEBA=1)');
+  // Los e2e mandan emails al emulador de Resend: cuotas altas para que una corrida entera (cientos de pedidos)
+  // no deje sin email a los tests de newsletter y avisos de stock.
+  await sqlLocal(`update public.settings set max_emails_dia = 10000, max_emails_suscripciones_dia = 10000 where id = 1`);
 }

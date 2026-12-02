@@ -37,6 +37,7 @@ const ETIQUETA_VIGENCIA = { siempre: null, vigente: 'Dentro de sus fechas', prog
 <Admin titulo={def.titulo} seccion="contenido" bajada="Contenido">
   <a href="/admin/contenido" class="inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a contenido</a>
   <p class="mt-2 text-gris">{def.descripcion}</p>
+  {def.nota && <p class="mt-3 rounded-lg bg-cream p-3 text-sm" data-nota-seccion>{def.nota}</p>}
   <a href={`/admin/contenido/${seccion}/nuevo`} class="btn btn-primario mt-4 w-full sm:w-auto" data-nuevo-contenido>{def.nuevo}</a>
 
   {

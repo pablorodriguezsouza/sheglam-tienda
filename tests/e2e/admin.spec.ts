@@ -77,7 +77,9 @@ test('login correcto → resumen: cookie HttpOnly, no-store, noindex, navegació
   await expect(page.locator('[data-tarjeta="revisar"]')).toBeVisible();
   await expect(page.locator('[data-tarjeta="stock"]')).toBeVisible();
   // PGlite no tiene pg_cron: el aviso claro.
-  await expect(page.locator('[data-aviso-cron]')).toContainText('pg_cron no está instalado');
+  await expect(page.locator('[data-aviso-cron]')).toContainText('Avisale a quien te armó la tienda');
+  await page.locator('[data-aviso-cron] summary').click();
+  await expect(page.locator('[data-aviso-cron] details')).toContainText('pg_cron no está instalado');
 
   const cookies = (await context.cookies()).filter((c) => c.name.startsWith('sg-admin'));
   expect(cookies.length).toBeGreaterThan(0);

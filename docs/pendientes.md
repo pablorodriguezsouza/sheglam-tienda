@@ -234,11 +234,20 @@ Sin hallazgos medios ni mayores. Bajos:
 ## Fase 8 — usabilidad del panel (lo que costó explicar en el manual)
 
 Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el agente `contenido`):
-- **Banner de portada:** la portada muestra el primer banner activo y uno nuevo queda al final, así que "Nuevo banner" no cambia nada visible. Opción: que el nuevo quede primero, o un botón "Poner en portada".
-- **"Hero"** en "Hero y banners", "Portada (hero)" y el link de volver: cambiar por "Portada".
-- **Borrar una foto** se aplica en el momento aunque no se guarde el producto (es lo único que no respeta el borrador). Por lo menos avisarlo en el diálogo.
-- **"Texto alternativo (obligatorio)":** término técnico y campo angosto en el celular. Por ejemplo: "Describí la foto (para quien no la ve)".
-- **Barra fija de un producto publicado:** ocupa casi media pantalla del celular. Agrupar Duplicar y Archivar en un menú "Más".
-- **Título "Nuevo producto"** después de publicar: tendría que mostrar el nombre del producto.
-- **Pedido cancelado por vencimiento:** mostrar el motivo en "Qué hacer" y no ofrecer "Avisar por WhatsApp" en un cancelado.
-- **Textos técnicos** que ve la dueña: "próxima pasada automática", "Order de Mercado Pago", y el aviso de pg_cron (que diga "avisale a quien te armó la tienda").
+- ~~**Banner de portada:** la portada muestra el primer banner activo y uno nuevo queda al final, así que "Nuevo banner" no cambia nada visible. Opción: que el nuevo quede primero, o un botón "Poner en portada".~~
+  → Hecho: `admin_guardar_contenido` inserta el banner nuevo primero (`coalesce(min(orden), 1) - 1`), y la nota del panel lo explica.
+- ~~**"Hero"** en "Hero y banners", "Portada (hero)" y el link de volver: cambiar por "Portada".~~
+  → Hecho: la sección se llama "Portada y banners" (título, bajada y link de volver), y `admin_contenido` devuelve "Portada".
+- ~~**Borrar una foto** se aplica en el momento aunque no se guarde el producto (es lo único que no respeta el borrador). Por lo menos avisarlo en el diálogo.~~
+  → Hecho: el diálogo dice "Ojo: la foto se borra en el momento, aunque después no guardes el producto. No se puede deshacer."
+- ~~**"Texto alternativo (obligatorio)":** término técnico y campo angosto en el celular. Por ejemplo: "Describí la foto (para quien no la ve)".~~
+  → Hecho: "Describí la foto (obligatorio)" con una ayuda debajo; en el celular los campos de la foto van abajo, a todo el ancho.
+- ~~**Barra fija de un producto publicado:** ocupa casi media pantalla del celular. Agrupar Duplicar y Archivar en un menú "Más".~~
+  → Hecho: Duplicar y Archivar quedaron en un `<details>` "Más acciones" que se abre hacia arriba (en borradores ya guardados también).
+- ~~**Título "Nuevo producto"** después de publicar: tendría que mostrar el nombre del producto.~~
+  → Hecho: al guardar (publicar o borrador), el título y la pestaña pasan a mostrar el nombre del producto.
+- ~~**Pedido cancelado por vencimiento:** mostrar el motivo en "Qué hacer" y no ofrecer "Avisar por WhatsApp" en un cancelado.~~
+  → Hecho: "Qué hacer" dice el motivo (se canceló solo / lo canceló la clienta, con fecha). WhatsApp no se ofrece en los cancelados por vencimiento o por la clienta; sí en los que canceló la tienda, porque la clienta no se entera de otra forma (y si estaba pagado, el mensaje le dice que se le devuelve la plata).
+- ~~**Textos técnicos** que ve la dueña: "próxima pasada automática", "Order de Mercado Pago", y el aviso de pg_cron (que diga "avisale a quien te armó la tienda").~~
+  → Hecho: "las prendas vuelven solas al stock en unos minutos", "Pago de Mercado Pago", y el cartel del Resumen dice "Las reservas vencidas no se están liberando solas. Avisale a quien te armó la tienda." con el mensaje técnico en un `<details>`.
+- **Test intermitente:** `admin-productos.spec.ts:92` (crear producto, proyecto mobile) falló 1 vez de 3 corridas completas con la suite en paralelo; solo pasa 12/12. Si se repite, subirle el timeout o bajar los workers en CI.

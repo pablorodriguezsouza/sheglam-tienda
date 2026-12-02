@@ -48,7 +48,22 @@ if (admin) {
 const p = detalle?.pedido;
 const texto = formatearNumeroPedido(numero);
 const acciones = p ? accionesDisponibles(p) : [];
-const whatsapp = p ? urlWhatsAppClienta(p) : null;
+// En un cancelado por vencimiento (o porque no se completó el pago) o que canceló la misma clienta no hay nada que
+// avisarle. Sí se ofrece cuando lo cancelaste vos (sobre todo si ya estaba pagado: el mensaje le cuenta que se le
+// devuelve la plata), porque si no, la clienta no se entera.
+const canceladoSinAvisar = p?.estado === 'cancelado' && (p.vencido_at !== null || p.cancelado_por_cliente_at !== null);
+const whatsapp = p && !canceladoSinAvisar ? urlWhatsAppClienta(p) : null;
+// Por qué se canceló, para mostrarlo en "Qué hacer".
+const motivoCancelado =
+  p?.estado !== 'cancelado'
+    ? null
+    : p.cancelado_por_cliente_at
+      ? `Lo canceló la clienta desde el link de su pedido (${formatearFechaCorta(p.cancelado_por_cliente_at)}). Las prendas volvieron al stock.`
+      : p.vencido_at
+        ? `Se canceló solo (${formatearFechaCorta(p.vencido_at)}): ${
+            p.metodo_pago === 'mercadopago' ? 'el pago con Mercado Pago no se completó a tiempo' : 'venció la reserva sin que llegara el pago'
+          }. Las prendas volvieron al stock.`
+        : 'El pedido está cancelado.';
 const reserva = p && p.estado === 'pendiente_pago' && detalle ? estadoReserva(p.reserva_vence_at, new Date(detalle.generado_at)) : null;
 const alertasVigentes = detalle?.alertas.filter((a) => a.vigente) ?? [];
 const faltaStock = p?.estado === 'cancelado' && p.reactivable ? (detalle?.items.filter((i) => (i.disponible ?? 0) < i.cantidad) ?? []) : [];
@@ -75,7 +90,7 @@ const tituloAccion = (accion: string) => `titulo-accion-${accion}`;
             data-reserva={reserva.tipo}
           >
             {reserva.tipo === 'vencida'
-              ? 'La reserva ya venció: el stock se libera en la próxima pasada automática.'
+              ? 'La reserva ya venció: las prendas vuelven solas al stock en unos minutos.'
               : `La reserva vence ${textoFaltan(reserva.minutos)} (${formatearVencimiento(p.reserva_vence_at!)}).`}
           </p>
         )}
@@ -111,7 +126,7 @@ const tituloAccion = (accion: string) => `titulo-accion-${accion}`;
         <section aria-labelledby="titulo-acciones" class="rounded-lg bg-white p-4 shadow-suave">
           <h2 id="titulo-acciones" class="text-lg">Qué hacer</h2>
           {acciones.length === 0 && p.estado !== 'cancelado' && <p class="mt-2 text-gris">Este pedido ya está terminado.</p>}
-          {p.estado === 'cancelado' && !p.reactivable && <p class="mt-2 text-gris">El pedido está cancelado.</p>}
+          {motivoCancelado && <p class="mt-2" data-motivo-cancelado>{motivoCancelado}</p>}
           {p.metodo_pago === 'mercadopago' && p.estado === 'pendiente_pago' && !p.mp_pago_tardio && (
             <p class="mt-2 text-sm text-gris">Los pagos con Mercado Pago se confirman solos cuando Mercado Pago avisa: no hace falta marcarlo a mano.</p>
           )}
@@ -264,7 +279,7 @@ const tituloAccion = (accion: string) => `titulo-accion-${accion}`;
               {p.reserva_vence_at && p.estado === 'pendiente_pago' && <div><dt class="inline text-gris">Reserva hasta: </dt><dd class="inline">{formatearVencimiento(p.reserva_vence_at)}</dd></div>}
               {p.metodo_pago === 'mercadopago' && (
                 <>
-                  <div><dt class="inline text-gris">Order de Mercado Pago: </dt><dd class="inline break-all">{p.mp_order_id ?? 'todavía no se creó'}</dd></div>
+                  <div><dt class="inline text-gris">Pago de Mercado Pago: </dt><dd class="inline break-all">{p.mp_order_id ?? 'todavía no se creó'}</dd></div>
                   <div><dt class="inline text-gris">Estado en Mercado Pago: </dt><dd class="inline">{p.mp_estado ? `${p.mp_estado}${p.mp_estado_detalle ? ` / ${p.mp_estado_detalle}` : ''}` : 'sin datos'}</dd></div>
                   {p.mp_sincronizado_at && <div><dt class="inline text-gris">Consultado: </dt><dd class="inline">{formatearFechaCorta(p.mp_sincronizado_at)}</dd></div>}
                 </>

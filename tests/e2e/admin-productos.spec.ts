@@ -116,7 +116,7 @@ test('crear un producto con fotos y variantes, publicarlo y verlo en la tienda c
   await formulario.getByRole('button', { name: 'Publicar' }).click();
   await expect(page.locator('[data-errores]')).toContainText('texto alternativo');
   await expect(page.locator('[data-errores]')).toContainText('al menos un talle');
-  await page.getByLabel('Texto alternativo (obligatorio)').fill('Enterizo rosa de frente');
+  await page.getByLabel('Describí la foto (obligatorio)').fill('Enterizo rosa de frente');
 
   // Talles × colores → stock por celda.
   await page.getByRole('button', { name: 'S', exact: true }).click();
@@ -136,6 +136,13 @@ test('crear un producto con fotos y variantes, publicarlo y verlo en la tienda c
   await expect(page.locator('[data-toast="exito"]').filter({ hasText: 'publicado' })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/productos\/[0-9a-f-]{36}$/);
   await expect(page.locator('[data-sin-guardar]')).toHaveCount(0);
+  // El título pasa a ser el nombre del producto; Duplicar y Archivar quedan en "Más acciones".
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(nombre);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeHidden();
+  await page.locator('[data-mas-acciones] summary').click();
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Archivar' })).toBeVisible();
+  await page.locator('[data-mas-acciones] summary').click();
 
   const [fila] = await sqlLocal<{ id: string; slug: string; skus: string[] }>(
     `select p.id, p.slug, array_agg(v.sku order by v.orden) as skus from public.products p

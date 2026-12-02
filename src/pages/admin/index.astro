@@ -43,7 +43,11 @@ const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n ===
             <Icono nombre="alerta" clase="mt-0.5 shrink-0 text-blush-ink" />
             <div>
               <p class="font-semibold">Las tareas automáticas no están funcionando</p>
-              <p class="mt-1 text-sm">{resumen.cron.mensaje}</p>
+              <p class="mt-1 text-sm">Las reservas vencidas no se están liberando solas. Avisale a quien te armó la tienda.</p>
+              <details class="mt-2 text-sm">
+                <summary class="min-h-11 cursor-pointer py-2 font-medium underline">Detalle técnico (para quien te armó la tienda)</summary>
+                <p class="break-words text-gris">{resumen.cron.mensaje}</p>
+              </details>
             </div>
           </div>
         )}

@@ -345,8 +345,8 @@ async function recorrer(browser: Browser) {
   await page
     .locator('input[data-elegir-fotos]')
     .setInputFiles({ name: 'frente.png', mimeType: 'image/png', buffer: foto });
-  await page.getByLabel('Texto alternativo (obligatorio)').waitFor({ timeout: 30_000 });
-  await page.getByLabel('Texto alternativo (obligatorio)').fill('Top negro de frente');
+  await page.getByLabel('Describí la foto (obligatorio)').waitFor({ timeout: 30_000 });
+  await page.getByLabel('Describí la foto (obligatorio)').fill('Top negro de frente');
   await capturar('09-producto-fotos', page.locator('section[aria-labelledby="titulo-fotos"]'));
 
   await page.getByRole('button', { name: 'S', exact: true }).click();

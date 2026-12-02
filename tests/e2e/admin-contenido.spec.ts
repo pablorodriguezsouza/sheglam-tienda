@@ -114,6 +114,8 @@ test('banner con imagen: se comprime y sube al bucket de contenido y se ve en el
   const titulo = `Banner e2e ${unico()}`;
   await entrar(page, '/admin/contenido/banners/nuevo');
   await editorListo(page);
+  await expect(page.getByRole('heading', { name: 'Nuevo banner', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-nota-seccion]')).toContainText('La portada muestra el primero de la lista');
   await page.getByLabel('Dónde se muestra').selectOption('secundario');
   await page.locator('[data-elegir-imagen="imagen_desktop"]').setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: png(1200, 700, [196, 120, 96]) });
   await expect(page.locator('[data-campo-imagen="imagen_desktop"] [data-vista-imagen]')).toBeVisible({ timeout: 20_000 });

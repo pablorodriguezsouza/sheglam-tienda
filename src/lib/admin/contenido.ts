@@ -82,6 +82,8 @@ export interface DefSeccion {
   /** "el banner", "la colección": para los textos. */
   singular: string;
   descripcion: string;
+  /** Aclaración que se muestra arriba de la lista y del formulario (opcional). */
+  nota?: string;
   nuevo: string;
   campos: readonly Campo[];
   orden: boolean;
@@ -111,9 +113,11 @@ const SLUG: Campo = {
 export const SECCIONES: Readonly<Record<SeccionContenido, DefSeccion>> = {
   banners: {
     id: 'banners',
-    titulo: 'Hero y banners',
+    titulo: 'Portada y banners',
     singular: 'el banner',
     descripcion: 'La foto grande de la portada y los banners del inicio y de promos.',
+    // La base agrega cada banner nuevo primero en la lista (admin_guardar_contenido).
+    nota: 'La portada muestra el primero de la lista que esté activo y marcado como «Portada». Un banner nuevo queda primero, así que se ve enseguida. Para volver a mostrar uno anterior, subilo con «↑ Subir» o desactivá los que tenga arriba.',
     nuevo: 'Nuevo banner',
     orden: true,
     activo: true,
@@ -129,7 +133,7 @@ export const SECCIONES: Readonly<Record<SeccionContenido, DefSeccion>> = {
           ['secundario', 'Banner en el medio del inicio'],
           ['promo', 'Arriba de la página de promos'],
         ],
-        ayuda: 'En la portada se muestra el primero activo de la lista.',
+        ayuda: 'La portada muestra el primero activo de la lista. Para cambiarlo, ordenalo con ↑ ↓ en la lista.',
       },
       { tipo: 'imagen', clave: 'imagen_desktop', etiqueta: 'Imagen para computadora', formato: 'horizontal', carpeta: 'banners', requerido: true },
       { tipo: 'imagen', clave: 'imagen_mobile', etiqueta: 'Imagen para celular (opcional)', formato: 'vertical', carpeta: 'banners', ayuda: 'Vertical. Si no subís una, en el celular se usa la de computadora.' },

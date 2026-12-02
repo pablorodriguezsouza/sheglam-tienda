@@ -70,6 +70,7 @@ export default function FormularioProducto({ datos, idNuevo, supabaseUrl }: Prop
   const [dialogo, setDialogo] = useState<'archivar' | 'duplicar' | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const erroresRef = useRef<HTMLDivElement>(null);
+  const masAccionesRef = useRef<HTMLDetailsElement>(null);
   // Al irse a propósito (archivar, duplicar) no se pregunta "¿salir sin guardar?".
   const saliendo = useRef(false);
 
@@ -159,6 +160,7 @@ export default function FormularioProducto({ datos, idNuevo, supabaseUrl }: Prop
     escribirLocal(clave, null);
     escribirLocal(claveBorrador(true, siguiente.id), null);
     if (!existe) window.history.replaceState(window.history.state, '', `/admin/productos/${siguiente.id}`);
+    mostrarNombreEnTitulo(r.datos.producto.nombre);
     setProducto(r.datos.producto);
     setBorrador(siguiente);
     setBase(siguiente);
@@ -563,14 +565,38 @@ export default function FormularioProducto({ datos, idNuevo, supabaseUrl }: Prop
               </>
             )}
             {existe && (
-              <button type="button" className="btn btn-secundario" disabled={guardando} onClick={() => setDialogo('duplicar')}>
-                Duplicar
-              </button>
-            )}
-            {existe && producto.estado !== 'archivado' && (
-              <button type="button" className="btn border-[1.5px] border-blush-ink text-blush-ink" disabled={guardando} onClick={() => setDialogo('archivar')}>
-                Archivar
-              </button>
+              // Duplicar y Archivar van juntos en un menú para que la barra ocupe menos alto en el celular.
+              <details ref={masAccionesRef} className="relative" data-mas-acciones>
+                <summary className="btn btn-secundario w-full cursor-pointer list-none sm:w-auto [&::-webkit-details-marker]:hidden">
+                  Más acciones <span aria-hidden="true">▾</span>
+                </summary>
+                <div className="absolute bottom-full left-0 z-30 mb-2 flex w-full flex-col gap-2 rounded-lg border border-sand bg-white p-2 shadow-suave sm:w-56">
+                  <button
+                    type="button"
+                    className="btn btn-secundario"
+                    disabled={guardando}
+                    onClick={() => {
+                      if (masAccionesRef.current) masAccionesRef.current.open = false;
+                      setDialogo('duplicar');
+                    }}
+                  >
+                    Duplicar
+                  </button>
+                  {producto.estado !== 'archivado' && (
+                    <button
+                      type="button"
+                      className="btn border-[1.5px] border-blush-ink text-blush-ink"
+                      disabled={guardando}
+                      onClick={() => {
+                        if (masAccionesRef.current) masAccionesRef.current.open = false;
+                        setDialogo('archivar');
+                      }}
+                    >
+                      Archivar
+                    </button>
+                  )}
+                </div>
+              </details>
             )}
           </div>
         </div>
@@ -621,4 +647,12 @@ export default function FormularioProducto({ datos, idNuevo, supabaseUrl }: Prop
       </Dialogo>
     </div>
   );
+}
+
+/** Después de guardar, el título de la página (y el de la pestaña) pasa a ser el nombre del producto. */
+function mostrarNombreEnTitulo(nombre: string) {
+  const h1 = document.querySelector('#contenido h1');
+  if (h1) h1.textContent = nombre;
+  const corte = document.title.lastIndexOf(' · ');
+  document.title = corte >= 0 ? `${nombre}${document.title.slice(corte)}` : nombre;
 }

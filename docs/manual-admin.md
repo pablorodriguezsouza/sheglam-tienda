@@ -95,13 +95,13 @@ En los dos casos ves **los dos precios lado a lado** antes de guardar: fijate qu
 
 1. Tocá **Elegir fotos** (de la galería) o **Sacar una foto** (con la cámara). Podés elegir varias juntas.
 2. El panel las recorta y las achica solo. Esperá a que aparezcan en la lista.
-3. En cada foto completá **Texto alternativo**: una descripción corta de lo que se ve (por ejemplo _Top negro de frente_). Es obligatorio: lo usan las personas que navegan con lector de pantalla y también ayuda a que Google encuentre la tienda.
+3. En cada foto completá **Describí la foto**: una descripción corta de lo que se ve (por ejemplo _Top negro de frente_). Es obligatorio: lo usan las personas que navegan con lector de pantalla y también ayuda a que Google encuentre la tienda.
 4. Si la foto es de un color en especial, elegilo en **Color**. Si no, dejá _Todos los colores_.
 5. La **primera foto es la principal** (la que se ve en la tienda). Ordenalas con las flechas ↑ ↓.
 
-<img src="img/manual/09-producto-fotos.png" alt="Parte Fotos con una foto cargada y su texto alternativo" width="300">
+<img src="img/manual/09-producto-fotos.png" alt="Parte Fotos con una foto cargada y su descripción" width="300">
 
-> Ojo: la ✕ de una foto la **borra en el momento**, aunque después no guardes el producto. Te pide confirmación antes.
+> Ojo: la ✕ de una foto la **borra en el momento**, aunque después no guardes el producto. Antes te pide confirmación y te lo recuerda.
 
 Usá fotos grandes y nítidas. Si una es muy chica, el panel te avisa que en la tienda se puede ver borrosa.
 
@@ -124,7 +124,7 @@ Más abajo ves **Así se ve en la tienda**, la tarjeta del producto como la van 
 
 <img src="img/manual/11-producto-publicar.png" alt="Vista previa de la tarjeta y los botones Publicar y Guardar borrador" width="300"> <img src="img/manual/12-producto-publicado.png" alt="Producto publicado con el aviso Guardado y publicado" width="300">
 
-Ya publicado, los botones cambian a **Guardar cambios**, **Pasar a borrador** (lo saca de la tienda), **Duplicar** (copia para cargar uno parecido; la copia arranca con stock 0) y **Archivar** (lo saca de la tienda; los pedidos que ya lo tienen no cambian).
+Ya publicado, el título de arriba pasa a ser el nombre del producto y los botones cambian a **Guardar cambios**, **Pasar a borrador** (lo saca de la tienda) y **Más acciones**, que abre **Duplicar** (copia para cargar uno parecido; la copia arranca con stock 0) y **Archivar** (lo saca de la tienda; los pedidos que ya lo tienen no cambian).
 
 Los cambios pueden tardar **hasta medio minuto** en verse en la tienda. Es normal.
 
@@ -167,12 +167,12 @@ Si se termina ese tiempo y no marcaste el pago, el pedido **se cancela solo** y 
 
 En cada paso:
 
-- **Avisar por WhatsApp** abre WhatsApp con el mensaje para la clienta ya escrito. Lo revisás y lo mandás vos.
+- **Avisar por WhatsApp** abre WhatsApp con el mensaje para la clienta ya escrito. Lo revisás y lo mandás vos. En un pedido que se canceló solo o que canceló la clienta no aparece, porque no hay nada que avisarle.
 - **Imprimir remito** saca una hoja con los datos de envío y las prendas, sin precios, para pegar en el paquete.
 
 ### Si vence la reserva
 
-Si la clienta no pagó a tiempo, el pedido queda **Cancelado** y las prendas vuelven a la venta. No hace falta que hagas nada.
+Si la clienta no pagó a tiempo, el pedido queda **Cancelado** y las prendas vuelven a la venta. No hace falta que hagas nada. En **Qué hacer** vas a ver por qué se canceló y cuándo.
 
 Si después te paga igual (por ejemplo, transfirió tarde), abrí el pedido y tocá **Reactivar**. Si todavía hay stock, el pedido vuelve a _Pendiente de pago_ con un plazo nuevo y ahí lo marcás como pagado. Si alguna prenda ya se vendió, te dice cuál falta y no cambia nada: en ese caso coordiná con la clienta (otra prenda o devolverle la plata).
 
@@ -204,10 +204,10 @@ Si un pedido de Mercado Pago aparece en **Para revisar** (por ejemplo, pagó cua
 
 El banner de la portada es la foto grande que se ve arriba de todo al entrar a la tienda.
 
-1. Tocá **Más** → **Contenido** → **Hero y banners**. ("Hero" es el nombre técnico de la foto grande de la portada.)
-2. En el banner que dice **Portada (hero)**, tocá **Editar**.
+1. Tocá **Más** → **Contenido** → **Portada y banners**.
+2. En el banner que dice **Portada**, tocá **Editar**.
 
-<img src="img/manual/21-banners.png" alt="Lista Hero y banners con el banner de la portada" width="300">
+<img src="img/manual/21-banners.png" alt="Lista Portada y banners con el banner de la portada" width="300">
 
 3. Tocá **Cambiar imagen** en **Imagen para computadora** y elegí la foto nueva. Conviene que sea **horizontal**.
 4. Si querés, subí también una **Imagen para celular**, vertical. Si no subís una, en el celular se usa la de computadora recortada.
@@ -218,7 +218,7 @@ El banner de la portada es la foto grande que se ve arriba de todo al entrar a l
 
 Para dejar un banner preparado para una fecha (por ejemplo, un drop), completá **Desde** y **Hasta**: se muestra solo entre esas fechas.
 
-> **Ojo con el orden**: en la portada se muestra **el primero activo de la lista**. Si creás un banner nuevo con **Nuevo banner**, queda **al final**: para que se vea, subilo con **↑ Subir** hasta arriba o tocá **Desactivar** en el viejo. Lo más simple para cambiar la foto es **editar el que ya está**.
+> **El orden** (el panel también te lo recuerda arriba de la lista): en la portada se muestra **el primero activo de la lista**. Un banner nuevo creado con **Nuevo banner** queda **primero**, así que se ve enseguida. Para volver a mostrar uno anterior, subilo con **↑ Subir** o tocá **Desactivar** en los de arriba.
 
 En **Contenido** también están la barra de anuncios de arriba, las colecciones, los cupones, las promos y las guías de talles. Funcionan todos igual: **Editar**, **Subir / Bajar**, **Activar / Desactivar** y **Borrar**.
 
@@ -272,7 +272,7 @@ Si Mercado Pago te sube la comisión y querés seguir cobrando lo mismo, usá **
 
 ## 7. Si algo no anda
 
-- **Un cartel rojo en el Resumen que dice "Las tareas automáticas no están funcionando"**: las reservas vencidas no se están cancelando solas. No es algo que puedas arreglar desde el panel: avisale a quien te armó la tienda.
+- **Un cartel rojo en el Resumen que dice "Las tareas automáticas no están funcionando"**: las reservas vencidas no se están liberando solas. No es algo que puedas arreglar desde el panel: avisale a quien te armó la tienda. Si te pide más datos, tocá **Detalle técnico** en el mismo cartel y mandale una captura.
 - **"Probá de nuevo en un rato"** o un error al guardar: esperá un minuto y volvé a intentar. Si sigue, sacale una captura y mandala.
 - **Algo que guardaste no aparece en la tienda**: esperá medio minuto y recargá.
 - **Te pide que recargues la página en Configuración**: es porque guardaste lo mismo desde otra pestaña o dispositivo. Recargá y volvé a hacer el cambio.

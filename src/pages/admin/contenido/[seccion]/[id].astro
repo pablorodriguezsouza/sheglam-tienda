@@ -37,6 +37,7 @@ const titulo = nuevo ? def.nuevo : `Editar ${def.singular.replace(/^(el|la|los|l
 ---
 <Admin titulo={titulo} seccion="contenido" bajada={def.titulo}>
   <a href={`/admin/contenido/${seccion}`} class="inline-flex min-h-11 items-center text-sm font-medium underline">← Volver a {def.titulo.toLowerCase()}</a>
+  {def.nota && <p class="mt-2 rounded-lg bg-cream p-3 text-sm" data-nota-seccion>{def.nota}</p>}
   {
     opciones ? (
       <div class="mt-4">

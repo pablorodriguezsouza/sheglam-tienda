@@ -240,3 +240,18 @@ test('una usuaria que no es admin (o sin sesión) no puede usar las APIs de pedi
   expect(await sqlLocal(`select estado, notas_admin from public.orders where numero = ${String(fila!.numero)}`)).toEqual([{ estado: 'pendiente_pago', notas_admin: null }]);
   expect(await sqlLocal(`select 1 from public.order_events e join public.orders o on o.id = e.order_id where o.numero = ${String(fila!.numero)}`)).toEqual([]);
 });
+
+test('pedido cancelado por vencimiento: "Qué hacer" dice el motivo y no ofrece avisar por WhatsApp', async ({ page }) => {
+  // Un pedido propio, ya cancelado por vencimiento (sin prendas: no toca el stock de nadie).
+  const [fila] = await sqlLocal<{ numero: number }>(
+    `insert into public.orders (email, nombre, telefono, metodo_envio, metodo_pago, subtotal, total, estado, reserva_vence_at, vencido_at)
+     values ('nadie@test.uy', 'Pedido vencido', '59899000000', 'retiro_salinas', 'transferencia', 100, 100, 'cancelado', now() - interval '1 hour', now())
+     returning numero`,
+  );
+  const numero = `SG-${String(fila!.numero).padStart(6, '0')}`;
+  await entrar(page, ADMIN_PRUEBA.email, ADMIN_PRUEBA.password, `/admin/pedidos/${numero}`);
+  await expect(page.getByRole('heading', { name: `Pedido ${numero}`, level: 1 })).toBeVisible();
+  await expect(page.locator('[data-motivo-cancelado]')).toContainText('venció la reserva sin que llegara el pago');
+  await expect(page.locator('[data-whatsapp-clienta]')).toHaveCount(0);
+  await expect(page.locator('[data-remito]')).toBeVisible();
+});

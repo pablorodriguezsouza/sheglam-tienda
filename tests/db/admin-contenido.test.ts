@@ -158,6 +158,14 @@ describe('contenido', () => {
     expect((await errorDe(guardar('banners', { id: randomUUID() })))?.mensaje).toBe('Subí «Imagen para computadora».');
   });
 
+  it('banner nuevo: queda primero en la lista (la portada muestra el primero activo)', async () => {
+    const id = randomUUID();
+    await guardar('banners', { id, ubicacion: 'hero', imagen_desktop: `banners/${randomUUID()}` });
+    const filas = await sql<{ id: string }>(`select id from public.banners order by orden, created_at limit 1`);
+    expect(filas[0]!.id).toBe(id);
+    await comoAdmin('admin_borrar_contenido', { p_seccion: 'banners', p_id: id });
+  });
+
   it('look con hotspots, Instagram inactivo, Ustedes con producto', async () => {
     const [p1, p2] = (await sql<{ id: string }>(`select id from public.products where estado = 'publicado' order by nombre limit 2`)).map((f) => f.id);
     const look = randomUUID();

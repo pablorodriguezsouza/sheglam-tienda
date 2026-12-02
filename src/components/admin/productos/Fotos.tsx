@@ -150,7 +150,7 @@ export default function Fotos({ productoId, fotos, colores, supabaseUrl, onCambi
           {fotos.map((f, i) => (
             <li
               key={f.clave}
-              className="flex gap-3 rounded-lg border border-sand bg-white p-3"
+              className="flex flex-wrap gap-3 rounded-lg border border-sand bg-white p-3 sm:flex-nowrap"
               draggable
               onDragStart={(e) => {
                 desde.current = i;
@@ -167,14 +167,15 @@ export default function Fotos({ productoId, fotos, colores, supabaseUrl, onCambi
               data-foto={i + 1}
             >
               <img src={urlMiniatura(f.path, supabaseUrl)} alt="" width={80} height={100} className="h-25 w-20 shrink-0 rounded object-cover" />
-              <div className="min-w-0 flex-1 space-y-2">
+              {/* En el celular los campos van abajo, a todo el ancho; en pantallas más grandes, al lado de la foto. */}
+              <div className="order-last min-w-0 basis-full space-y-2 sm:order-none sm:flex-1 sm:basis-auto">
                 <p className="text-sm font-semibold">
                   Foto {i + 1}
                   {i === 0 && <span className="ml-2 rounded-sm bg-cream px-2 py-0.5 text-xs">Principal</span>}
                 </p>
                 <div>
                   <label className={CLASE_ETIQUETA} htmlFor={`alt-${f.clave}`}>
-                    Texto alternativo (obligatorio)
+                    Describí la foto (obligatorio)
                   </label>
                   <input
                     id={`alt-${f.clave}`}
@@ -183,9 +184,13 @@ export default function Fotos({ productoId, fotos, colores, supabaseUrl, onCambi
                     maxLength={200}
                     required
                     aria-invalid={!f.alt.trim()}
+                    aria-describedby={`ayuda-alt-${f.clave}`}
                     placeholder="Ej.: Calza negra de frente, tiro alto"
                     onChange={(e) => cambiar(i, { alt: e.currentTarget.value })}
                   />
+                  <p id={`ayuda-alt-${f.clave}`} className="mt-1 text-xs text-gris">
+                    Contá qué se ve. Lo leen quienes no pueden ver la imagen, y ayuda a que te encuentren en Google.
+                  </p>
                 </div>
                 <div>
                   <label className={CLASE_ETIQUETA} htmlFor={`color-${f.clave}`}>
@@ -206,7 +211,7 @@ export default function Fotos({ productoId, fotos, colores, supabaseUrl, onCambi
                   </select>
                 </div>
               </div>
-              <div className="flex shrink-0 flex-col gap-1">
+              <div className="ml-auto flex shrink-0 flex-col gap-1">
                 <button type="button" className="min-h-11 min-w-11 rounded-md border border-sand disabled:opacity-40" aria-label={`Subir la foto ${String(i + 1)}`} disabled={i === 0} onClick={() => mover(i, i - 1)}>
                   ↑
                 </button>
@@ -237,7 +242,7 @@ export default function Fotos({ productoId, fotos, colores, supabaseUrl, onCambi
         onConfirmar={() => void borrar()}
         onCancelar={() => setABorrar(null)}
       >
-        <p>Se borra ya, aunque no guardes el producto. No se puede deshacer.</p>
+        <p>Ojo: la foto se borra en el momento, aunque después no guardes el producto. No se puede deshacer.</p>
       </Dialogo>
     </div>
   );

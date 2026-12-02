@@ -547,7 +547,7 @@ begin
     insert into public.banners (id, ubicacion, imagen_desktop, imagen_mobile, titulo, subtitulo, cta_texto, cta_url,
                                 desde, hasta, activo, orden)
     values (p_id, v_ubicacion, v_desktop, v_mobile, v_titulo, v_subtitulo, v_cta_texto, v_cta_url, v_desde, v_hasta,
-            v_activo, (select coalesce(max(b.orden), 0) + 1 from public.banners b))
+            v_activo, (select coalesce(min(b.orden), 1) - 1 from public.banners b)) -- primero: la portada muestra el primero activo
     returning * into v_fila;
   end if;
   return jsonb_build_object(
@@ -1214,7 +1214,7 @@ begin
     when 'banners' then
       select jsonb_agg(jsonb_build_object(
                'id', b.id, 'titulo', coalesce(b.titulo, 'Banner sin título'),
-               'detalle', case b.ubicacion when 'hero' then 'Portada (hero)' when 'secundario' then 'Banner del inicio' else 'Página de promos' end
+               'detalle', case b.ubicacion when 'hero' then 'Portada' when 'secundario' then 'Banner del inicio' else 'Página de promos' end
                           || coalesce(' · botón «' || b.cta_texto || '»', ''),
                'imagen', coalesce(b.imagen_mobile, b.imagen_desktop), 'activo', b.activo, 'desde', b.desde, 'hasta', b.hasta,
                'orden', b.orden) order by b.orden, b.created_at, b.id)

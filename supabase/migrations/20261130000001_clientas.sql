@@ -3,7 +3,8 @@
 --   * Newsletter con DOBLE OPT-IN (Ley 18.331): alta con consentimiento explícito (fecha, origen y versión
 --     del texto), email de confirmación con link firmado (HMAC en el servidor) y baja con un link firmado en
 --     cada email. Una suscripción recién confirmada queda activa; una baja queda registrada (para no volver a
---     escribirle) hasta que la persona se vuelva a suscribir.
+--     escribirle) hasta que la persona se vuelva a suscribir Y lo confirme con el link de esa nueva alta (una
+--     re-alta la puede pedir cualquiera que sepa el email: sola, no toca la baja).
 --   * "Avisame cuando vuelva" (stock_alerts): una alta por variante y email; cuando la variante vuelve a tener
 --     stock disponible (guardado en el panel, cancelación o vencimiento de una reserva, lo que sea) un trigger
 --     la ENCOLA, y POST /api/avisos-stock/enviar (cron con CRON_SECRET) la reclama y manda UN email por alta.
@@ -35,7 +36,8 @@ alter table public.emails_dia
 
 -- ---------------------------------------------------------------------
 -- newsletter_subscribers
---   pendiente: confirmado_at null y baja_at null · activa: confirmado_at y sin baja · baja: baja_at.
+--   pendiente: confirmado_at null y baja_at null · activa: confirmado_at y sin baja · baja: baja_at (aunque
+--   tenga una re-alta sin confirmar: consentimiento_at > baja_at; confirmado_at queda el de antes).
 -- El email se guarda en minúsculas y sin espacios (lo hace suscribir_newsletter); email_normalizado (sin
 -- "+etiqueta", Gmail sin puntos) es para los presupuestos por buzón.
 -- ---------------------------------------------------------------------
@@ -160,10 +162,15 @@ $$;
 -- confirmación. La respuesta al navegador es SIEMPRE la misma (no revela si el email ya estaba).
 --   p_intervalo_segundos: mínimo entre dos confirmaciones al mismo buzón (email normalizado).
 --   p_max_por_destinatario_dia: confirmaciones por buzón en 24 h (sumando sus variantes +etiqueta / puntos).
---   { enviar, motivo, id, alerta_cuota }
+--   { enviar, motivo, id, consentimiento, alerta_cuota }
 --     enviar=true: el servidor manda la confirmación (el email ya quedó contado en la cuota).
 --     motivo: 'enviar' | 'activa' (ya estaba confirmada: no se manda nada) | 'intervalo' | 'destinatario' |
 --             'subtope' | 'cuota'.
+--     consentimiento: consentimiento_at en microsegundos desde epoch. Va FIRMADO en el link de confirmación:
+--             confirmar_newsletter sabe así qué consentimiento confirma ese link.
+-- Una re-alta de un email dado de baja NO toca la baja (baja_at, baja_origen) ni confirmado_at: registra el
+-- consentimiento nuevo (pendiente) y manda la confirmación como cualquier alta (mismos presupuestos, misma
+-- respuesta). La baja se levanta recién en confirmar_newsletter, con el link de ese consentimiento.
 -- ---------------------------------------------------------------------
 create or replace function public.suscribir_newsletter(
   p_email text,
@@ -185,6 +192,7 @@ declare
   v_enviados integer;
   v_ultimo timestamptz;
   v_cuota jsonb;
+  v_consentimiento bigint;
 begin
   if not public.email_clienta_valido(v_email)
      or p_origen is null or p_origen not in ('footer', 'inicio', 'pagina')
@@ -205,16 +213,20 @@ begin
   where n.email operator(extensions.=) v_email::extensions.citext for update;
 
   if v_fila.confirmado_at is not null and v_fila.baja_at is null then
-    return jsonb_build_object('enviar', false, 'motivo', 'activa', 'id', v_fila.id, 'alerta_cuota', false);
+    return jsonb_build_object('enviar', false, 'motivo', 'activa', 'id', v_fila.id,
+                              'consentimiento', (extract(epoch from v_fila.consentimiento_at) * 1000000)::bigint,
+                              'alerta_cuota', false);
   end if;
 
-  -- Consentimiento nuevo (alta, re-alta después de una baja o pendiente que lo vuelve a pedir): pendiente de
-  -- confirmar (doble opt-in otra vez).
+  -- Consentimiento nuevo (alta, pendiente que lo vuelve a pedir o re-alta después de una baja): pendiente de
+  -- confirmar (doble opt-in otra vez). La baja NO se toca: esto lo puede pedir cualquiera que sepa el email, así
+  -- que la baja sigue vigente (no se le escribe y la limpieza no borra la fila) hasta que la persona confirme
+  -- con el link de ESTE consentimiento (confirmar_newsletter).
   update public.newsletter_subscribers n
-  set consentimiento_at = now(), consentimiento_origen = p_origen, consentimiento_version = p_version,
-      baja_at = null, baja_origen = null, confirmado_at = null
+  set consentimiento_at = now(), consentimiento_origen = p_origen, consentimiento_version = p_version
   where n.id = v_fila.id
   returning * into v_fila;
+  v_consentimiento := (extract(epoch from v_fila.consentimiento_at) * 1000000)::bigint;
 
   select coalesce(sum(n.confirmaciones_en_ventana) filter (where n.confirmaciones_ventana_at > now() - interval '24 hours'), 0),
          max(n.confirmacion_enviada_at)
@@ -222,15 +234,18 @@ begin
   from public.newsletter_subscribers n
   where n.email_normalizado = v_norm;
   if v_ultimo is not null and v_ultimo > now() - make_interval(secs => p_intervalo_segundos) then
-    return jsonb_build_object('enviar', false, 'motivo', 'intervalo', 'id', v_fila.id, 'alerta_cuota', false);
+    return jsonb_build_object('enviar', false, 'motivo', 'intervalo', 'id', v_fila.id, 'consentimiento', v_consentimiento,
+                              'alerta_cuota', false);
   end if;
   if v_enviados >= p_max_por_destinatario_dia then
-    return jsonb_build_object('enviar', false, 'motivo', 'destinatario', 'id', v_fila.id, 'alerta_cuota', false);
+    return jsonb_build_object('enviar', false, 'motivo', 'destinatario', 'id', v_fila.id, 'consentimiento', v_consentimiento,
+                              'alerta_cuota', false);
   end if;
 
   v_cuota := public.reservar_email_suscripcion();
   if not (v_cuota ->> 'ok')::boolean then
-    return jsonb_build_object('enviar', false, 'motivo', v_cuota ->> 'motivo', 'id', v_fila.id, 'alerta_cuota', false);
+    return jsonb_build_object('enviar', false, 'motivo', v_cuota ->> 'motivo', 'id', v_fila.id, 'consentimiento', v_consentimiento,
+                              'alerta_cuota', false);
   end if;
 
   update public.newsletter_subscribers n
@@ -240,17 +255,22 @@ begin
       confirmaciones_ventana_at = case when n.confirmaciones_ventana_at > now() - interval '24 hours'
                                        then n.confirmaciones_ventana_at else now() end
   where n.id = v_fila.id;
-  return jsonb_build_object('enviar', true, 'motivo', 'enviar', 'id', v_fila.id,
+  return jsonb_build_object('enviar', true, 'motivo', 'enviar', 'id', v_fila.id, 'consentimiento', v_consentimiento,
                             'alerta_cuota', coalesce((v_cuota ->> 'alerta')::boolean, false));
 end;
 $$;
 
 -- ---------------------------------------------------------------------
 -- confirmar_newsletter: el link del email ya se verificó (HMAC y vencimiento) en el servidor.
+--   p_consentimiento: el consentimiento que confirma ese link (consentimiento_at en microsegundos desde epoch,
+--   como lo devolvió suscribir_newsletter; va firmado en el link).
 --   { ok, estado: 'confirmada' | 'ya_confirmada' | 'baja' | 'no_existe' }
--- Una baja no se "revive" con un link de confirmación viejo: hay que volver a suscribirse.
+-- Con una baja registrada solo la levanta la confirmación de un consentimiento POSTERIOR a la baja (una
+-- re-alta): consentimiento_at > baja_at y el consentimiento del link también. Un link viejo (de antes de la
+-- baja) no la revive, aunque haya una re-alta pendiente: hay que confirmar con el link nuevo. Un empate con
+-- la baja no alcanza (lado seguro). Comparado en microsegundos enteros: sin redondeos.
 -- ---------------------------------------------------------------------
-create or replace function public.confirmar_newsletter(p_id uuid)
+create or replace function public.confirmar_newsletter(p_id uuid, p_consentimiento bigint)
 returns jsonb
 language plpgsql
 volatile
@@ -260,7 +280,7 @@ as $$
 declare
   v_fila public.newsletter_subscribers;
 begin
-  if p_id is null then
+  if p_id is null or p_consentimiento is null or p_consentimiento <= 0 then
     raise exception 'confirmar_newsletter: parámetros inválidos' using errcode = '22023';
   end if;
   select * into v_fila from public.newsletter_subscribers n where n.id = p_id for update;
@@ -268,7 +288,16 @@ begin
     return jsonb_build_object('ok', false, 'estado', 'no_existe');
   end if;
   if v_fila.baja_at is not null then
-    return jsonb_build_object('ok', false, 'estado', 'baja');
+    if v_fila.consentimiento_at <= v_fila.baja_at
+       or p_consentimiento <= (extract(epoch from v_fila.baja_at) * 1000000)::bigint
+       -- Un consentimiento que la fila no tuvo (posterior al último): el servidor nunca lo firmó.
+       or p_consentimiento > (extract(epoch from v_fila.consentimiento_at) * 1000000)::bigint then
+      return jsonb_build_object('ok', false, 'estado', 'baja');
+    end if;
+    update public.newsletter_subscribers n
+    set baja_at = null, baja_origen = null, confirmado_at = now()
+    where n.id = p_id;
+    return jsonb_build_object('ok', true, 'estado', 'confirmada');
   end if;
   if v_fila.confirmado_at is not null then
     return jsonb_build_object('ok', true, 'estado', 'ya_confirmada');
@@ -536,7 +565,9 @@ $$;
 --   - Suscripciones que nunca se confirmaron, de hace más de 30 días: se borran (no hay consentimiento
 --     confirmado para guardarlas).
 --   - Avisos de stock ya mandados o dados de baja hace más de 180 días: se borran.
--- Las bajas de la newsletter se CONSERVAN (es lo que evita volver a escribirle a quien pidió que no).
+-- Las bajas de la newsletter se CONSERVAN (es lo que evita volver a escribirle a quien pidió que no), también
+-- las que tienen una re-alta sin confirmar: suscribir_newsletter no toca baja_at, así que `baja_at is null`
+-- las deja afuera aunque su consentimiento_at (el de la re-alta) tenga más de 30 días.
 -- ---------------------------------------------------------------------
 create or replace function public.limpiar_datos_clientas()
 returns jsonb
@@ -788,7 +819,7 @@ begin
   -- El servidor (service role).
   foreach f in array array[
     'suscribir_newsletter(text, text, text, integer, integer)',
-    'confirmar_newsletter(uuid)',
+    'confirmar_newsletter(uuid, bigint)',
     'baja_newsletter(uuid, text)',
     'crear_aviso_stock(uuid, text)',
     'reclamar_avisos_stock(integer)',

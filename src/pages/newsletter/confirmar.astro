@@ -1,7 +1,8 @@
 ---
 /**
- * /newsletter/confirmar?id=…&v=…&f=… — link del email de confirmación (doble opt-in). GET: verifica la firma
- * (sin tocar la base) y muestra el botón "Confirmar mi suscripción"; POST (mismo Origin): confirma.
+ * /newsletter/confirmar?id=…&v=…&c=…&f=… — link del email de confirmación (doble opt-in). GET: verifica la
+ * firma (sin tocar la base) y muestra el botón "Confirmar mi suscripción"; POST (mismo Origin): confirma.
+ * `c` es el consentimiento que confirma el link: uno de antes de una baja no la levanta ('baja_previa').
  */
 import Tienda from '../../layouts/Tienda.astro';
 import PaginaEnlace from '../../components/clientas/PaginaEnlace.astro';
@@ -20,6 +21,7 @@ Astro.response.headers.set('referrer-policy', 'same-origin');
 const link = {
   id: Astro.url.searchParams.get('id'),
   vence: Astro.url.searchParams.get('v'),
+  consentimiento: Astro.url.searchParams.get('c'),
   firma: Astro.url.searchParams.get('f'),
 };
 

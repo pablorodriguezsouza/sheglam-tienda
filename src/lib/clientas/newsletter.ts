@@ -11,9 +11,12 @@
  *      plano. La respuesta es SIEMPRE la misma ("si el email es correcto, te mandamos un link") y tarda al
  *      menos TIEMPO_MINIMO_ALTA_MS: no revela si ya estaba suscripta, pendiente o dada de baja.
  *
- * Confirmar y dar de baja: el link trae id + firma (src/lib/clientas/firmas.ts). Las páginas muestran un
- * botón (POST): un antivirus del correo que "abre" los links no confirma ni da de baja a nadie. La baja
- * acepta además el POST "un clic" del cliente de correo (List-Unsubscribe-Post, RFC 8058), sin Origin.
+ * Confirmar y dar de baja: el link trae id + firma (src/lib/clientas/firmas.ts); el de confirmación, además,
+ * el vencimiento y el consentimiento que confirma. Una re-alta de un email dado de baja (la puede pedir
+ * cualquiera que lo sepa) no toca la baja: la levanta recién el link de ESA re-alta; uno de antes de la baja
+ * muestra 'baja_previa'. Las páginas muestran un botón (POST): un antivirus del correo que "abre" los links
+ * no confirma ni da de baja a nadie. La baja acepta además el POST "un clic" del cliente de correo
+ * (List-Unsubscribe-Post, RFC 8058), sin Origin.
  */
 import { z } from 'zod';
 import {
@@ -42,7 +45,7 @@ import {
   type DepsClientas,
   type RespuestaClientas,
 } from './comun';
-import { claveLinks, urlFirmada, verificarLink, type LinkRecibido } from './firmas';
+import { claveLinks, urlFirmada, verificarConfirmacion, verificarLink, type LinkRecibido } from './firmas';
 import { ORIGENES_NEWSLETTER } from './repositorio';
 
 /** Cuerpo JSON (el formulario común se convierte con solicitudNewsletterDesdeFormulario). */
@@ -106,7 +109,7 @@ export async function procesarSuscripcion(cuerpo: unknown, deps: DepsClientas): 
         const clave = await claveLinks(deps.secreto);
         const vence = Math.floor((deps.ahora ?? Date.now)() / 1000) + VIGENCIA_CONFIRMACION_NEWSLETTER_SEGUNDOS;
         const urls = {
-          confirmar: await urlFirmada(clave, deps.origen, 'confirmar', r.id, vence),
+          confirmar: await urlFirmada(clave, deps.origen, 'confirmar', r.id, { vence, consentimiento: r.consentimiento }),
           baja: await urlFirmada(clave, deps.origen, 'baja-newsletter', r.id),
         };
         if (deps.email) {
@@ -165,9 +168,9 @@ export function procesarConfirmacion(link: LinkRecibido, deps: DepsEnlace): Prom
   return conLimite(
     deps,
     async () => {
-      const id = await verificarLink(await claveLinks(deps.secreto), 'confirmar', link, (deps.ahora ?? Date.now)());
-      if (!id) return { resultado: 'invalido' };
-      const r = await deps.clientas.confirmarNewsletter(id);
+      const valido = await verificarConfirmacion(await claveLinks(deps.secreto), link, (deps.ahora ?? Date.now)());
+      if (!valido) return { resultado: 'invalido' };
+      const r = await deps.clientas.confirmarNewsletter(valido.id, valido.consentimiento);
       if (r.estado === 'confirmada' || r.estado === 'ya_confirmada') return { resultado: r.estado };
       if (r.estado === 'baja') return { resultado: 'baja_previa' };
       return { resultado: 'invalido' };

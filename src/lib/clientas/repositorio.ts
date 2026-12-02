@@ -13,6 +13,8 @@ export const ResultadoSuscribirSchema = z.object({
   enviar: z.boolean(),
   motivo: z.enum(['enviar', 'activa', 'intervalo', 'destinatario', 'subtope', 'cuota']),
   id: z.uuid(),
+  /** consentimiento_at en microsegundos (epoch): va firmado en el link de confirmación (ver firmas.ts). */
+  consentimiento: z.number().int().positive(),
   alerta_cuota: z.boolean(),
 });
 export type ResultadoSuscribir = z.infer<typeof ResultadoSuscribirSchema>;
@@ -88,7 +90,8 @@ export interface RepositorioClientas {
     intervaloSegundos: number;
     maxPorDestinatarioDia: number;
   }): Promise<ResultadoSuscribir>;
-  confirmarNewsletter(id: string): Promise<ResultadoConfirmar>;
+  /** `consentimiento`: el que firmó el link (con una baja registrada, solo uno posterior a la baja la levanta). */
+  confirmarNewsletter(id: string, consentimiento: number): Promise<ResultadoConfirmar>;
   bajaNewsletter(id: string, origen: 'link' | 'un_clic'): Promise<ResultadoBajaNewsletter>;
   crearAvisoStock(varianteId: string, email: string): Promise<ResultadoAvisoStock>;
   reclamarAvisosStock(limite: number): Promise<ResultadoReclamar>;
@@ -111,8 +114,8 @@ export function repositorioClientasDesdeRpc(rpc: LlamarRpc): RepositorioClientas
         }),
       );
     },
-    async confirmarNewsletter(id) {
-      return ResultadoConfirmarSchema.parse(await rpc('confirmar_newsletter', { p_id: id }));
+    async confirmarNewsletter(id, consentimiento) {
+      return ResultadoConfirmarSchema.parse(await rpc('confirmar_newsletter', { p_id: id, p_consentimiento: consentimiento }));
     },
     async bajaNewsletter(id, origen) {
       return ResultadoBajaNewsletterSchema.parse(await rpc('baja_newsletter', { p_id: id, p_origen: origen }));

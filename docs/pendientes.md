@@ -227,6 +227,18 @@ Sin hallazgos medios ni mayores. Bajos:
 
 - ~~**Workflows sin `permissions:`** (`ci.yml`, `backup.yml`).~~ Ahora con `contents: read`. El repo es privado; mantenerlo así (el backup cifrado queda como artifact 90 días).
 - **El Worker también responde en `*.workers.dev` y en las URLs de preview**, donde no aplican las reglas del WAF de la zona. **Fase 8:** cuando el dominio propio funcione, poner `"workers_dev": false, "preview_urls": false` en `wrangler.jsonc` (o apagarlo en el dashboard) y comprobar con `curl -sI https://sheglam-tienda.<cuenta>.workers.dev/`.
-- **Re-alta anónima a la newsletter borra la baja**: `suscribir_newsletter` pone `baja_at`/`baja_origen`/`confirmado_at` en null; alguien que sepa el email puede hacer que le llegue otra confirmación a quien se dio de baja (con Turnstile y los topes por buzón). Arreglo: conservar `baja_at` y limpiarlo recién en `confirmar_newsletter` si `consentimiento_at > baja_at`. Hacerlo antes de mandar la primera newsletter (pasa por dev-critico).
+- ~~**Re-alta anónima a la newsletter borra la baja**: `suscribir_newsletter` pone `baja_at`/`baja_origen`/`confirmado_at` en null; alguien que sepa el email puede hacer que le llegue otra confirmación a quien se dio de baja (con Turnstile y los topes por buzón). Arreglo: conservar `baja_at` y limpiarlo recién en `confirmar_newsletter` si `consentimiento_at > baja_at`. Hacerlo antes de mandar la primera newsletter (pasa por dev-critico).~~ Corregido en `20261130000001_clientas.sql`: la re-alta solo registra el consentimiento nuevo (la baja, su origen y `confirmado_at` quedan, y la limpieza no la borra); el link de confirmación firma ese consentimiento (`c`, en µs) y `confirmar_newsletter(id, consentimiento)` levanta la baja solo si `consentimiento_at` y el del link son posteriores a `baja_at`: un link de antes de la baja muestra "Te habías dado de baja". Tests en `tests/db/clientas.test.ts` y `tests/unit/clientas.test.ts`. Sigue llegando una confirmación a quien se dio de baja si alguien vuelve a anotar el email (con Turnstile y los topes por buzón), como cualquier alta.
 - **Antes de activar Meta Pixel o GA4** (además de lo de la 7a): no activar la analítica en páginas `noIndexar` (links firmados de newsletter y avisos de stock, pedido, checkout); en GA4 `page_location: location.origin + location.pathname`; en Meta `fbq('set','autoConfig',false,id)` antes del `init` y apagar *Automatic Advanced Matching* en Events Manager (si no, levanta email y teléfono del checkout).
 - **Nota:** `dist/server/.dev.vars` queda con los valores del `.env` local después de un build. No se publica ni se versiona; no compartir `dist/` ni subirlo como artifact.
+
+## Fase 8 — usabilidad del panel (lo que costó explicar en el manual)
+
+Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el agente `contenido`):
+- **Banner de portada:** la portada muestra el primer banner activo y uno nuevo queda al final, así que "Nuevo banner" no cambia nada visible. Opción: que el nuevo quede primero, o un botón "Poner en portada".
+- **"Hero"** en "Hero y banners", "Portada (hero)" y el link de volver: cambiar por "Portada".
+- **Borrar una foto** se aplica en el momento aunque no se guarde el producto (es lo único que no respeta el borrador). Por lo menos avisarlo en el diálogo.
+- **"Texto alternativo (obligatorio)":** término técnico y campo angosto en el celular. Por ejemplo: "Describí la foto (para quien no la ve)".
+- **Barra fija de un producto publicado:** ocupa casi media pantalla del celular. Agrupar Duplicar y Archivar en un menú "Más".
+- **Título "Nuevo producto"** después de publicar: tendría que mostrar el nombre del producto.
+- **Pedido cancelado por vencimiento:** mostrar el motivo en "Qué hacer" y no ofrecer "Avisar por WhatsApp" en un cancelado.
+- **Textos técnicos** que ve la dueña: "próxima pasada automática", "Order de Mercado Pago", y el aviso de pg_cron (que diga "avisale a quien te armó la tienda").

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { celdaCsv, csvSuscriptoras, AccionClientasSchema, filtrosSuscriptoras, nombreArchivoCsv } from '../../src/lib/admin/clientas';
 import { enviarAvisosStock, procesarAvisoStock, urlFicha } from '../../src/lib/clientas/avisos-stock';
 import { EmailClientaSchema, conTiempoMinimo, marcado, normalizarEmailClienta, type DepsClientas } from '../../src/lib/clientas/comun';
-import { claveLinks, firmarLink, urlFirmada, verificarLink } from '../../src/lib/clientas/firmas';
+import { claveLinks, firmarLink, urlFirmada, verificarConfirmacion, verificarLink } from '../../src/lib/clientas/firmas';
 import {
   MENSAJE_NEWSLETTER_OK,
   esBajaUnClic,
@@ -31,20 +31,32 @@ describe('firmas de los links (HMAC)', () => {
   it('confirmación: válida hasta que vence; adulterada, de otro propósito o de otro secreto, no', async () => {
     const clave = await claveLinks(SECRETO);
     const vence = 2_000_000_000;
-    const firma = await firmarLink(clave, 'confirmar', ID, vence);
+    const consentimiento = 1_796_000_000_123_456;
+    const firma = await firmarLink(clave, 'confirmar', ID, { vence, consentimiento });
     const ahora = (vence - 10) * 1000;
-    expect(await verificarLink(clave, 'confirmar', { id: ID, vence: String(vence), firma }, ahora)).toBe(ID);
-    expect(await verificarLink(clave, 'confirmar', { id: ID.toUpperCase(), vence: String(vence), firma }, ahora)).toBe(ID);
+    const link = { id: ID, vence: String(vence), consentimiento: String(consentimiento), firma };
+    expect(await verificarLink(clave, 'confirmar', link, ahora)).toBe(ID);
+    expect(await verificarLink(clave, 'confirmar', { ...link, id: ID.toUpperCase() }, ahora)).toBe(ID);
+    expect(await verificarConfirmacion(clave, link, ahora)).toEqual({ id: ID, consentimiento });
     // Vencida.
-    expect(await verificarLink(clave, 'confirmar', { id: ID, vence: String(vence), firma }, (vence + 1) * 1000)).toBeNull();
+    expect(await verificarLink(clave, 'confirmar', link, (vence + 1) * 1000)).toBeNull();
+    expect(await verificarConfirmacion(clave, link, (vence + 1) * 1000)).toBeNull();
     // Otro vencimiento (alargarlo a mano) u otro id: no.
-    expect(await verificarLink(clave, 'confirmar', { id: ID, vence: String(vence + 3600), firma }, ahora)).toBeNull();
-    expect(await verificarLink(clave, 'confirmar', { id: ID.replace('3f0b', '3f0c'), vence: String(vence), firma }, ahora)).toBeNull();
+    expect(await verificarLink(clave, 'confirmar', { ...link, vence: String(vence + 3600) }, ahora)).toBeNull();
+    expect(await verificarLink(clave, 'confirmar', { ...link, id: ID.replace('3f0b', '3f0c') }, ahora)).toBeNull();
+    // Otro consentimiento (hacer pasar un link viejo por uno de una re-alta), o sin él: no.
+    for (const otro of [String(consentimiento + 1), String(consentimiento * 2), '0', '', 'abc', '1'.repeat(17), null, undefined]) {
+      expect(await verificarConfirmacion(clave, { ...link, consentimiento: otro }, ahora), String(otro)).toBeNull();
+    }
     // La misma firma no sirve para dar de baja.
     expect(await verificarLink(clave, 'baja-newsletter', { id: ID, firma })).toBeNull();
     // Otro secreto.
     const otra = await claveLinks('otro-secreto-del-servidor-de-prueba');
-    expect(await verificarLink(otra, 'confirmar', { id: ID, vence: String(vence), firma }, ahora)).toBeNull();
+    expect(await verificarLink(otra, 'confirmar', link, ahora)).toBeNull();
+    // Firmar una confirmación sin vencimiento/consentimiento (o una baja con ellos) es un error de programación.
+    await expect(firmarLink(clave, 'confirmar', ID, { vence, consentimiento: 1.5 })).rejects.toThrow();
+    await expect((firmarLink as (...a: unknown[]) => Promise<string>)(clave, 'confirmar', ID)).rejects.toThrow();
+    await expect((firmarLink as (...a: unknown[]) => Promise<string>)(clave, 'baja-newsletter', ID, { vence, consentimiento })).rejects.toThrow();
   });
 
   it('baja: no vence; un vencimiento agregado o una firma con otro formato se rechazan', async () => {
@@ -53,6 +65,7 @@ describe('firmas de los links (HMAC)', () => {
     expect(await verificarLink(clave, 'baja-newsletter', { id: ID, firma })).toBe(ID);
     expect(await verificarLink(clave, 'baja-aviso', { id: ID, firma })).toBeNull();
     expect(await verificarLink(clave, 'baja-newsletter', { id: ID, firma, vence: '1' })).toBeNull();
+    expect(await verificarLink(clave, 'baja-newsletter', { id: ID, firma, consentimiento: '1' })).toBeNull();
     for (const malo of ['', 'x', `${firma}=`, firma.slice(1), null, undefined]) {
       expect(await verificarLink(clave, 'baja-newsletter', { id: ID, firma: malo })).toBeNull();
     }
@@ -62,10 +75,12 @@ describe('firmas de los links (HMAC)', () => {
 
   it('urlFirmada arma el link con id (sin el email: nada personal en la URL)', async () => {
     const clave = await claveLinks(SECRETO);
-    const url = new URL(await urlFirmada(clave, 'https://sheglam.uy', 'confirmar', ID, 1_900_000_000));
+    const url = new URL(await urlFirmada(clave, 'https://sheglam.uy', 'confirmar', ID, { vence: 1_900_000_000, consentimiento: 1_796_000_000_000_001 }));
     expect(url.pathname).toBe('/newsletter/confirmar');
-    expect([...url.searchParams.keys()]).toEqual(['id', 'v', 'f']);
-    expect(await verificarLink(clave, 'confirmar', { id: url.searchParams.get('id'), vence: url.searchParams.get('v'), firma: url.searchParams.get('f') }, 0)).toBe(ID);
+    expect([...url.searchParams.keys()]).toEqual(['id', 'v', 'c', 'f']);
+    expect(url.searchParams.get('c')).toBe('1796000000000001');
+    const recibido = { id: url.searchParams.get('id'), vence: url.searchParams.get('v'), consentimiento: url.searchParams.get('c'), firma: url.searchParams.get('f') };
+    expect(await verificarConfirmacion(clave, recibido, 0)).toEqual({ id: ID, consentimiento: 1_796_000_000_000_001 });
     expect(new URL(await urlFirmada(clave, 'https://sheglam.uy', 'baja-aviso', ID)).pathname).toBe('/avisos-stock/baja');
     await expect(claveLinks('')).rejects.toThrow();
   });
@@ -145,7 +160,14 @@ const siteverify = (action: string, hostname = 'sheglam.uy') =>
 
 // ---------------------------------------------------------------------------
 describe('newsletter: anti-enumeración y protecciones', () => {
-  const resultado = (motivo: ResultadoSuscribir['motivo'], enviar = motivo === 'enviar'): ResultadoSuscribir => ({ enviar, motivo, id: ID, alerta_cuota: false });
+  const CONSENTIMIENTO = 1_796_000_000_654_321;
+  const resultado = (motivo: ResultadoSuscribir['motivo'], enviar = motivo === 'enviar'): ResultadoSuscribir => ({
+    enviar,
+    motivo,
+    id: ID,
+    consentimiento: CONSENTIMIENTO,
+    alerta_cuota: false,
+  });
 
   it('la MISMA respuesta exista o no el email (nueva, ya activa, intervalo, tope, cuota)', async () => {
     const respuestas = [];
@@ -159,7 +181,7 @@ describe('newsletter: anti-enumeración y protecciones', () => {
     for (const r of respuestas) expect(r).toEqual({ status: 200, cuerpo: { ok: true, mensaje: MENSAJE_NEWSLETTER_OK } });
     // Solo la nueva recibió el email de confirmación (con el link firmado y el de baja).
     expect(enviados).toHaveLength(1);
-    expect(enviados[0]!.texto).toMatch(/https:\/\/sheglam\.uy\/newsletter\/confirmar\?id=[0-9a-f-]{36}&v=\d+&f=/);
+    expect(enviados[0]!.texto).toMatch(new RegExp(`https://sheglam\\.uy/newsletter/confirmar\\?id=[0-9a-f-]{36}&v=\\d+&c=${String(CONSENTIMIENTO)}&f=`));
     expect(enviados[0]!.encabezados).toMatchObject({ 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
   });
 
@@ -216,7 +238,33 @@ describe('newsletter: anti-enumeración y protecciones', () => {
 
   it('confirmar: un link inválido no consulta la base', async () => {
     const deps = depsFalsas();
-    expect(await procesarConfirmacion({ id: ID, vence: '1', firma: 'A'.repeat(43) }, deps)).toEqual({ resultado: 'invalido' });
+    expect(await procesarConfirmacion({ id: ID, vence: '1', consentimiento: '1', firma: 'A'.repeat(43) }, deps)).toEqual({ resultado: 'invalido' });
+  });
+
+  it('confirmar: pasa a la base el consentimiento firmado en el link; una baja previa se muestra como tal', async () => {
+    const links: string[] = [];
+    const llamadas: [string, number][] = [];
+    let estado: 'confirmada' | 'baja' = 'confirmada';
+    const deps = depsFalsas({
+      clientas: clientasFalso({
+        suscribirNewsletter: async () => resultado('enviar'),
+        confirmarNewsletter: async (id, consentimiento) => {
+          llamadas.push([id, consentimiento]);
+          return { ok: estado === 'confirmada', estado };
+        },
+      }),
+      linkDesarrollo: (_d, url) => void links.push(url),
+    });
+    await procesarSuscripcion({ email: 'ana@test.uy', consentimiento: true }, deps);
+    const u = new URL(links[0]!);
+    const link = { id: u.searchParams.get('id'), vence: u.searchParams.get('v'), consentimiento: u.searchParams.get('c'), firma: u.searchParams.get('f') };
+    expect(await procesarConfirmacion(link, deps)).toEqual({ resultado: 'confirmada' });
+    estado = 'baja';
+    expect(await procesarConfirmacion(link, deps)).toEqual({ resultado: 'baja_previa' });
+    expect(llamadas).toEqual([
+      [ID, CONSENTIMIENTO],
+      [ID, CONSENTIMIENTO],
+    ]);
   });
 });
 

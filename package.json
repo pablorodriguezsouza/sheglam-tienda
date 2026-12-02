@@ -24,7 +24,8 @@
     "test:db": "vitest run tests/db",
     "test:all": "npm run lint && npm run typecheck && npm run test && npm run test:e2e",
     "create-admin": "tsx --env-file=.env scripts/create-admin.ts",
-    "lighthouse": "tsx scripts/lighthouse.ts"
+    "lighthouse": "tsx scripts/lighthouse.ts",
+    "capturas:manual": "tsx scripts/capturas-manual.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.8",

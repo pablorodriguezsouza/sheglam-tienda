@@ -56,6 +56,20 @@ const suscribir = (email: string, origen = 'footer') =>
     p_max_por_destinatario_dia: MAX_CONFIRMACIONES_NEWSLETTER_DIA,
   });
 
+/** confirmar_newsletter con lo que firma el link de esa alta: el id y el consentimiento que devolvió suscribir. */
+const confirmar = (alta: Fila) => servicio('confirmar_newsletter', { p_id: alta['id'], p_consentimiento: alta['consentimiento'] });
+
+/**
+ * PGlite mide now() en milisegundos y dos llamadas seguidas suelen caer en el mismo instante (en Postgres son
+ * microsegundos, y una re-alta llega minutos después de la baja). Un empate entre la baja y la re-alta no
+ * reactiva (lado seguro), así que los tests que necesitan "después" dejan pasar unos milisegundos.
+ */
+const unInstante = () => new Promise((listo) => setTimeout(listo, 15));
+
+/** Pasado el intervalo entre confirmaciones al mismo buzón (para que la re-alta mande el email). */
+const pasadoElIntervalo = (id: unknown) =>
+  sql(`update public.newsletter_subscribers set confirmacion_enviada_at = now() - interval '1 hour' where id = $1`, [id]);
+
 /** Una variante de un producto publicado con el stock disponible pedido (sin reservas). */
 async function variante(disponible: number, indice = 0): Promise<{ id: string; slug: string; productId: string; precio: number }> {
   const [fila] = await sql<{ id: string; slug: string; product_id: string; precio: number }>(
@@ -101,7 +115,7 @@ describe('permisos', () => {
   it('las funciones del servidor son solo de la service role; las admin_*, solo de la admin', async () => {
     const delServidor: [string, Record<string, unknown>][] = [
       ['suscribir_newsletter', { p_email: 'a@b.uy', p_origen: 'footer', p_version: 'v', p_intervalo_segundos: 1, p_max_por_destinatario_dia: 1 }],
-      ['confirmar_newsletter', { p_id: '00000000-0000-0000-0000-000000000000' }],
+      ['confirmar_newsletter', { p_id: '00000000-0000-0000-0000-000000000000', p_consentimiento: 1 }],
       ['baja_newsletter', { p_id: '00000000-0000-0000-0000-000000000000', p_origen: 'link' }],
       ['crear_aviso_stock', { p_variant_id: '00000000-0000-0000-0000-000000000000', p_email: 'a@b.uy' }],
       ['reclamar_avisos_stock', { p_limite: 1 }],
@@ -174,26 +188,120 @@ describe('newsletter (doble opt-in)', () => {
     expect(enviados).toBe(MAX_CONFIRMACIONES_NEWSLETTER_DIA);
   });
 
-  it('confirmar, volver a anotarse (no manda nada), baja, y re-alta después de la baja', async () => {
+  it('confirmar, volver a anotarse (no manda nada) y baja', async () => {
     const r = await suscribir('bea@test.uy');
     const id = r['id'] as string;
-    expect(await servicio('confirmar_newsletter', { p_id: id })).toEqual({ ok: true, estado: 'confirmada' });
-    expect(await servicio('confirmar_newsletter', { p_id: id })).toEqual({ ok: true, estado: 'ya_confirmada' });
+    // El consentimiento (consentimiento_at en µs) es lo que firma el link de confirmación.
+    expect(Number.isSafeInteger(r['consentimiento'])).toBe(true);
+    expect(await confirmar(r)).toEqual({ ok: true, estado: 'confirmada' });
+    expect(await confirmar(r)).toEqual({ ok: true, estado: 'ya_confirmada' });
     expect(await suscribir('BEA@test.uy'.toLowerCase())).toMatchObject({ enviar: false, motivo: 'activa', id });
 
     expect(await servicio('baja_newsletter', { p_id: id, p_origen: 'link' })).toEqual({ ok: true, estado: 'baja' });
     expect(await servicio('baja_newsletter', { p_id: id, p_origen: 'un_clic' })).toEqual({ ok: true, estado: 'ya_baja' });
     // Un link de confirmación viejo no revive una baja.
-    expect(await servicio('confirmar_newsletter', { p_id: id })).toEqual({ ok: false, estado: 'baja' });
+    expect(await confirmar(r)).toEqual({ ok: false, estado: 'baja' });
     const [baja] = await sql(`select baja_origen, confirmado_at from public.newsletter_subscribers where id = $1`, [id]);
     expect(baja!['baja_origen']).toBe('link');
+    expect(await servicio('confirmar_newsletter', { p_id: '00000000-0000-0000-0000-000000000000', p_consentimiento: 1 })).toEqual({ ok: false, estado: 'no_existe' });
+    for (const malo of [null, 0, -5]) {
+      expect(await codigoDe(servicio('confirmar_newsletter', { p_id: id, p_consentimiento: malo })), String(malo)).toBe('22023');
+    }
+  });
 
-    // Re-alta: consentimiento nuevo y otra vez sin confirmar (doble opt-in de nuevo).
-    await sql(`update public.newsletter_subscribers set confirmacion_enviada_at = now() - interval '1 hour' where id = $1`, [id]);
-    expect(await suscribir('bea@test.uy', 'pagina')).toMatchObject({ enviar: true, id });
-    const [fila] = await sql(`select confirmado_at, baja_at, consentimiento_origen from public.newsletter_subscribers where id = $1`, [id]);
-    expect(fila).toEqual({ confirmado_at: null, baja_at: null, consentimiento_origen: 'pagina' });
-    expect(await servicio('confirmar_newsletter', { p_id: '00000000-0000-0000-0000-000000000000' })).toEqual({ ok: false, estado: 'no_existe' });
+  it('re-alta tras una baja: NO borra la baja; registra el consentimiento nuevo y manda otra confirmación', async () => {
+    const alta = await suscribir('realta@test.uy', 'inicio');
+    const id = alta['id'] as string;
+    await confirmar(alta);
+    await servicio('baja_newsletter', { p_id: id, p_origen: 'un_clic' });
+    const estado = async () =>
+      (
+        await sql(
+          `select baja_at::text as baja_at, baja_origen, confirmado_at::text as confirmado_at, consentimiento_origen,
+                  consentimiento_at > baja_at as consentimiento_posterior
+           from public.newsletter_subscribers where id = $1`,
+          [id],
+        )
+      )[0]!;
+    const antes = await estado();
+    expect(antes).toMatchObject({ baja_origen: 'un_clic', consentimiento_origen: 'inicio', consentimiento_posterior: false });
+
+    // Cualquiera que sepa el email la vuelve a anotar: para el servidor es igual que un alta nueva (manda la
+    // confirmación y la respuesta al público no cambia).
+    await unInstante();
+    await pasadoElIntervalo(id);
+    const realta = await suscribir('realta@test.uy', 'pagina');
+    expect(realta).toEqual({ enviar: true, motivo: 'enviar', id, consentimiento: expect.any(Number), alerta_cuota: false });
+    expect(Object.keys(realta).sort()).toEqual(Object.keys(await suscribir('realta-nueva@test.uy')).sort());
+    expect(Number(realta['consentimiento'])).toBeGreaterThan(Number(alta['consentimiento']));
+
+    // La baja sigue: misma fecha y origen, confirmado_at intacto; el consentimiento nuevo queda pendiente.
+    expect(await estado()).toEqual({
+      baja_at: antes['baja_at'],
+      baja_origen: 'un_clic',
+      confirmado_at: antes['confirmado_at'],
+      consentimiento_origen: 'pagina',
+      consentimiento_posterior: true,
+    });
+    // Sigue contando como baja: ni activa ni pendiente, y fuera del CSV.
+    const bajas = await comoAdmin('admin_listar_suscriptoras', { p_estado: 'bajas', p_pagina: 1, p_por_pagina: 100 });
+    expect((bajas['filas'] as Fila[]).map((f) => f['email'])).toContain('realta@test.uy');
+    for (const p_estado of ['activas', 'pendientes']) {
+      const otras = await comoAdmin('admin_listar_suscriptoras', { p_estado, p_pagina: 1, p_por_pagina: 100 });
+      expect((otras['filas'] as Fila[]).map((f) => f['email']), p_estado).not.toContain('realta@test.uy');
+    }
+    expect(((await comoAdmin('admin_exportar_suscriptoras')) as unknown as Fila[]).map((f) => f['email'])).not.toContain('realta@test.uy');
+
+    // Otra re-alta dentro del intervalo: no manda nada y la baja sigue igual.
+    expect(await suscribir('realta@test.uy')).toMatchObject({ enviar: false, motivo: 'intervalo', id });
+    expect(await estado()).toMatchObject({ baja_at: antes['baja_at'], baja_origen: 'un_clic' });
+  });
+
+  it('confirmación posterior: el link de la re-alta (consentimiento posterior a la baja) la levanta', async () => {
+    const alta = await suscribir('vuelve@test.uy');
+    const id = alta['id'] as string;
+    await confirmar(alta);
+    await servicio('baja_newsletter', { p_id: id, p_origen: 'link' });
+    await unInstante();
+    await pasadoElIntervalo(id);
+    const realta = await suscribir('vuelve@test.uy', 'inicio');
+
+    expect(await confirmar(realta)).toEqual({ ok: true, estado: 'confirmada' });
+    const [fila] = await sql(
+      `select baja_at, baja_origen, confirmado_at is not null as confirmada, consentimiento_origen
+       from public.newsletter_subscribers where id = $1`,
+      [id],
+    );
+    expect(fila).toEqual({ baja_at: null, baja_origen: null, confirmada: true, consentimiento_origen: 'inicio' });
+    expect(await confirmar(realta)).toEqual({ ok: true, estado: 'ya_confirmada' });
+    // Activa otra vez: anotarse de nuevo no manda nada.
+    expect(await suscribir('vuelve@test.uy')).toMatchObject({ enviar: false, motivo: 'activa', id });
+  });
+
+  it('link de confirmación viejo: el de antes de la baja no la revive, ni con una re-alta pendiente', async () => {
+    // Pendiente que se da de baja con el link del mismo email de confirmación.
+    const alta = await suscribir('link-viejo@test.uy');
+    const id = alta['id'] as string;
+    await servicio('baja_newsletter', { p_id: id, p_origen: 'link' });
+    expect(await confirmar(alta)).toEqual({ ok: false, estado: 'baja' });
+
+    // Alguien vuelve a anotar el email: hay un consentimiento posterior a la baja, pendiente…
+    await unInstante();
+    await pasadoElIntervalo(id);
+    const realta = await suscribir('link-viejo@test.uy');
+    expect(realta).toMatchObject({ enviar: true, id });
+    // …pero el link viejo confirma el consentimiento de ANTES de la baja: no sirve.
+    expect(await confirmar(alta)).toEqual({ ok: false, estado: 'baja' });
+    // Un consentimiento que la fila no tuvo (posterior al último) tampoco (defensa en profundidad: el link va firmado).
+    expect(await confirmar({ ...realta, consentimiento: Number(realta['consentimiento']) + 1 })).toEqual({ ok: false, estado: 'baja' });
+    const [fila] = await sql(`select baja_at is not null as con_baja, baja_origen, confirmado_at from public.newsletter_subscribers where id = $1`, [id]);
+    expect(fila).toEqual({ con_baja: true, baja_origen: 'link', confirmado_at: null });
+
+    // El link de la re-alta sí; y si después se vuelve a dar de baja, ese link pasa a ser viejo.
+    expect(await confirmar(realta)).toEqual({ ok: true, estado: 'confirmada' });
+    expect(await servicio('baja_newsletter', { p_id: id, p_origen: 'un_clic' })).toEqual({ ok: true, estado: 'baja' });
+    expect(await confirmar(realta)).toEqual({ ok: false, estado: 'baja' });
+    expect(await confirmar(alta)).toEqual({ ok: false, estado: 'baja' });
   });
 
   it('subtope de suscripciones y cuota diaria: no manda (la alta queda igual)', async () => {
@@ -387,8 +495,8 @@ describe('seguimiento de pedido', () => {
 // ---------------------------------------------------------------------------
 describe('panel: Clientas', () => {
   it('resumen, listado por estado, CSV solo de activas, baja desde el panel y ajustes con versión', async () => {
-    const activa = (await suscribir('panel-activa@test.uy'))['id'] as string;
-    await servicio('confirmar_newsletter', { p_id: activa });
+    const altaActiva = await suscribir('panel-activa@test.uy');
+    await confirmar(altaActiva);
     const pendiente = (await suscribir('panel-pendiente@test.uy'))['id'] as string;
 
     const resumen = await comoAdmin('admin_clientas');
@@ -430,13 +538,36 @@ describe('panel: Clientas', () => {
 describe('limpieza (minimización)', () => {
   it('borra las suscripciones sin confirmar de más de 30 días y los avisos viejos; conserva las bajas', async () => {
     const vieja = (await suscribir('vieja-sin-confirmar@test.uy'))['id'] as string;
+    const reciente = (await suscribir('reciente-sin-confirmar@test.uy'))['id'] as string;
+    const altaActiva = await suscribir('activa-vieja@test.uy');
+    await confirmar(altaActiva);
     const baja = (await suscribir('baja-vieja@test.uy'))['id'] as string;
     await servicio('baja_newsletter', { p_id: baja, p_origen: 'link' });
-    await sql(`update public.newsletter_subscribers set consentimiento_at = now() - interval '31 days' where id in ($1, $2)`, [vieja, baja]);
+    // Una baja con una re-alta que nadie confirmó (consentimiento posterior a la baja, pendiente hace más de 30 días).
+    const altaRealta = await suscribir('baja-con-realta@test.uy');
+    const realta = altaRealta['id'] as string;
+    await confirmar(altaRealta);
+    await servicio('baja_newsletter', { p_id: realta, p_origen: 'un_clic' });
+    await unInstante();
+    await pasadoElIntervalo(realta);
+    expect(await suscribir('baja-con-realta@test.uy')).toMatchObject({ enviar: true, id: realta });
+    await sql(`update public.newsletter_subscribers set baja_at = now() - interval '40 days' where id = $1`, [realta]);
+
+    await sql(`update public.newsletter_subscribers set consentimiento_at = now() - interval '31 days' where id in ($1, $2, $3, $4)`, [
+      vieja,
+      altaActiva['id'],
+      baja,
+      realta,
+    ]);
     const r = await servicio('limpiar_datos_clientas');
     expect(Number(r['suscripciones'])).toBeGreaterThanOrEqual(1);
-    expect(await sql(`select 1 from public.newsletter_subscribers where id = $1`, [vieja])).toEqual([]);
-    expect(await sql(`select 1 from public.newsletter_subscribers where id = $1`, [baja])).toHaveLength(1);
+    const quedan = async (id: unknown) => (await sql(`select 1 from public.newsletter_subscribers where id = $1`, [id])).length === 1;
+    expect(await quedan(vieja)).toBe(false);
+    expect(await quedan(reciente)).toBe(true);
+    expect(await quedan(altaActiva['id'])).toBe(true);
+    expect(await quedan(baja)).toBe(true);
+    const [conRealta] = await sql(`select baja_at is not null as con_baja, baja_origen from public.newsletter_subscribers where id = $1`, [realta]);
+    expect(conRealta).toEqual({ con_baja: true, baja_origen: 'un_clic' });
   });
 });
 
@@ -459,8 +590,10 @@ describe('integración con el servidor', () => {
   }
   const parametros = (url: string) => {
     const u = new URL(url);
-    return { id: u.searchParams.get('id'), vence: u.searchParams.get('v'), firma: u.searchParams.get('f') };
+    return { id: u.searchParams.get('id'), vence: u.searchParams.get('v'), consentimiento: u.searchParams.get('c'), firma: u.searchParams.get('f') };
   };
+  const linkConfirmar = (m: MensajeEmail) => /http:\/\/localhost:4321\/newsletter\/confirmar\?[^\s"]+/.exec(m.texto)![0];
+  const linkBaja = (m: MensajeEmail) => /http:\/\/localhost:4321\/newsletter\/baja\?[^\s"]+/.exec(m.texto)![0];
 
   it('suscribirse → email con el link firmado → confirmar → baja con el link del email', async () => {
     const enviados: MensajeEmail[] = [];
@@ -469,21 +602,51 @@ describe('integración con el servidor', () => {
     expect(r).toEqual({ status: 200, cuerpo: { ok: true, mensaje: expect.stringContaining('Si el email es correcto') } });
     expect(enviados).toHaveLength(1);
     expect(enviados[0]!.para).toBe('integra@test.uy');
-    const confirmar = /http:\/\/localhost:4321\/newsletter\/confirmar\?[^\s"]+/.exec(enviados[0]!.texto)![0];
-    const baja = /http:\/\/localhost:4321\/newsletter\/baja\?[^\s"]+/.exec(enviados[0]!.texto)![0];
+    const confirmar = linkConfirmar(enviados[0]!);
+    const baja = linkBaja(enviados[0]!);
     expect(enviados[0]!.encabezados?.['List-Unsubscribe']).toBe(`<${baja}>`);
 
-    // Una firma adulterada no confirma.
+    // Una firma adulterada no confirma; tampoco el link con otro consentimiento (va firmado).
     const malo = { ...parametros(confirmar), firma: 'A'.repeat(43) };
     expect(await procesarConfirmacion(malo, d)).toEqual({ resultado: 'invalido' });
+    const otroConsentimiento = { ...parametros(confirmar), consentimiento: String(Number(parametros(confirmar).consentimiento) + 1_000_000) };
+    expect(await procesarConfirmacion(otroConsentimiento, d)).toEqual({ resultado: 'invalido' });
     expect(await procesarConfirmacion(parametros(confirmar), d)).toEqual({ resultado: 'confirmada' });
     // Otra vez: la misma respuesta que da un email ya suscripto (sin mandar nada).
     expect(await procesarSuscripcion({ email: 'integra@test.uy', consentimiento: true, origen: 'pagina' }, d)).toEqual(r);
     expect(enviados).toHaveLength(1);
 
     // La firma de baja no sirve para confirmar (ni al revés).
-    expect(await procesarConfirmacion({ ...parametros(baja), vence: parametros(confirmar).vence }, d)).toEqual({ resultado: 'invalido' });
+    const { vence, consentimiento } = parametros(confirmar);
+    expect(await procesarConfirmacion({ ...parametros(baja), vence, consentimiento }, d)).toEqual({ resultado: 'invalido' });
     expect(await procesarBajaNewsletter(parametros(baja), 'link', d)).toEqual({ resultado: 'baja' });
+  });
+
+  it('re-alta anónima después de la baja: la misma respuesta; el link viejo no la revive, el nuevo sí', async () => {
+    const enviados: MensajeEmail[] = [];
+    const d = deps(enviados, '2001:db8:aa:4::1');
+    const nueva = await procesarSuscripcion({ email: 'Realta.Integra@test.uy', consentimiento: true, origen: 'footer' }, d);
+    const viejo = parametros(linkConfirmar(enviados[0]!));
+    expect(await procesarConfirmacion(viejo, d)).toEqual({ resultado: 'confirmada' });
+    expect(await procesarBajaNewsletter(parametros(linkBaja(enviados[0]!)), 'un_clic', d)).toEqual({ resultado: 'baja' });
+
+    // Otra persona vuelve a anotar el email: la respuesta es la misma que para un email que nunca estuvo.
+    await unInstante();
+    await sql(`update public.newsletter_subscribers set confirmacion_enviada_at = now() - interval '1 hour' where email = 'realta.integra@test.uy'`);
+    expect(await procesarSuscripcion({ email: 'realta.integra@test.uy', consentimiento: true, origen: 'pagina' }, d)).toEqual(nueva);
+    expect(enviados).toHaveLength(2);
+    const [fila] = await sql(`select baja_at is not null as con_baja, baja_origen from public.newsletter_subscribers where email = 'realta.integra@test.uy'`);
+    expect(fila).toEqual({ con_baja: true, baja_origen: 'un_clic' });
+
+    // El link de antes de la baja (todavía sin vencer) no la levanta…
+    expect(await procesarConfirmacion(viejo, d)).toEqual({ resultado: 'baja_previa' });
+    // …el del email nuevo sí.
+    const nuevo = parametros(linkConfirmar(enviados[1]!));
+    expect(nuevo.id).toBe(viejo.id);
+    expect(Number(nuevo.consentimiento)).toBeGreaterThan(Number(viejo.consentimiento));
+    expect(await procesarConfirmacion(nuevo, d)).toEqual({ resultado: 'confirmada' });
+    const [activa] = await sql(`select baja_at, baja_origen, confirmado_at is not null as confirmada from public.newsletter_subscribers where email = 'realta.integra@test.uy'`);
+    expect(activa).toEqual({ baja_at: null, baja_origen: null, confirmada: true });
   });
 
   it('avisame cuando vuelva → la admin carga stock → el envío manda el email con la ficha y la baja', async () => {

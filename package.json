@@ -12,6 +12,7 @@
     "build": "npm run brand && astro build",
     "preview": "astro preview",
     "publicar": "tsx scripts/publicar.ts",
+    "configurar-backup": "tsx scripts/configurar-backup.ts",
     "brand": "tsx scripts/generar-theme.ts",
     "placeholders": "tsx scripts/generar-placeholders.ts",
     "datos-demo": "tsx scripts/generar-datos-demo.ts",

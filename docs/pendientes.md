@@ -261,7 +261,8 @@ Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el a
 - GitHub: secrets `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SITE_URL`, `CRON_SECRET`.
 
 **Falta (con la dueña / al lanzar):**
-- **Backup:** secrets `SUPABASE_DB_URL` (connection string *Session pooler* con la contraseña de la base) y `BACKUP_PASSPHRASE` en GitHub, y una corrida manual del workflow.
+- ~~**Backup:** secrets `SUPABASE_DB_URL` y `BACKUP_PASSPHRASE` en GitHub, y una corrida manual del workflow.~~ Hecho: corrida manual OK (dump cifrado de 141 KB).
+- **Backup de Storage** (fotos de productos y comprobantes): el `pg_dump` no las incluye. Cuando haya fotos reales, sumar al workflow una copia del bucket `productos` (y decidir qué hacer con `comprobantes`, que tiene datos personales y se borra a los 90 días).
 - **Mercado Pago de producción:** credenciales de la cuenta de la dueña (`MP_ACCESS_TOKEN`), webhook a `https://<dirección>/api/mercadopago/webhook` con `MP_WEBHOOK_SECRET`, "Simular notificación" para verificar la firma, y cuotas sin interés igual que en Configuración.
 - **Datos de la marca en Configuración:** WhatsApp real, datos bancarios, dirección de retiro en Salinas y zonas de envío. Legales `[COMPLETAR]`/`[VERIFICAR]` y revisión profesional; registro URCDP.
 - **Dominio propio:** comprar, conectarlo a Cloudflare, Resend con el dominio verificado (`RESEND_API_KEY`), y los cambios de "Al pasar al dominio propio" del README (incluido `workers_dev: false`). Regla de rate limiting del WAF (necesita la zona del dominio).

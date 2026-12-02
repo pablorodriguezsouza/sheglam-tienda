@@ -41,12 +41,20 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        shell: bash
         run: |
+          # pipefail: si pg_dump falla (contraseña, red), el paso falla en rojo y GitHub avisa por mail.
+          set -euo pipefail
           FECHA=$(date -u +%Y-%m-%d)
           /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --schema=public --schema=auth --no-owner --no-privileges --format=custom \
             | gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 \
             -o "sheglam-$FECHA.dump.gpg"
           ls -lh "sheglam-$FECHA.dump.gpg"
+          # Un dump real pesa decenas de KB como mínimo; uno vacío cifrado, menos de 1 KB.
+          if [ "$(stat -c %s "sheglam-$FECHA.dump.gpg")" -lt 10000 ]; then
+            echo "::error::El backup salió casi vacío: revisá SUPABASE_DB_URL."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: steps.check.outputs.skip != 'true'
         with:

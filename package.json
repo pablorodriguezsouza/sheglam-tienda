@@ -11,6 +11,7 @@
     "dev:local": "tsx scripts/dev-local.ts",
     "build": "npm run brand && astro build",
     "preview": "astro preview",
+    "publicar": "tsx scripts/publicar.ts",
     "brand": "tsx scripts/generar-theme.ts",
     "placeholders": "tsx scripts/generar-placeholders.ts",
     "datos-demo": "tsx scripts/generar-datos-demo.ts",

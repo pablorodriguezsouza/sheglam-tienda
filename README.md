@@ -2,8 +2,8 @@
 
 Tienda de ropa deportiva (Uruguay). Astro 7 (SSR en Cloudflare Workers) + islas React + Supabase + Mercado Pago.
 
-> **Estado:** Fase 7 de 8 (7a: velocidad, SEO, accesibilidad y analítica; antes: catálogo, checkout con transferencia/efectivo y Mercado Pago, panel de la admin, contenido y clientas). Ver [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
-> El README completo (deploy, Mercado Pago, backups) se termina en la fase 8.
+> **Estado:** publicada en **https://tienda.sheglam-uy.workers.dev** (fase 8, en curso: faltan Mercado Pago de producción, dominio propio y mails; ver *Publicar* y [`docs/pendientes.md`](docs/pendientes.md)).
+> Manual para la dueña: [`docs/manual-admin.md`](docs/manual-admin.md). Propuesta inicial: [`docs/propuesta-inicial.md`](docs/propuesta-inicial.md).
 
 ## Requisitos
 
@@ -503,6 +503,54 @@ Límites de la **aplicación** (por conexión individual, IPv6 /64 o IPv4 /32, c
 
 Los colores, tipografías y radios se definen **solo** en [`src/config/brand.ts`](src/config/brand.ts).
 Después de cambiarlos: `npm run brand` (regenera `src/styles/theme.css`). Un test avisa si quedaron desincronizados y otro verifica el contraste WCAG AA de los pares de colores que usa el sitio.
+
+## Publicar (producción)
+
+**Dónde vive:**
+- **Tienda:** Cloudflare Worker `tienda` → https://tienda.sheglam-uy.workers.dev (plan free; subdominio de cuenta `sheglam-uy`).
+- **Base:** Supabase, proyecto `sheglam-tienda` (ref `yrzxfchwqenyicneomqi`, región São Paulo `sa-east-1`, plan free). Claves nuevas: `sb_publishable_…` (pública) y `sb_secret_…` (service role).
+
+**Publicar cambios del código** (una vez por computadora: `npx wrangler login`):
+
+```bash
+npm run publicar   # build con los valores públicos de scripts/publicar.ts + wrangler deploy
+```
+
+**Cambios en la base** (migraciones nuevas en `supabase/migrations/`; una vez: `npx supabase@2 login` y `npx supabase@2 link --project-ref yrzxfchwqenyicneomqi`):
+
+```bash
+npx supabase@2 db push --linked --dry-run   # qué se aplicaría
+npx supabase@2 db push --linked             # aplicar (nunca corre seed.sql)
+npx supabase@2 db query --linked -f archivo.sql   # SQL suelto (en Windows, siempre con -f: los saltos de línea en el argumento se rompen)
+```
+
+Las migraciones programan solas pg_cron (expirar reservas, limpiar rate limits y datos de clientas); el Resumen del panel dice "Tareas automáticas: funcionando". En producción se cargaron solo las categorías y guías de talles del seed (no los productos de ejemplo).
+
+**Secrets del Worker** (`npx wrangler secret put NOMBRE` pide el valor sin mostrarlo; `npx wrangler secret list` muestra los nombres):
+
+| Secret | Qué es | Estado |
+|---|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret key de Supabase (`sb_secret_…`) | cargado |
+| `PEDIDOS_HMAC_SECRET` | 32 bytes al azar (firma de links de pedidos y newsletter) | cargado |
+| `CRON_SECRET` | 32 bytes al azar; **el mismo** en GitHub | cargado |
+| `PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Widget de Turnstile "SHE GLAM tienda" (hostname de la tienda) | cargados |
+| `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` | Mercado Pago de **producción** (cuenta de la dueña) | pendiente |
+| `RESEND_API_KEY` | Mails a clientas (necesita dominio verificado) | pendiente |
+| `PUBLIC_CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics | opcional |
+
+Rotar `PEDIDOS_HMAC_SECRET` invalida los links de pedidos y de newsletter ya enviados.
+
+**Secrets de GitHub** (Settings → Secrets → Actions): `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SITE_URL`, `CRON_SECRET` (cargados); `SUPABASE_DB_URL` y `BACKUP_PASSPHRASE` para el backup (ver *GitHub Actions*).
+
+**Supabase Auth (hecho):** registro público apagado, Site URL y Redirect URL `/admin/recuperar/nueva`, plantilla *Reset Password* con `token_hash` (ver *Panel de administración*).
+
+**Agregar una admin:** Supabase → Authentication → Users → *Create new user* (Auto Confirm), y después:
+
+```bash
+npx supabase@2 db query --linked "insert into public.profiles (id, rol) select id, 'admin' from auth.users where email = 'EMAIL' on conflict (id) do update set rol = 'admin'"
+```
+
+**Al pasar al dominio propio:** cambiar `PUBLIC_SITE_URL` en `scripts/publicar.ts`, el hostname de Turnstile, Site URL/Redirect URL de Supabase y el secret `SITE_URL` de GitHub; después `"workers_dev": false, "preview_urls": false` en `wrangler.jsonc` (ver `docs/pendientes.md`).
 
 ## GitHub Actions
 

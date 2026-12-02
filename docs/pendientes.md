@@ -251,3 +251,19 @@ Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el a
 - ~~**Textos técnicos** que ve la dueña: "próxima pasada automática", "Order de Mercado Pago", y el aviso de pg_cron (que diga "avisale a quien te armó la tienda").~~
   → Hecho: "las prendas vuelven solas al stock en unos minutos", "Pago de Mercado Pago", y el cartel del Resumen dice "Las reservas vencidas no se están liberando solas. Avisale a quien te armó la tienda." con el mensaje técnico en un `<details>`.
 - **Test intermitente:** `admin-productos.spec.ts:92` (crear producto, proyecto mobile) falló 1 vez de 3 corridas completas con la suite en paralelo; solo pasa 12/12. Si se repite, subirle el timeout o bajar los workers en CI.
+
+## Fase 8 — estado de la publicación (2026-12-01)
+
+**Hecho:**
+- Supabase de producción (São Paulo) con todas las migraciones; pg_cron programado (el panel dice "Tareas automáticas: funcionando"); 33 tablas con RLS; `anon` solo `SELECT` del catálogo (verificado desde afuera con la clave publishable). Categorías y guías de talles cargadas; sin productos de ejemplo.
+- Auth: registro público apagado (verificado: `disable_signup: true`), Site URL, Redirect URL y plantilla *Reset Password*. Una admin creada.
+- Worker `tienda` en https://tienda.sheglam-uy.workers.dev con `SUPABASE_SERVICE_ROLE_KEY`, `PEDIDOS_HMAC_SECRET`, `CRON_SECRET`, Turnstile (site + secret). HSTS, CSP y headers verificados; Turnstile se ve en `/seguimiento` sin violaciones de CSP en la consola.
+- GitHub: secrets `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SITE_URL`, `CRON_SECRET`.
+
+**Falta (con la dueña / al lanzar):**
+- **Backup:** secrets `SUPABASE_DB_URL` (connection string *Session pooler* con la contraseña de la base) y `BACKUP_PASSPHRASE` en GitHub, y una corrida manual del workflow.
+- **Mercado Pago de producción:** credenciales de la cuenta de la dueña (`MP_ACCESS_TOKEN`), webhook a `https://<dirección>/api/mercadopago/webhook` con `MP_WEBHOOK_SECRET`, "Simular notificación" para verificar la firma, y cuotas sin interés igual que en Configuración.
+- **Datos de la marca en Configuración:** WhatsApp real, datos bancarios, dirección de retiro en Salinas y zonas de envío. Legales `[COMPLETAR]`/`[VERIFICAR]` y revisión profesional; registro URCDP.
+- **Dominio propio:** comprar, conectarlo a Cloudflare, Resend con el dominio verificado (`RESEND_API_KEY`), y los cambios de "Al pasar al dominio propio" del README (incluido `workers_dev: false`). Regla de rate limiting del WAF (necesita la zona del dominio).
+- Probar en un iPhone real la subida de fotos, y el panel con la CSP de producción (resumen, producto con foto, configuración) mirando la consola.
+- La prueba de concurrencia de `crear_pedido` contra Postgres real se puede hacer ahora contra la base de producción vacía, antes de cargar productos reales.

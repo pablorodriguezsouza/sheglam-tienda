@@ -667,6 +667,16 @@ describe('integración con el servidor', () => {
     expect(enviados.filter((m) => m.para === 'hana@test.uy')).toHaveLength(1);
   });
 
+  it('dos envíos a la vez (Cron Trigger y workflow de GitHub): un solo email por aviso', async () => {
+    const v = await variante(0, 12);
+    const enviados: MensajeEmail[] = [];
+    const d = deps(enviados, '2001:db8:aa:4::1');
+    await procesarAvisoStock({ varianteId: v.id, email: 'julia@test.uy', consentimiento: true }, d);
+    await sql(`update public.product_variants set stock = 1 where id = $1`, [v.id]);
+    await Promise.all([enviarAvisosStock(d), enviarAvisosStock(d)]);
+    expect(enviados.filter((m) => m.para === 'julia@test.uy')).toHaveLength(1);
+  });
+
   it('si Resend falla, el aviso vuelve a la cola y sale en la corrida siguiente', async () => {
     const v = await variante(0, 11);
     const enviados: MensajeEmail[] = [];

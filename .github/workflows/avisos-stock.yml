@@ -3,8 +3,9 @@
 # final) y CRON_SECRET (el mismo valor que la variable CRON_SECRET del Worker, 32 caracteres o más).
 # - Sin los DOS secrets (antes del deploy) no hace nada; con uno solo, falla (está mal configurado).
 # - No imprime la respuesta (solo el código HTTP) y no necesita permisos sobre el repo.
-# Alternativa: un Cron Trigger de Cloudflare (README → Clientas). GitHub puede atrasar los cron unos minutos y
-# desactiva los programados tras 60 días sin actividad en el repo.
+# - RESPALDO: el disparo principal es el Cron Trigger de Cloudflare del propio Worker (README → Publicar). Pueden
+#   correr a la vez: cada aviso se manda una sola vez. GitHub puede atrasar sus cron varias horas y desactiva los
+#   programados tras 60 días sin actividad en el repo.
 name: Avisos de stock
 
 on:

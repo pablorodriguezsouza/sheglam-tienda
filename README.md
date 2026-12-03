@@ -280,7 +280,7 @@ Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`)
 2. **El estado del pago nunca sale del navegador ni del cuerpo del webhook**: el servidor consulta `GET /v1/orders/{id}` y `aplicar_order_mp` (en la base, bajo el lock del pedido) verifica que la order sea de ese pedido, que la moneda sea UYU y que el total, lo pagado y la suma de los pagos acreditados sean el total del pedido. Solo `processed/accredited` es pagado → `marcar_pagado(…, 'mp')` y el email *"Recibimos tu pago"* (una vez). `failed` / `canceled` → se libera la reserva. `processing` / `action_required` → nada. Monto distinto, reembolso, contracargo o una order que no es la del pedido → no se toca el pedido, queda **para revisar**, con la nota en su historial y una **alerta** a `settings.email_avisos_admin`. Es idempotente: cada order + estado se aplica una vez (`mp_events`).
 3. **Webhook** `POST /api/webhooks/mercadopago`: verifica la firma (`x-signature` + `x-request-id` + `data.id`, HMAC-SHA256 con `MP_WEBHOOK_SECRET`, comparación en tiempo constante, `ts` con tolerancia de 10 min) → 401; sin `MP_WEBHOOK_SECRET` → 503; si Mercado Pago no responde → 500 (Mercado Pago reintenta); todo lo demás → 200. No depende del `type`/`action` de la notificación.
 4. **Página de vuelta** `/pago/resultado`: muestra el estado real (aprobado / en proceso / sin pagar / no se completó) y, si el pedido sigue pendiente, consulta la order en ese momento: **el pago se confirma aunque el webhook no llegue** (por eso se puede probar en local sin URL pública). Solo con la cookie del pedido (`sg_pago_<numero>`, la deja el checkout).
-5. **Pagos tardíos / vencidos**: `expirar_reservas` no toca los pedidos de Mercado Pago. Cada 15 min, `POST /api/mercadopago/reconciliar` (Bearer `CRON_SECRET`) consulta los que tienen la reserva vencida hace más de 15 min: los que nadie pagó se cancelan y los pagados se confirman. Si un pago llega después de cancelado, el webhook **reactiva** el pedido (si hay stock) y lo marca pagado; sin stock, queda cancelado con una **alerta URGENTE** para reembolsar. Lo programa [`.github/workflows/reconciliar-mp.yml`](.github/workflows/reconciliar-mp.yml) (secrets `SITE_URL` y `CRON_SECRET`); también sirve un Cron Trigger de Cloudflare o cualquier cron que haga ese POST.
+5. **Pagos tardíos / vencidos**: `expirar_reservas` no toca los pedidos de Mercado Pago. Cada 15 min, `POST /api/mercadopago/reconciliar` (Bearer `CRON_SECRET`) consulta los que tienen la reserva vencida hace más de 15 min: los que nadie pagó se cancelan y los pagados se confirman. Si un pago llega después de cancelado, el webhook **reactiva** el pedido (si hay stock) y lo marca pagado; sin stock, queda cancelado con una **alerta URGENTE** para reembolsar. Lo dispara un **Cron Trigger de Cloudflare** del mismo Worker (ver *Publicar → Tareas programadas*); [`.github/workflows/reconciliar-mp.yml`](.github/workflows/reconciliar-mp.yml) queda de **respaldo** (secrets `SITE_URL` y `CRON_SECRET`; GitHub puede atrasar sus cron varias horas). Las dos vías pueden correr a la vez: cada pedido se resuelve una sola vez.
 
 **Variables** (secretos del Worker; nunca en el código):
 
@@ -288,7 +288,7 @@ Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`)
 |---|---|
 | `MP_ACCESS_TOKEN` | Access token de la aplicación. Sin él, la opción de tarjeta no se ofrece y la API responde 503 |
 | `MP_WEBHOOK_SECRET` | "Clave secreta" del webhook (panel → Tus integraciones → tu aplicación → Webhooks). **Obligatoria en producción**: sin ella Mercado Pago no se ofrece |
-| `CRON_SECRET` | Bearer de `/api/mercadopago/reconciliar` y `/api/avisos-stock/enviar` (32 caracteres o más; el mismo valor en el secret de GitHub) |
+| `CRON_SECRET` | Bearer de `/api/mercadopago/reconciliar` y `/api/avisos-stock/enviar` (32 caracteres o más). Lo usan los Cron Triggers del Worker; el mismo valor va en el secret de GitHub para los workflows de respaldo |
 | `MP_API_URL` | **Solo fuera de producción**: otra base para la API (el MP falso). En producción se ignora |
 
 **Probar con el sandbox real** (la API de Orders **no acepta credenciales de prueba**: responde 401 `invalid_credentials`):
@@ -298,7 +298,7 @@ Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`)
 3. `npm run dev:local` (o `npm run dev` contra tu Supabase), comprá con tarjeta y pagá logueado con el **comprador de prueba**. Tarjetas: Mastercard `5031 7557 3453 0604`, Visa `4509 9535 6623 3704`, Visa débito `4410 1036 7243 6886`; CVV `123`, vencimiento `11/30`, CI `12345678`. Titular **APRO** (aprobado), **OTHE** (rechazado) o **CONT** (pendiente).
 4. **Sin URL pública** (localhost) el webhook no llega, pero la vuelta a `/pago/resultado` consulta la order y confirma el pago: se prueba todo el flujo menos la notificación. Para el webhook hace falta una URL pública (el deploy de prueba o un túnel) configurada en el panel del vendedor de prueba (evento **Order**) y su clave en `MP_WEBHOOK_SECRET`; el botón *Simular notificación* del panel sirve para verificar la firma.
 
-**Producción** (fase 8): con la cuenta de Mercado Pago **de la dueña** (credenciales de producción de su aplicación), el webhook en el panel apuntando a `https://<dominio>/api/webhooks/mercadopago` con el evento **Order**, `MP_WEBHOOK_SECRET`, `CRON_SECRET` y el workflow de reconciliación. Las cuotas sin interés de la cuenta tienen que coincidir con `settings.cuotas_sin_interes_max`.
+**Producción** (fase 8): con la cuenta de Mercado Pago **de la dueña** (credenciales de producción de su aplicación), el webhook en el panel apuntando a `https://<dominio>/api/webhooks/mercadopago` con el evento **Order**, `MP_WEBHOOK_SECRET` y `CRON_SECRET` (sin él, los Cron Triggers no reconcilian nada). Las cuotas sin interés de la cuenta tienen que coincidir con `settings.cuotas_sin_interes_max`.
 
 **Tests sin internet**: [`tests/mp/mp-falso.ts`](tests/mp/mp-falso.ts) imita la API de Orders y el checkout (Aprobar / Rechazar / Dejar pendiente, vuelve a las back URLs y manda el webhook firmado). Vitest lo inyecta como `fetch`; Playwright lo levanta en `http://127.0.0.1:54329` (`scripts/mp-falso.ts`) y le pasa a la tienda `MP_API_URL`, un token y un secreto de mentira. Ojo: en `astro dev` el adaptador de Cloudflare (wrangler) **pisa** las variables del proceso con las del `.env`; por eso Playwright corre con `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` (el `.env` no se carga en los e2e y **ningún test usa el `MP_ACCESS_TOKEN` real**). Para probar en local contra el MP falso: `npx tsx scripts/mp-falso.ts` y, en el `.env`, `MP_API_URL=http://127.0.0.1:54329` y `MP_ACCESS_TOKEN=TEST-mp-falso-token`.
 
@@ -332,7 +332,7 @@ Código: [`src/lib/clientas/`](src/lib/clientas/) (sin Astro, con tests), [`src/
 - En la ficha, al elegir un talle/color **sin stock** aparece el formulario (email + consentimiento). `POST /api/avisos-stock` → `crear_aviso_stock`: solo variantes agotadas de productos publicados. La respuesta es la misma si se creó, si ya existía o si el buzón llegó a `settings.max_avisos_stock_por_email` (10 de fábrica, editable en Clientas). Solo dice algo distinto si el talle **ya tiene stock** (dato público) o si el producto ya no existe.
 - **Encolado**: un trigger en `product_variants` encola los avisos cuando la variante pasa de disponible 0 (o archivada) a disponible > 0, por **cualquier** camino (guardado en el panel, cancelación o vencimiento de una reserva, reactivar una variante).
 - **Envío**: `POST /api/avisos-stock/enviar` con `Authorization: Bearer <CRON_SECRET>` (sin `CRON_SECRET` de 32+ → 503; otro Bearer → 401). `reclamar_avisos_stock` toma hasta 50 encolados cuya variante tiene stock **ahora** (si se volvió a agotar, esperan), reserva el email (subtope + cuota) y los marca `notificado_at` en la misma transacción (`FOR UPDATE SKIP LOCKED`): **una sola notificación por alta**. El email lleva el link a la ficha con el talle y el color (`?color=…&talle=…` preelige el talle) y el link de baja (`/avisos-stock/baja?…`: cancela los avisos pendientes de ese buzón). Si Resend falla, el aviso vuelve a la cola (hasta 3 intentos). Lo que no entra en la cuota sale en la próxima corrida.
-- **Programarlo**: [`.github/workflows/avisos-stock.yml`](.github/workflows/avisos-stock.yml) cada 30 min (secrets `SITE_URL` y `CRON_SECRET`, los mismos de la reconciliación de Mercado Pago). **Alternativa: Cloudflare Cron Trigger**: un Worker chico aparte (el de Astro no expone `scheduled`) con `triggers.crons = ["*/30 * * * *"]` en su `wrangler.jsonc` y un `scheduled()` que haga `fetch("https://<dominio>/api/avisos-stock/enviar", { method: "POST", headers: { authorization: "Bearer " + env.CRON_SECRET } })` (con `CRON_SECRET` cargado en ese Worker con `wrangler secret put`). Sirve igual para `/api/mercadopago/reconciliar`. Cualquier otro cron que haga ese POST también sirve.
+- **Programado**: Cron Trigger de Cloudflare del mismo Worker, a los minutos 7 y 37 de cada hora (ver *Publicar → Tareas programadas*), con [`.github/workflows/avisos-stock.yml`](.github/workflows/avisos-stock.yml) de **respaldo** (secrets `SITE_URL` y `CRON_SECRET`, los mismos de la reconciliación de Mercado Pago). Cualquier otro cron que haga ese POST también sirve.
 
 **Seguimiento de pedido** (`/seguimiento`: el "Seguí tu pedido" del footer, del email de confirmación, de los emails de estado y de la página del pedido)
 - Número (`SG-000123`, `sg-123` o `123`) + email de la compra. Funciona **sin JavaScript** (formulario POST a la misma página; los datos nunca van en la URL). Con Turnstile activo, el widget necesita JavaScript (lo avisa un `<noscript>`).
@@ -516,6 +516,21 @@ Después de cambiarlos: `npm run brand` (regenera `src/styles/theme.css`). Un te
 npm run publicar   # build con los valores públicos de scripts/publicar.ts + wrangler deploy
 ```
 
+Publicá siempre con ese comando: un build sin `PUBLIC_SITE_URL` sirve la web, pero las tareas programadas se niegan a correr (mandarían emails con links a `localhost`).
+
+**Tareas programadas (Cron Triggers de Cloudflare)**, en el mismo Worker, sin secretos nuevos:
+
+| Cron (UTC) | Tarea | Endpoint |
+|---|---|---|
+| `*/15 * * * *` | Reconciliar Mercado Pago | `POST /api/mercadopago/reconciliar` |
+| `7,37 * * * *` | Avisos de stock | `POST /api/avisos-stock/enviar` |
+
+- La entrada del Worker es [`src/worker.ts`](src/worker.ts) (`main` en `wrangler.jsonc`): `fetch` es el handler del adaptador de Astro sin cambios, y `scheduled` ([`src/lib/cron/programado.ts`](src/lib/cron/programado.ts)) llama al endpoint **por ese mismo handler, sin salir a la red**, con `Authorization: Bearer <CRON_SECRET>` y el origen `PUBLIC_SITE_URL` del build (el de los links de los emails).
+- Los textos de `triggers.crons` y de `programado.ts` tienen que coincidir (un test los compara). Son **dos triggers** a propósito: cada tarea es una invocación aparte, con su propio cupo del plan free (10 ms de CPU y 50 subrequests por invocación; 5 triggers por cuenta), y el fallo de una no frena la otra.
+- **Dónde mirar:** dashboard de Cloudflare → Workers → `tienda` → *Settings → Trigger Events* (últimas corridas) y *Logs*. Cada corrida deja `cron <tarea>: status 200 {contadores}`. Si algo falla (sin `CRON_SECRET`, otro status, o contadores `errores` / `fallidos` distintos de 0) sale como **error**; si no se pudo hacer la tarea, además la invocación queda como fallida. Nunca se loguea el secreto ni datos de clientas.
+- Después de un deploy que cambie los triggers, Cloudflare puede tardar hasta 15 min en aplicarlos.
+- **Probar en local** (`CRON_SECRET` de 32+ en el `.env`, y `npm run dev:local` corriendo): `curl "http://localhost:4321/cdn-cgi/local/scheduled?cron=*%2F15+*+*+*+*&format=json"` (para los avisos, `cron=7,37+*+*+*+*`). Esa ruta existe solo en local. Los e2e la usan en `tests/e2e/cron.spec.ts`.
+
 **Cambios en la base** (migraciones nuevas en `supabase/migrations/`; una vez: `npx supabase@2 login` y `npx supabase@2 link --project-ref yrzxfchwqenyicneomqi`):
 
 ```bash
@@ -532,7 +547,7 @@ Las migraciones programan solas pg_cron (expirar reservas, limpiar rate limits y
 |---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret key de Supabase (`sb_secret_…`) | cargado |
 | `PEDIDOS_HMAC_SECRET` | 32 bytes al azar (firma de links de pedidos y newsletter) | cargado |
-| `CRON_SECRET` | 32 bytes al azar; **el mismo** en GitHub | cargado |
+| `CRON_SECRET` | 32 bytes al azar (Cron Triggers); **el mismo** en GitHub (workflows de respaldo) | cargado |
 | `PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Widget de Turnstile "SHE GLAM tienda" (hostname de la tienda) | cargados |
 | `MP_ACCESS_TOKEN` / `MP_WEBHOOK_SECRET` | Mercado Pago de **producción** (cuenta de la dueña) | pendiente |
 | `RESEND_API_KEY` | Mails a clientas (necesita dominio verificado) | pendiente |
@@ -550,12 +565,12 @@ Rotar `PEDIDOS_HMAC_SECRET` invalida los links de pedidos y de newsletter ya env
 npx supabase@2 db query --linked "insert into public.profiles (id, rol) select id, 'admin' from auth.users where email = 'EMAIL' on conflict (id) do update set rol = 'admin'"
 ```
 
-**Al pasar al dominio propio:** cambiar `PUBLIC_SITE_URL` en `scripts/publicar.ts`, el hostname de Turnstile, Site URL/Redirect URL de Supabase y el secret `SITE_URL` de GitHub; después `"workers_dev": false, "preview_urls": false` en `wrangler.jsonc` (ver `docs/pendientes.md`).
+**Al pasar al dominio propio:** cambiar `PUBLIC_SITE_URL` en `scripts/publicar.ts` (también es el origen de los links que mandan las tareas programadas), el hostname de Turnstile, Site URL/Redirect URL de Supabase y el secret `SITE_URL` de GitHub; después `"workers_dev": false, "preview_urls": false` en `wrangler.jsonc` (ver `docs/pendientes.md`).
 
 ## GitHub Actions
 
 - **CI** (`ci.yml`): lint + typecheck + tests en cada push.
 - **Keep-alive** (`keep-alive.yml`): consulta liviana a Supabase cada 3 días. Secrets: `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`.
-- **Reconciliar Mercado Pago** (`reconciliar-mp.yml`): cada 15 min, `POST /api/mercadopago/reconciliar`. Secrets: `SITE_URL`, `CRON_SECRET` (ver *Mercado Pago*).
-- **Avisos de stock** (`avisos-stock.yml`): cada 30 min, `POST /api/avisos-stock/enviar`. Mismos secrets; sin ninguno de los dos no hace nada, con uno solo falla; no imprime la respuesta y corre con `permissions: {}` (ver *Clientas*).
+- **Reconciliar Mercado Pago** (`reconciliar-mp.yml`): **respaldo** del Cron Trigger de Cloudflare (ver *Publicar → Tareas programadas*), `POST /api/mercadopago/reconciliar`. Pide cada 15 min, pero GitHub puede demorarlo varias horas. Secrets: `SITE_URL`, `CRON_SECRET` (ver *Mercado Pago*).
+- **Avisos de stock** (`avisos-stock.yml`): **respaldo** del Cron Trigger, `POST /api/avisos-stock/enviar`. Mismos secrets; sin ninguno de los dos no hace nada, con uno solo falla; no imprime la respuesta y corre con `permissions: {}` (ver *Clientas*).
 - **Backup** (`backup.yml`): `pg_dump` semanal (lunes) de los esquemas `public` y `auth`, cifrado con GPG, guardado 90 días como artifact; falla en rojo (y GitHub avisa por mail) si no conecta o el dump sale vacío. Secrets: `SUPABASE_DB_URL` (cargarlo con `npm run configurar-backup`: pide la contraseña de la base sin mostrarla y arma la URL del *Session pooler* codificada) y `BACKUP_PASSPHRASE` (frase guardada fuera de GitHub: sin ella no se puede abrir). **El repo tiene que ser privado.** Restaurar: bajar el artifact, descifrarlo con `gpg -d` y `pg_restore --no-owner`. **No incluye Storage** (fotos y comprobantes).

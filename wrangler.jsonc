@@ -1,7 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tienda",
+  // Entrada propia: el `fetch` del adaptador de Astro sin cambios, más `scheduled` para los Cron Triggers.
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Reconciliar Mercado Pago cada 15 min y mandar avisos de stock cada 30 (README → Publicar → Tareas programadas).
+  // Los mismos textos que src/lib/cron/programado.ts (un test los compara). Horarios en UTC.
+  "triggers": { "crons": ["*/15 * * * *", "7,37 * * * *"] }
 }

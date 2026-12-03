@@ -1,3 +1,5 @@
+# RESPALDO: el disparo principal es el Cron Trigger de Cloudflare del propio Worker (README → Publicar). Pueden
+# correr a la vez: cada pedido se resuelve una sola vez.
 # Concilia contra Mercado Pago los pedidos con tarjeta cuya reserva venció (expirar_reservas no los toca:
 # puede haber un pago en vuelo): cancela los que nadie pagó y confirma los que se pagaron sin webhook.
 # Ver README → Mercado Pago. Secrets: SITE_URL (https://…, sin barra final) y CRON_SECRET (el mismo valor que

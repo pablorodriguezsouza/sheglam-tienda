@@ -536,6 +536,36 @@ describe('reconciliación y pago tardío', () => {
     expect(await fila(reciente.numero)).toMatchObject({ estado: 'pendiente_pago' });
   });
 
+  it('dos corridas a la vez (Cron Trigger y workflow de GitHub): cada pedido se resuelve una sola vez', async () => {
+    await limpiarAvisos();
+    const calza = await variante('short-running', 5);
+    const pagado = await comprar(calza);
+    const sinPagar = await comprar(calza);
+    const sinOrder = await crearPedidoCheckout(solicitud([{ varianteId: calza, cantidad: 1 }], pagado.total), depsMp(), { metodos: ['mercadopago'] });
+    if (!sinOrder.ok) throw new Error('no se creó el pedido');
+    for (const id of [pagado.pedido.id, sinPagar.pedido.id, sinOrder.pedido.id]) await vencer(id);
+    mp.aprobar(pagado.order.id);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    enviados = [];
+    // Las dos leen la misma lista antes de que ninguna aplique nada.
+    const [a, b] = await Promise.all([reconciliarMercadoPago(depsSync()), reconciliarMercadoPago(depsSync())]);
+    expect(a.errores + b.errores).toBe(0);
+    expect(await fila(pagado.numero)).toMatchObject({ estado: 'pagado' });
+    expect(await fila(sinPagar.numero)).toMatchObject({ estado: 'cancelado' });
+    expect(await fila(sinOrder.pedido.numero)).toMatchObject({ estado: 'cancelado' });
+    // Una venta (sale del stock) y dos reservas liberadas, una vez cada una.
+    expect(await stockDe(calza)).toEqual({ stock: 4, stock_reservado: 0 });
+    expect(enviados.filter((m) => m.para === pagado.s.contacto.email)).toHaveLength(1);
+    for (const id of [pagado.pedido.id, sinPagar.pedido.id, sinOrder.pedido.id]) {
+      const { rows } = await base.db.query<{ n: number }>(
+        `select count(*)::int as n from public.order_events where order_id = $1 and estado in ('pagado', 'cancelado')`,
+        [id],
+      );
+      expect(rows[0]!.n).toBe(1);
+    }
+  });
+
   it('reembolso y contracargo de un pedido pagado: alerta y para revisar, sin tocar el stock', async () => {
     await limpiarAvisos();
     const calza = await variante('short-running', 3, 1);

@@ -4,6 +4,7 @@ import Listado from '../../components/listado/Listado.astro';
 import Migas from '../../components/ui/Migas.astro';
 import CuentaRegresiva from '../../components/ui/CuentaRegresiva.astro';
 import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { enviosActivos, fraseTodoUruguay } from '../../lib/envios';
 import { filtrosDesdeUrl, hayFiltrosActivos, productosPorIds } from '../../lib/catalogo/consultas';
 import { fuenteImagen } from '../../lib/catalogo/imagenes';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
@@ -18,7 +19,7 @@ const proximo = coleccion.lanzamiento_at ? Date.parse(coleccion.lanzamiento_at) 
 ---
 <Tienda
   titulo={coleccion.nombre}
-  descripcion={coleccion.descripcion ?? `${coleccion.nombre}: la colección de SHE GLAM. Ropa deportiva para mujeres con envíos a todo Uruguay.`}
+  descripcion={coleccion.descripcion ?? `${coleccion.nombre}: la colección de SHE GLAM. Ropa deportiva para mujeres.${fraseTodoUruguay(enviosActivos(catalogo.config))}`}
   imagenOg={imagen?.src}
   noIndexar={hayFiltrosActivos(filtros)}
   pagina={filtros.pagina}

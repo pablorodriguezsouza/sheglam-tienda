@@ -10,6 +10,7 @@ import { linkConfirmacionValido, procesarConfirmacion, type ResultadoEnlace } fr
 import { crearDepsClientas, secretoLinks } from '../../lib/clientas/servidor';
 import { leerCuerpoAcotado, verificarSolicitud } from '../../lib/pedidos/http';
 import { mensajeMuchosIntentos } from '../../lib/checkout/limites';
+import { emailsConfigurados } from '../../lib/email/servidor';
 
 export const prerender = false;
 
@@ -37,12 +38,14 @@ if (Astro.request.method === 'POST') {
   vista = !secreto ? { resultado: 'error' } : (await linkConfirmacionValido(link, { secreto })) ? { resultado: 'boton' } : { resultado: 'invalido' };
 }
 
+// Con la suscripción escondida (sin emails) no se promete nada ni se invita a suscribirse.
+const abierta = emailsConfigurados();
 const pantallas = {
-  boton: { titulo: 'Confirmá tu suscripción', mensaje: 'Tocá el botón para empezar a recibir las novedades, drops y promos de SHE GLAM.', tipo: 'info' as const },
-  confirmada: { titulo: '¡Listo, ya estás adentro! 🤎', mensaje: 'Confirmamos tu suscripción. Te vamos a escribir cuando haya drops y promos.', tipo: 'exito' as const },
+  boton: { titulo: 'Confirmá tu suscripción', mensaje: abierta ? 'Tocá el botón para empezar a recibir las novedades, drops y promos de SHE GLAM.' : 'Tocá el botón para confirmar tu suscripción.', tipo: 'info' as const },
+  confirmada: { titulo: '¡Listo, ya estás adentro! 🤎', mensaje: abierta ? 'Confirmamos tu suscripción. Te vamos a escribir cuando haya drops y promos.' : 'Confirmamos tu suscripción.', tipo: 'exito' as const },
   ya_confirmada: { titulo: 'Ya estabas suscripta 🤎', mensaje: 'Tu suscripción ya estaba confirmada: no hace falta hacer nada más.', tipo: 'exito' as const },
-  baja_previa: { titulo: 'Te habías dado de baja', mensaje: 'Este link es de antes de tu baja. Si querés volver a recibir nuestros emails, suscribite de nuevo.', tipo: 'info' as const },
-  invalido: { titulo: 'El link no es válido', mensaje: 'Puede que haya vencido (dura 7 días) o que esté incompleto. Suscribite de nuevo y te mandamos otro.', tipo: 'error' as const },
+  baja_previa: { titulo: 'Te habías dado de baja', mensaje: abierta ? 'Este link es de antes de tu baja. Si querés volver a recibir nuestros emails, suscribite de nuevo.' : 'Este link es de antes de tu baja.', tipo: 'info' as const },
+  invalido: { titulo: 'El link no es válido', mensaje: abierta ? 'Puede que haya vencido (dura 7 días) o que esté incompleto. Suscribite de nuevo y te mandamos otro.' : 'Puede que haya vencido (dura 7 días) o que esté incompleto.', tipo: 'error' as const },
   limite: { titulo: 'Probá en un rato', mensaje: mensajeMuchosIntentos(vista.resultado === 'limite' ? vista.reintentarEnSegundos : 60), tipo: 'error' as const },
   error: { titulo: 'No pudimos hacerlo ahora', mensaje: 'Probá de nuevo en un rato o escribinos por WhatsApp 🤎', tipo: 'error' as const },
 } as const;
@@ -56,6 +59,6 @@ if (clave === 'limite') Astro.response.status = 429;
     mensaje={p.mensaje}
     tipo={p.tipo}
     boton={clave === 'boton' ? 'Confirmar mi suscripción' : undefined}
-    link={clave === 'invalido' || clave === 'baja_previa' ? { texto: 'Suscribirme de nuevo', href: '/newsletter' } : { texto: 'Ir a la tienda', href: '/' }}
+    link={abierta && (clave === 'invalido' || clave === 'baja_previa') ? { texto: 'Suscribirme de nuevo', href: '/newsletter' } : { texto: 'Ir a la tienda', href: '/' }}
   />
 </Tienda>

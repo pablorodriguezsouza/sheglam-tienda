@@ -7,6 +7,7 @@ import { nombreCookiePedido, obtenerPedidoCliente, opcionesCookiePedido, rutaPed
 import { crearRepositorioSupabase, entornoPedidosPermitido } from '../../lib/pedidos/repositorio-supabase';
 import { whatsappTienda } from '../../lib/catalogo/whatsapp-tienda';
 import { WHATSAPP_PLACEHOLDER } from '../../lib/whatsapp';
+import { emailsConfigurados } from '../../lib/email/servidor';
 
 export const prerender = false;
 
@@ -47,18 +48,20 @@ if (!pedido) Astro.response.status = 404;
 const cancelacion = Astro.url.searchParams.get('cancelacion');
 // El WhatsApp único de la tienda (settings; en desarrollo, el de respaldo).
 const whatsapp = await whatsappTienda();
+// Sin RESEND_API_KEY no sale ningún email: los textos no lo prometen.
+const conEmails = emailsConfigurados();
 ---
 {
   pedido ? (
     <Tienda titulo={`Pedido ${pedido.numero}`} noIndexar>
       <div class="contenedor py-8 md:py-12">
-        <ConfirmacionPedido pedido={pedido} cancelacion={cancelacion} whatsapp={whatsapp} />
+        <ConfirmacionPedido pedido={pedido} cancelacion={cancelacion} whatsapp={whatsapp} conEmails={conEmails} />
       </div>
     </Tienda>
   ) : (
     <Tienda titulo="Tu pedido" noIndexar>
       <div class="contenedor py-16 md:py-24">
-        <AbriendoPedido ruta={rutaPedido(numero)} whatsapp={whatsapp ?? WHATSAPP_PLACEHOLDER} />
+        <AbriendoPedido ruta={rutaPedido(numero)} whatsapp={whatsapp ?? WHATSAPP_PLACEHOLDER} conEmails={conEmails} />
       </div>
     </Tienda>
   )

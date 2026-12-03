@@ -5,7 +5,7 @@ import { MAX_LO_NUEVO, accesosVerTodo, estaAgotado, novedades } from '../../src/
 import { CatalogoSchema, type ConfigPublica, type Producto } from '../../src/lib/catalogo/tipos';
 import { ventajasDe } from '../../src/lib/catalogo/ventajas';
 import { rutasDelSitemap } from '../../src/lib/seo/sitemap';
-import { MENSAJE_CONSULTA_TALLE, numeroWhatsappTienda, urlWhatsApp } from '../../src/lib/whatsapp';
+import { MENSAJE_CONSULTA_TALLE, mensajeTalleProducto, numeroWhatsappTienda, urlWhatsApp } from '../../src/lib/whatsapp';
 
 const catalogo = CatalogoSchema.parse(demo);
 const config = catalogo.config;
@@ -96,5 +96,23 @@ describe('lo nuevo', () => {
     expect(accesos.slice(0, 3).map((a) => a.nombre)).toEqual(['Todo', 'Nuevo ✨', 'Conjuntos']);
     expect(accesos.at(-1)).toMatchObject({ nombre: 'Promo 💘', href: '/promo' });
     expect(accesos.filter((a) => a.actual)).toEqual([{ nombre: 'Nuevo ✨', href: '/nuevo', actual: true }]);
+  });
+});
+
+describe('ayuda de talle en la ficha', () => {
+  it('el mensaje nombra la prenda y lo que ya está elegido', () => {
+    expect(mensajeTalleProducto('Calza Scrunch')).toBe('¡Hola SHEGLAM! No sé qué talle soy para Calza Scrunch, ¿me ayudan a elegir? 🤎');
+    expect(mensajeTalleProducto('Calza Scrunch', { color: 'Bordó' })).toBe(
+      '¡Hola SHEGLAM! No sé qué talle soy para Calza Scrunch (color bordó), ¿me ayudan a elegir? 🤎',
+    );
+    expect(mensajeTalleProducto('Calza Scrunch', { color: 'Negro', talle: 'M' })).toBe(
+      '¡Hola SHEGLAM! Tengo una duda con el talle de Calza Scrunch (talle M, color negro), ¿me ayudan? 🤎',
+    );
+  });
+
+  it('con la prenda agotada es una consulta, no una de talle', () => {
+    expect(mensajeTalleProducto('Top Básico', { color: 'Negro', agotado: true })).toBe(
+      '¡Hola SHEGLAM! Quería consultar por Top Básico (color negro), ¿vuelve a entrar? 🤎',
+    );
   });
 });

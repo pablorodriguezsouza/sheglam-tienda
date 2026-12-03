@@ -9,7 +9,7 @@
  */
 import Tienda from '../../layouts/Tienda.astro';
 import { urlWhatsAppTienda } from '../../lib/catalogo/whatsapp-tienda';
-import { enviadorEmailServidor } from '../../lib/email/servidor';
+import { emailsConfigurados, enviadorEmailServidor } from '../../lib/email/servidor';
 import { formatearPrecio } from '../../lib/formato/moneda';
 import { formatearNumeroPedido, parsearNumeroPedido } from '../../lib/formato/numeroPedido';
 import { vistaResultadoPago, type VistaPago } from '../../lib/mercadopago/pago';
@@ -56,6 +56,8 @@ if (v && !v.esMercadoPago) return Astro.redirect(rutaPedido(v.numero), 303);
 if (!v) Astro.response.status = 404;
 
 const urlWhatsApp = (await urlWhatsAppTienda()) ?? undefined;
+// Sin RESEND_API_KEY no sale ningún email: los textos no lo prometen.
+const conEmails = emailsConfigurados();
 const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
 ---
 <Tienda titulo="Tu pago" noIndexar>
@@ -66,7 +68,7 @@ const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
           <>
             <h1 class="text-3xl" role="status">¡Listo! Recibimos tu pago</h1>
             <p>
-              Tu pedido <strong>{textoNumero}</strong> está pagado ({formatearPrecio(v.total)}). Te mandamos un email con el detalle 🤎
+              Tu pedido <strong>{textoNumero}</strong> está pagado ({formatearPrecio(v.total)}). {conEmails ? 'Te mandamos un email con el detalle' : 'Anotá tu número de pedido'} 🤎
             </p>
             <a href={rutaPedido(v.numero)} class="btn btn-primario w-full" data-ver-pedido>
               Ver mi pedido
@@ -82,8 +84,9 @@ const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
           <>
             <h1 class="text-3xl" role="status">Tu pago está en proceso</h1>
             <p>
-              Mercado Pago está procesando el pago del pedido <strong>{textoNumero}</strong>. Apenas se acredite te avisamos por email (no hace
-              falta que vuelvas a pagar).
+              Mercado Pago está procesando el pago del pedido <strong>{textoNumero}</strong>.{' '}
+              {conEmails ? 'Apenas se acredite te avisamos por email' : 'Anotá tu número de pedido: en un rato vas a ver acá si se acreditó'} (no hace falta que
+              vuelvas a pagar).
             </p>
             <a href={rutaPedido(v.numero)} class="btn btn-primario w-full">
               Ver mi pedido
@@ -142,7 +145,7 @@ const textoNumero = v ? formatearNumeroPedido(v.numero) : '';
         !v && (
           <>
             <h1 class="text-3xl">No encontramos tu pago</h1>
-            <p>Si pagaste, te llega un email de confirmación con el link de tu pedido. Si tenés dudas, escribinos por WhatsApp.</p>
+            <p>{conEmails && 'Si pagaste, te llega un email de confirmación con el link de tu pedido. '}Si tenés dudas, escribinos por WhatsApp.</p>
           </>
         )
       }

@@ -3,18 +3,23 @@ import Icono from '../ui/Icono.astro';
 import Logo from '../ui/Logo.astro';
 import AdornoLogo from '../temas/AdornoLogo.astro';
 import BarraAnuncios from './BarraAnuncios.astro';
+import Buscador from './Buscador.astro';
 import { anunciosPorDefecto, menuPrincipal as menuFijo, type ItemMenu } from '../../config/site';
 import { obtenerDatosTienda } from '../../lib/catalogo/fuente';
-import { categoriasRaiz, hijasDe, productosEnPromo, urlCategoria } from '../../lib/catalogo/consultas';
+import { anunciosRespaldo, enviosActivos } from '../../lib/envios';
+import { accesosVerTodo, categoriasRaiz, hijasDe, productosEnPromo, urlCategoria } from '../../lib/catalogo/consultas';
 import { contextoTema, resolverTema, type TemaResuelto } from '../../lib/temas/resolver';
 
 // Menú y anuncios salen del catálogo; si la base no responde, se usa el menú fijo y el diseño normal.
 let menuPrincipal: readonly ItemMenu[] = menuFijo;
 let anuncios: readonly { texto: string; href?: string | undefined }[] = anunciosPorDefecto;
 let tema: TemaResuelto | null = null;
+// Accesos rápidos del buscador: los de "Ver todo" (Nuevo, categorías y Promo si hay), sin "Todo".
+let accesosBuscador: readonly { nombre: string; href: string }[] = menuFijo;
 try {
   const { catalogo, tema: temaPublico } = await obtenerDatosTienda();
   tema = resolverTema(temaPublico, contextoTema(catalogo));
+  accesosBuscador = accesosVerTodo(catalogo, 'todo').filter((a) => a.href !== '/productos');
   menuPrincipal = [
     { nombre: 'Ver todo', href: '/productos' },
     ...categoriasRaiz(catalogo).map((c) => {
@@ -27,7 +32,10 @@ try {
     }),
     ...(productosEnPromo(catalogo).length > 0 ? [{ nombre: 'Promo 💘', href: '/promo' }] : []),
   ];
-  if (catalogo.anuncios.length > 0) anuncios = catalogo.anuncios.map((a) => ({ texto: a.texto, href: a.url ?? undefined }));
+  anuncios =
+    catalogo.anuncios.length > 0
+      ? catalogo.anuncios.map((a) => ({ texto: a.texto, href: a.url ?? undefined }))
+      : anunciosRespaldo(enviosActivos(catalogo.config), anunciosPorDefecto);
 } catch (error) {
   console.error('Header: usando menú fijo', error);
 }
@@ -105,7 +113,7 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
     </nav>
 
     <div class="flex items-center">
-      <a href="/buscar" class="grid size-11 place-items-center rounded-full hover:bg-cream">
+      <a href="/buscar" class="grid size-11 place-items-center rounded-full hover:bg-cream" data-abrir-buscador>
         <Icono nombre="buscar" />
         <span class="solo-lectores">Buscar</span>
       </a>
@@ -166,14 +174,19 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
   </nav>
 </dialog>
 
+<Buscador accesos={accesosBuscador} />
+
 <script>
   import { $cantidadTotal, $carritoAbierto, abrirCarrito, agregar, cerrarCarrito } from '../../stores/carrito';
   import { montarFavoritos } from '../../lib/favoritos-cliente';
+  import { montarBuscador } from '../../lib/buscador/panel';
   import { cargarCarrito, precargarCarritoAlInteractuar } from '../carrito/cargarCarrito';
   import { registrarEvento, type ItemAnalitica } from '../../lib/analitica';
 
   // Favoritos (corazones de las cards y la ficha, contador): solo ids en este navegador.
   montarFavoritos();
+  // La lupa abre el panel de búsqueda sin cambiar de página.
+  montarBuscador();
 
   // Contador y botón del carrito
   const contador = document.querySelector<HTMLElement>('[data-carrito-cantidad]');

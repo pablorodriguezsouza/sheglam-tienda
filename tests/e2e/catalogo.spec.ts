@@ -194,12 +194,38 @@ test.describe('ficha de producto', () => {
       .poll(() => page.evaluate(() => (window as unknown as { _agregado?: unknown })._agregado))
       .toMatchObject({ varianteId: conStock.id, cantidad: 1, item: { id: p.id, nombre: p.nombre, precio: p.precio_lista } });
 
-    // WhatsApp con producto, talle y color
+    // WhatsApp con producto, talle y color (un solo link en la ficha, en la ayuda de talle)
+    await expect(page.locator('[data-whatsapp-producto]')).toHaveCount(1);
     const href = await selector.locator('[data-whatsapp-producto]').getAttribute('href');
     const texto = decodeURIComponent(new URL(href!).searchParams.get('text')!);
     expect(texto).toContain(p.nombre);
     expect(texto).toContain(`talle ${conStock.talle}`);
     expect(texto).toContain(`color ${v.color.toLowerCase()}`);
+  });
+
+  test('ayuda de talle junto al selector: nombra la prenda y el color, y la barra de agregar no la tapa', async ({ page }) => {
+    await page.goto('/producto/calza-scrunch');
+    const ayuda = page.locator('[data-selector-variante] [data-ayuda-talle]');
+    await expect(ayuda).toContainText('¿No sabés qué talle sos?');
+    const link = ayuda.getByRole('link', { name: /Preguntar por WhatsApp/ });
+    const mensaje = async () => new URL((await link.getAttribute('href'))!).searchParams.get('text');
+    await expect.poll(mensaje).toBe('¡Hola SHEGLAM! No sé qué talle soy para Calza Scrunch (color negro), ¿me ayudan a elegir? 🤎');
+    await page.locator('[data-selector-variante] label[title="Bordó"]').click();
+    await expect.poll(mensaje).toContain('(color bordó)');
+
+    // Enfocado con teclado o llevado a la vista, queda arriba de la barra fija (y se puede tocar).
+    await link.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    const libre = () =>
+      link.evaluate((el) => {
+        const c = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(c.left + c.width / 2, c.bottom - 4));
+      });
+    await expect.poll(libre).toBe(true);
+    for (const ancho of [390, 1024, 1366]) {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      const { visible, scroll } = await page.evaluate(() => ({ visible: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+      expect(scroll, `ficha a ${ancho}`).toBeLessThanOrEqual(visible);
+    }
   });
 
   test('producto inexistente da 404', async ({ page }) => {

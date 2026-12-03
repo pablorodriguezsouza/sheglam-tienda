@@ -22,7 +22,7 @@
     "format": "prettier --write .",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test && playwright test -c playwright.sin-emails.config.ts",
     "test:db": "vitest run tests/db",
     "test:all": "npm run lint && npm run typecheck && npm run test && npm run test:e2e",
     "create-admin": "tsx --env-file=.env scripts/create-admin.ts",

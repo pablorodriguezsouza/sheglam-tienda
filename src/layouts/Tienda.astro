@@ -9,8 +9,11 @@ import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { brand } from '../config/brand';
 import { site } from '../config/site';
 import { whatsappTienda } from '../lib/catalogo/whatsapp-tienda';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { enviosActivos, fraseTodoUruguay } from '../lib/envios';
 import { temaVigente } from '../lib/temas/tienda';
 import { siteKeyTurnstile } from '../lib/clientas/servidor';
+import { emailsConfigurados } from '../lib/email/servidor';
 import { configAnalitica } from '../lib/analitica-servidor';
 import { ESTILO_AVISO_SIN_JS, requiereConsentimiento, scriptAvisoEnLinea } from '../lib/consentimiento';
 import { imagenAbsoluta, urlCanonica } from '../lib/seo/urls';
@@ -36,7 +39,7 @@ const OG_POR_DEFECTO = { path: '/og-default.jpg', ancho: 1200, alto: 630, alt: `
 
 const {
   titulo,
-  descripcion = site.descripcion,
+  descripcion: descripcionPropia,
   imagenOg,
   imagenOgAlt,
   imagenOgTamano,
@@ -46,6 +49,12 @@ const {
   whatsappArriba = false,
 } = Astro.props;
 const sitio = Astro.site ?? Astro.url.origin;
+// Si el catálogo no responde, no se promete ninguna forma de entrega.
+const envios = await obtenerCatalogo().then(
+  (c) => enviosActivos(c.config),
+  () => null,
+);
+const descripcion = descripcionPropia ?? `${site.descripcion}${fraseTodoUruguay(envios)}`;
 const sufijoPagina = pagina && pagina > 1 ? ` (página ${pagina})` : '';
 const tituloCompleto = titulo ? `${titulo}${sufijoPagina} | ${site.nombre}` : `${site.nombre} | Ropa deportiva`;
 const canonical = urlCanonica(Astro.url.pathname, sitio, pagina ?? null);
@@ -108,7 +117,7 @@ const pedirConsentimiento = requiereConsentimiento(analitica);
     <main id="contenido" class="flex-1">
       <slot />
     </main>
-    <Footer whatsapp={whatsapp} turnstileSiteKey={turnstileSiteKey} />
+    <Footer whatsapp={whatsapp} turnstileSiteKey={turnstileSiteKey} envios={envios} conNewsletter={emailsConfigurados()} />
     <BotonWhatsApp arriba={whatsappArriba} whatsapp={whatsapp} />
     <AvisoPrivacidad arriba={whatsappArriba} pedirConsentimiento={pedirConsentimiento} />
     <!-- Drawer del carrito (isla React): lo monta src/components/carrito/cargarCarrito.ts recién cuando hace falta. -->

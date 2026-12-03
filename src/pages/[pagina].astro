@@ -22,7 +22,6 @@ const whatsapp = slug === 'contacto' ? await urlWhatsAppTienda('¡Hola! Tengo un
 const md = interpolar(pagina.cuerpo, {
   ...valoresTienda(catalogo.config),
   instagram: `[@sheglam.uy](${site.instagram})`,
-  horario: site.horarioAtencion,
 });
 const html = pagina.acordeon ? faqAHtml(md) : markdownAHtml(md);
 ---

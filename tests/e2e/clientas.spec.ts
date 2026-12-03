@@ -374,7 +374,10 @@ test('panel → Clientas: resumen, suscriptoras y CSV solo para la admin', async
 
 test('axe: sin violaciones serias en el formulario de la newsletter', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#titulo-newsletter-inicio').scrollIntoViewIfNeeded();
+  // Un solo formulario en el inicio: el del pie.
+  await expect(page.locator('form[data-newsletter]')).toHaveCount(1);
+  await expect(page.getByRole('contentinfo').locator('form[data-newsletter]')).toBeVisible();
+  await page.locator('#titulo-newsletter-footer').scrollIntoViewIfNeeded();
   await axeSinViolacionesSerias(page, 'form[data-newsletter]');
   await page.goto('/newsletter');
   await axeSinViolacionesSerias(page);

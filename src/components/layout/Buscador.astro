@@ -1,0 +1,68 @@
+---
+/**
+ * Panel de búsqueda que baja desde el menú (lo abre la lupa del header: src/lib/buscador/panel.ts). El
+ * formulario va a /buscar (Enter); antes de escribir, accesos rápidos.
+ */
+import Icono from '../ui/Icono.astro';
+import { MAX_CONSULTA } from '../../lib/buscador/consulta';
+
+interface Props {
+  accesos: readonly { nombre: string; href: string }[];
+}
+const { accesos } = Astro.props;
+---
+<dialog id="buscador" class="buscador" aria-label="Buscar en la tienda" data-buscador>
+  <div class="buscador-panel" data-buscador-panel>
+    <div class="mx-auto w-full max-w-2xl px-4 pb-5 pt-3.5">
+      <div class="flex items-center gap-2">
+        <form
+          method="get"
+          action="/buscar"
+          role="search"
+          class="flex min-w-0 flex-1 items-center gap-2.5 rounded-full border-[1.5px] border-chocolate bg-blanco px-4 focus-within:ring-2 focus-within:ring-blush-ink"
+          data-buscador-form
+        >
+          <Icono nombre="buscar" tamano={20} clase="shrink-0 text-gris" />
+          <label for="buscador-q" class="solo-lectores">¿Qué estás buscando?</label>
+          <input
+            id="buscador-q"
+            type="search"
+            name="q"
+            placeholder="¿Qué estás buscando?"
+            maxlength={MAX_CONSULTA}
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="search"
+            class="min-h-12 w-full min-w-0 bg-transparent text-base outline-none focus-visible:outline-none"
+            data-buscador-input
+          />
+        </form>
+        <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full hover:bg-cream" data-cerrar-buscador>
+          <Icono nombre="cerrar" />
+          <span class="solo-lectores">Cerrar la búsqueda</span>
+        </button>
+      </div>
+
+      <p class="solo-lectores" role="status" data-buscador-estado></p>
+
+      <div class="mt-4" data-buscador-accesos>
+        {accesos.length > 0 && (
+          <nav aria-label="Accesos rápidos">
+            <ul class="flex flex-wrap gap-2">
+              {accesos.map((a) => (
+                <li>
+                  <a href={a.href} class="inline-flex min-h-10 items-center rounded-full border border-sand px-4 text-sm font-semibold hover:border-chocolate">
+                    {a.nombre}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </div>
+
+      <div class="mt-2" data-buscador-resultados hidden></div>
+    </div>
+  </div>
+</dialog>

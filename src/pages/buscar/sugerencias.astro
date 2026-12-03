@@ -1,0 +1,66 @@
+---
+/**
+ * GET /buscar/sugerencias?q=… — fragmento HTML (partial) con los primeros resultados para el panel de búsqueda
+ * del header. Solo lee el catálogo PÚBLICO (el mismo cacheado que usa toda la tienda: no hay una consulta a la
+ * base por tecla). La consulta se recorta como en /buscar; si es muy corta responde vacío. No se indexa.
+ */
+import ImagenProducto from '../../components/producto/ImagenProducto.astro';
+import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { filtrosDesdeUrl } from '../../lib/catalogo/consultas';
+import { consultaParaSugerir, sugerencias } from '../../lib/catalogo/sugerencias';
+
+export const prerender = false;
+export const partial = true;
+
+Astro.response.headers.set('cache-control', 'no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+
+const q = consultaParaSugerir(filtrosDesdeUrl(Astro.url.searchParams).q);
+const r = q ? sugerencias(await obtenerCatalogo(), q) : null;
+---
+{
+  r && (
+    <div data-sugerencias data-anuncio={r.anuncio}>
+      {r.total === 0 ? (
+        <div class="py-4 text-center">
+          <p class="font-semibold">No encontramos nada para “{r.consulta}”.</p>
+          <p class="mt-1 text-sm text-gris">Probá con otra palabra o date una vuelta por la tienda.</p>
+          <a href="/productos" class="mt-2 inline-block py-2 font-bold underline underline-offset-4">Ver todos los productos</a>
+        </div>
+      ) : (
+        <>
+          <ul class="divide-y divide-sand/60 border-b border-sand/60" aria-label="Resultados">
+            {r.items.map((s) => (
+              <li>
+                <a href={s.href} class="flex items-center gap-3 rounded-sm py-2.5 hover:bg-cream-claro" data-sugerencia>
+                  <span class="block h-17 w-14 shrink-0 overflow-hidden rounded-sm bg-cream-claro">
+                    {s.imagen && (
+                      <ImagenProducto path={s.imagen.path} alt="" ancho={s.imagen.ancho} alto={s.imagen.alto} sizes="56px" prioridad class="size-full object-cover" />
+                    )}
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block wrap-break-word text-sm font-semibold leading-snug">{s.nombre}</span>
+                    <span class="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-sm text-gris" data-sugerencia-precio>
+                      <span>{s.precio}</span>
+                      {s.precioAnterior && (
+                        <s class="text-xs">
+                          <span class="solo-lectores">Antes: </span>
+                          {s.precioAnterior}
+                        </s>
+                      )}
+                      {s.agotado && <span class="text-xs font-semibold">Agotado</span>}
+                    </span>
+                  </span>
+                  <span class="text-xl text-gris" aria-hidden="true">›</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <a href={r.hrefTodos} class="mt-2 flex min-h-11 items-center justify-center font-bold underline underline-offset-4">
+            Ver todos los resultados
+          </a>
+        </>
+      )}
+    </div>
+  )
+}

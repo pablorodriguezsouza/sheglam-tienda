@@ -123,7 +123,7 @@ type Solicitud = z.output<typeof CheckoutSolicitudSchema>;
 // ---------------------------------------------------------------------------
 const MENSAJE_RECARGAR = 'No pudimos leer tu pedido. Recargá la página y probá de nuevo.';
 export const MENSAJE_IDEMPOTENCIA =
-  'Ya recibimos un pedido desde esta compra con otros datos. Revisá tu email antes de volver a confirmar, o escribinos por WhatsApp 🤎';
+  'Ya recibimos un pedido desde esta compra con otros datos. Antes de volver a confirmar, escribinos por WhatsApp 🤎';
 
 const MENSAJES: Readonly<Record<string, string>> = {
   solicitud: MENSAJE_RECARGAR,

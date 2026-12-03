@@ -13,9 +13,11 @@ interface Props {
   cancelacion?: string | null;
   /** WhatsApp de la tienda ya resuelto (settings.whatsapp: whatsappTienda()). null = no se ofrece. */
   whatsapp?: string | null;
+  /** ¿Salen emails (hay RESEND_API_KEY)? Sin emails no se promete ninguno. */
+  conEmails?: boolean;
 }
 // El token NO va en el HTML: la subida del comprobante y la cancelación usan la cookie HttpOnly del pedido.
-const { pedido: p, cancelacion = null, whatsapp: numeroWhatsapp = null } = Astro.props;
+const { pedido: p, cancelacion = null, whatsapp: numeroWhatsapp = null, conEmails = false } = Astro.props;
 
 const pendiente = p.estado === 'pendiente_pago';
 const esTransferencia = p.metodoPago === 'transferencia';
@@ -169,7 +171,7 @@ const estados: Record<PedidoCliente['estado'], string> = {
     <section class="space-y-3 rounded-lg border-2 border-chocolate p-5" aria-labelledby="titulo-mercadopago" data-pendiente-mercadopago>
       <h2 id="titulo-mercadopago" class="text-2xl">Esperando el pago con Mercado Pago</h2>
       <p>
-        Todavía no recibimos la confirmación del pago de {formatearPrecio(p.total)}. Si ya pagaste, te avisamos por email apenas se acredite.
+        Todavía no recibimos la confirmación del pago de {formatearPrecio(p.total)}. Si ya pagaste, {conEmails ? 'te avisamos por email apenas se acredite' : 'en unos minutos lo vas a ver acá'}.
         {vence && <> Te guardamos los productos hasta el <strong>{vence}</strong>.</>}
       </p>
       <a href={rutaResultadoPago(numeroPedido)} class="btn btn-primario w-full">Ver el estado del pago</a>
@@ -236,8 +238,10 @@ const estados: Record<PedidoCliente['estado'], string> = {
   )}
 
   <p class="text-center text-sm text-gris">
-    Desde este dispositivo podés volver a ver tu pedido en esta misma página. Para verlo desde otro, abrí el link que te mandamos por email
-    o entrá a <a href="/seguimiento" class="underline underline-offset-2" data-link-seguimiento>Seguí tu pedido</a> con el número {p.numero} y tu email.
+    {!conEmails && <><strong class="text-chocolate">Anotá tu número de pedido: {p.numero}.</strong>{' '}</>}
+    Desde este dispositivo podés volver a ver tu pedido en esta misma página. Para verlo desde otro, {conEmails && 'abrí el link que te mandamos por email o '}entrá a{' '}
+    <a href="/seguimiento" class="underline underline-offset-2" data-link-seguimiento>Seguí tu pedido</a> con el número {p.numero} y tu email.
+    {!conEmails && ' Si lo perdés, escribinos por WhatsApp.'}
   </p>
 </div>
 

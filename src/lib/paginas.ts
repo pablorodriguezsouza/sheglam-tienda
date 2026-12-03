@@ -4,6 +4,7 @@
  * markdownAHtml (que escapa el HTML), así que un valor de settings no puede inyectar marcas.
  */
 import { ConfigEnviosSchema } from './checkout/contrato';
+import { cuandoEnEfectivo, enviosActivos } from './envios';
 import type { ConfigPublica } from './catalogo/tipos';
 import { formatearPorcentaje, formatearPrecio } from './formato/moneda';
 import { enLinea, generadorIds, markdownAHtml, TITULO_MD } from './markdown';
@@ -41,13 +42,25 @@ export function parsearPagina(raw: string): Pagina {
   };
 }
 
-/** Reemplaza {{clave}}. Una clave desconocida es un error (así un typo no llega a la página). */
+/**
+ * Reemplaza {{clave}}. Un bloque {{#clave}}…{{/clave}} queda solo si ese valor no está vacío (así un envío
+ * deshabilitado no deja ni su título). Una clave desconocida es un error (así un typo no llega a la página).
+ */
 export function interpolar(md: string, valores: Readonly<Record<string, string>>): string {
-  return md.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, clave: string) => {
+  const valorDe = (clave: string) => {
     const valor = valores[clave];
     if (valor === undefined) throw new Error(`Valor desconocido en la página: {{${clave}}}`);
     return valor;
-  });
+  };
+  let texto = md.replace(/\r\n?/g, '\n');
+  let anterior: string;
+  do {
+    anterior = texto;
+    texto = texto.replace(/\{\{#([a-z_]+)\}\}\n?([\s\S]*?)\{\{\/\1\}\}/g, (_m, clave: string, cuerpo: string) => (valorDe(clave) ? cuerpo : ''));
+  } while (texto !== anterior);
+  const sinCerrar = /\{\{[#/][^}]*\}\}/.exec(texto);
+  if (sinCerrar) throw new Error(`Bloque mal cerrado en la página: ${sinCerrar[0]}`);
+  return texto.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, clave: string) => valorDe(clave));
 }
 
 /** Texto de settings en una sola línea (sin saltos que armen bloques nuevos). */
@@ -100,25 +113,40 @@ export function valoresTienda(config: ConfigPublica): Record<string, string> {
 
   const agencias = interior?.agencias?.filter((a) => a.trim()) ?? [];
   const umbral = config.envio_gratis_umbral;
+  const activos = enviosActivos(config);
+  const cerca = [activos.retiro ? 'retiro en Salinas' : null, activos.montevideo ? 'entrega en Montevideo' : null].filter(Boolean).join(' o ');
+  const cuandoLlega = [
+    activos.despacho
+      ? 'Preparamos tu pedido cuando se confirma el pago y lo despachamos en 24 a 72 horas hábiles.'
+      : 'Preparamos tu pedido cuando se confirma el pago.',
+    activos.interior ? 'Una vez enviado por agencia, la demora depende de la agencia.' : null,
+    cerca ? `Para ${cerca}, coordinamos con vos por WhatsApp 🤎` : null,
+  ];
 
   return {
     envio_gratis:
-      umbral !== null
+      umbral !== null && activos.despacho
         ? `**Envío gratis** en compras desde **${formatearPrecio(umbral)}**.`
-        : 'Por ahora no tenemos envío gratis, pero el retiro en Salinas siempre es sin costo.',
+        : activos.retiro
+          ? 'El retiro en Salinas es siempre sin costo.'
+          : '',
+    hay_envios: activos.alguno ? 'si' : '',
+    sin_envios: activos.alguno ? '' : 'Escribinos por [WhatsApp](/contacto) y coordinamos juntas cómo recibís tu pedido 🤎',
+    cuando_llega: activos.alguno ? cuandoLlega.filter(Boolean).join(' ') : '',
+    efectivo_cuando: cuandoEnEfectivo(activos.efectivo),
     retiro_salinas: retiro?.habilitado
       ? `Pasás a buscar tu pedido sin costo por **${oCompletar(retiro.direccion, 'dirección de retiro en Salinas')}**. Horarios: ${oCompletar(retiro.horarios, 'horarios de retiro')}. Te avisamos por WhatsApp cuando esté pronto para retirar.`
-      : 'Por ahora no estamos haciendo retiros en Salinas.',
+      : '',
     entrega_montevideo: montevideo?.habilitado
       ? `Te lo llevamos a tu casa${linea(montevideo.dias) ? ` los **${linea(montevideo.dias).toLowerCase()}**` : ''}. Costo: ${typeof montevideo.precio === 'number' && montevideo.precio > 0 ? `**${formatearPrecio(montevideo.precio)}**` : '**sin costo**'}.`
-      : 'Por ahora no estamos haciendo entregas en Montevideo.',
+      : '',
     agencia_interior: interior?.habilitado
       ? `Despachamos por agencia${agencias.length > 0 ? ` (**${listaHumana(agencias)}**)` : ''}. ${
           interior.modo === 'precio_fijo' && typeof interior.precio === 'number'
             ? `El envío cuesta **${formatearPrecio(interior.precio)}**.`
             : 'El envío lo pagás al recibirlo en la agencia, según su tarifa.'
         } Cuando lo despachamos te pasamos el número de seguimiento.`
-      : 'Por ahora no estamos enviando al interior por agencia.',
+      : '',
     cuotas: config.cuotas_sin_interes_max > 1 ? `hasta **${String(config.cuotas_sin_interes_max)} cuotas sin interés**` : 'en un pago',
     descuento_transferencia: descTransferencia > 0 ? `**${pct(descTransferencia)} off**` : 'el precio de lista',
     descuento_efectivo: descEfectivo > 0 ? `**${pct(descEfectivo)} off**` : 'el precio de lista',

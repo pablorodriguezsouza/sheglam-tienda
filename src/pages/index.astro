@@ -28,8 +28,6 @@ import { numeroWhatsappTienda } from '../lib/whatsapp';
 import { site } from '../config/site';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import BannerContenido from '../components/layout/BannerContenido.astro';
-import FormularioNewsletter from '../components/clientas/FormularioNewsletter.astro';
-import { siteKeyTurnstile } from '../lib/clientas/servidor';
 import { fuenteImagen } from '../lib/catalogo/imagenes';
 import { jsonLdOrganizacion, jsonLdSitioWeb, serializarJsonLd } from '../lib/seo/jsonld';
 import { urlAbsoluta } from '../lib/seo/urls';
@@ -264,17 +262,6 @@ const sitioWeb = jsonLdSitioWeb({ nombre: site.nombre, url: inicio, idioma: site
       </Carrusel>
     </section>
   )}
-
-  <!-- Newsletter -->
-  <section class="bg-cream py-12" aria-labelledby="titulo-newsletter-inicio">
-    <div class="contenedor grid gap-6 md:grid-cols-2 md:items-center">
-      <div class="space-y-2">
-        <h2 id="titulo-newsletter-inicio" class="text-3xl">Enterate primero de los drops y promos 🤎</h2>
-        <p>Te escribimos cuando hay lanzamientos, reposiciones y promos. Te das de baja cuando quieras.</p>
-      </div>
-      <FormularioNewsletter origen="inicio" siteKey={siteKeyTurnstile()} tituloId="titulo-newsletter-inicio" />
-    </div>
-  </section>
 
   <!-- Instagram -->
   {catalogo.instagram.length > 0 && (

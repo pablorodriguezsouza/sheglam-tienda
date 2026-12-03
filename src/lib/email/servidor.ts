@@ -9,3 +9,11 @@ import { crearEnviadorResend, type EnviadorEmail } from './resend';
 export function enviadorEmailServidor(): EnviadorEmail | null {
   return crearEnviadorResend(RESEND_API_KEY, { apiUrl: import.meta.env.PROD ? undefined : RESEND_API_URL });
 }
+
+/**
+ * Sin RESEND_API_KEY no sale ningún email: la tienda esconde la newsletter y "Avisame cuando vuelva", sus
+ * endpoints no dan altas y ningún texto promete un email. Todo vuelve solo al cargar la variable.
+ */
+export function emailsConfigurados(): boolean {
+  return enviadorEmailServidor() !== null;
+}

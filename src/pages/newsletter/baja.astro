@@ -11,6 +11,7 @@ import { mensajeMuchosIntentos } from '../../lib/checkout/limites';
 import { esBajaUnClic, linkBajaValido, procesarBajaNewsletter, type ResultadoEnlace } from '../../lib/clientas/newsletter';
 import { crearDepsClientas, secretoLinks } from '../../lib/clientas/servidor';
 import { leerFormulario, verificarSolicitud } from '../../lib/pedidos/http';
+import { emailsConfigurados } from '../../lib/email/servidor';
 
 export const prerender = false;
 
@@ -42,10 +43,13 @@ if (Astro.request.method === 'POST') {
   vista = !secreto ? { resultado: 'error' } : (await linkBajaValido(link, 'baja-newsletter', { secreto })) ? { resultado: 'boton' } : { resultado: 'invalido' };
 }
 
+// Con la suscripción escondida (sin emails) no se invita a volver.
+const abierta = emailsConfigurados();
+const despedida = abierta ? 'No te vamos a escribir más. Si cambiás de idea, te podés volver a suscribir cuando quieras 🤎' : 'No te vamos a escribir más 🤎';
 const pantallas = {
   boton: { titulo: 'Darte de baja', mensaje: '¿Querés dejar de recibir los emails de SHE GLAM? Tocá el botón y listo.', tipo: 'info' as const },
-  baja: { titulo: 'Listo, te diste de baja', mensaje: 'No te vamos a escribir más. Si cambiás de idea, te podés volver a suscribir cuando quieras 🤎', tipo: 'exito' as const },
-  ya_baja: { titulo: 'Ya estabas dada de baja', mensaje: 'No te vamos a escribir más. Si cambiás de idea, te podés volver a suscribir cuando quieras 🤎', tipo: 'exito' as const },
+  baja: { titulo: 'Listo, te diste de baja', mensaje: despedida, tipo: 'exito' as const },
+  ya_baja: { titulo: 'Ya estabas dada de baja', mensaje: despedida, tipo: 'exito' as const },
   invalido: { titulo: 'El link no es válido', mensaje: 'Puede que esté incompleto. Copiá el link entero del email o escribinos y te damos de baja nosotras.', tipo: 'error' as const },
   limite: { titulo: 'Probá en un rato', mensaje: mensajeMuchosIntentos(vista.resultado === 'limite' ? vista.reintentarEnSegundos : 60), tipo: 'error' as const },
   error: { titulo: 'No pudimos hacerlo ahora', mensaje: 'Probá de nuevo en un rato o escribinos por WhatsApp y te damos de baja 🤎', tipo: 'error' as const },
@@ -60,6 +64,6 @@ if (clave === 'limite') Astro.response.status = 429;
     mensaje={p.mensaje}
     tipo={p.tipo}
     boton={clave === 'boton' ? 'Darme de baja' : undefined}
-    link={clave === 'baja' || clave === 'ya_baja' ? { texto: 'Volver a suscribirme', href: '/newsletter' } : { texto: 'Ir a la tienda', href: '/' }}
+    link={abierta && (clave === 'baja' || clave === 'ya_baja') ? { texto: 'Volver a suscribirme', href: '/newsletter' } : { texto: 'Ir a la tienda', href: '/' }}
   />
 </Tienda>

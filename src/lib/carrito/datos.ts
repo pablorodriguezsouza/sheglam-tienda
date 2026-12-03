@@ -2,6 +2,7 @@
  * Datos para MOSTRAR el carrito (vista previa). Salen del catálogo cacheado.
  * El servidor recalcula todo desde la base al confirmar el pedido.
  */
+import { enviosActivos } from '../envios';
 import type { Catalogo } from '../catalogo/tipos';
 import { imagenesDeColor, rutaDeCategoria } from '../catalogo/consultas';
 import { fuenteImagen, type FuenteImagen } from '../catalogo/imagenes';
@@ -70,7 +71,8 @@ export function datosCarrito(catalogo: Catalogo, varianteIds: readonly string[],
     lineas,
     promos: catalogo.promociones,
     config: configPrecios(catalogo),
-    envioGratisUmbral: catalogo.config.envio_gratis_umbral,
+    // Sin Montevideo ni agencia habilitados no se habla de "envío gratis" (no hay envío que cobrar).
+    envioGratisUmbral: enviosActivos(catalogo.config).despacho ? catalogo.config.envio_gratis_umbral : null,
   };
 }
 

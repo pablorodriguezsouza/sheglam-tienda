@@ -11,6 +11,7 @@ import { mensajeMuchosIntentos } from '../../lib/checkout/limites';
 import { esBajaUnClic, linkBajaValido, procesarBajaAvisos, type ResultadoEnlace } from '../../lib/clientas/newsletter';
 import { crearDepsClientas, secretoLinks } from '../../lib/clientas/servidor';
 import { leerFormulario, verificarSolicitud } from '../../lib/pedidos/http';
+import { emailsConfigurados } from '../../lib/email/servidor';
 
 export const prerender = false;
 
@@ -44,7 +45,7 @@ if (Astro.request.method === 'POST') {
 
 const pantallas = {
   boton: { titulo: 'Avisos de stock', mensaje: '¿No querés que te avisemos más cuando vuelve un talle? Tocá el botón y cancelamos los avisos pendientes de tu email.', tipo: 'info' as const },
-  baja: { titulo: 'Listo, no te avisamos más', mensaje: 'Cancelamos los avisos de stock pendientes de tu email. Si querés otro, lo pedís desde el producto 🤎', tipo: 'exito' as const },
+  baja: { titulo: 'Listo, no te avisamos más', mensaje: `Cancelamos los avisos de stock pendientes de tu email.${emailsConfigurados() ? ' Si querés otro, lo pedís desde el producto' : ''} 🤎`, tipo: 'exito' as const },
   invalido: { titulo: 'El link no es válido', mensaje: 'Puede que esté incompleto. Copiá el link entero del email o escribinos por WhatsApp.', tipo: 'error' as const },
   limite: { titulo: 'Probá en un rato', mensaje: mensajeMuchosIntentos(vista.resultado === 'limite' ? vista.reintentarEnSegundos : 60), tipo: 'error' as const },
   error: { titulo: 'No pudimos hacerlo ahora', mensaje: 'Probá de nuevo en un rato o escribinos por WhatsApp 🤎', tipo: 'error' as const },

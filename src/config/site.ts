@@ -5,14 +5,12 @@
  */
 export const site = {
   nombre: 'SHE GLAM',
-  descripcion: 'Tu ropa deportiva favorita ⭐ Conjuntos, tops, calzas, shorts y chaquetas. Envíos a todo Uruguay.',
+  descripcion: 'Tu ropa deportiva favorita ⭐ Conjuntos, tops, calzas, shorts y chaquetas.',
   locale: 'es-UY',
   instagram: 'https://www.instagram.com/sheglam.uy/',
   // Solo RESPALDO DE DESARROLLO: el WhatsApp de la tienda es settings.whatsapp (panel → Configuración;
   // src/lib/whatsapp.ts). En producción este número no se usa nunca.
   whatsapp: '59800000000',
-  // TODO(marca): horario de atención.
-  horarioAtencion: 'Lunes a viernes de 10 a 19 h',
 } as const;
 
 export interface ItemMenu {
@@ -40,12 +38,11 @@ export const menuPrincipal: readonly ItemMenu[] = [
   { nombre: 'Promo 💘', href: '/promo' },
 ];
 
-/** Barra de anuncios por defecto (en la fase 6 sale de `announcements`). */
-export const anunciosPorDefecto: readonly { texto: string; href?: string }[] = [
-  { texto: 'Envíos a todo el país 🚚', href: '/envios' },
-  { texto: '10% off pagando con transferencia o efectivo 🤎' },
-  { texto: 'Retiros en Salinas · Entregas en Montevideo' },
-];
+/**
+ * Anuncio de respaldo si no se puede leer el catálogo (no promete nada). Con catálogo y sin anuncios cargados
+ * salen de la configuración (anunciosRespaldo, src/lib/envios.ts).
+ */
+export const anunciosPorDefecto: readonly { texto: string; href?: string }[] = [{ texto: 'Tu ropa deportiva favorita ⭐' }];
 
 export const enlacesFooter = {
   ayuda: [

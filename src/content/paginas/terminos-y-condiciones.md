@@ -21,15 +21,15 @@ Los precios están expresados en **pesos uruguayos** e incluyen impuestos. Vale 
 
 - **Mercado Pago** (tarjeta de crédito o débito), {{cuotas}}. El pago lo procesa Mercado Pago: la tienda no ve ni guarda los datos de tu tarjeta.
 - **Transferencia bancaria**, con {{descuento_transferencia}}.
-- **Efectivo**, con {{descuento_efectivo}}, solo con los envíos que lo permiten.
-
+{{#efectivo_cuando}}- **Efectivo**, con {{descuento_efectivo}}, {{efectivo_cuando}}, solo con las formas de entrega que lo permiten.
+{{/efectivo_cuando}}
 ## Reserva de las prendas y confirmación del pedido
 
-Al hacer el pedido reservamos las prendas mientras se acredita el pago: {{reserva_mercadopago}} con Mercado Pago; {{reserva_transferencia}} para enviar el comprobante de transferencia (que pasan a {{reserva_comprobante}} una vez enviado), y {{reserva_efectivo}} con efectivo. Si el plazo vence sin el pago, el pedido se cancela automáticamente y las prendas se liberan. El pedido queda confirmado cuando verificamos el pago.
+Al hacer el pedido reservamos las prendas mientras se acredita el pago: {{reserva_mercadopago}} con Mercado Pago; {{reserva_transferencia}} para enviar el comprobante de transferencia (que pasan a {{reserva_comprobante}} una vez enviado){{#efectivo_cuando}}, y {{reserva_efectivo}} con efectivo{{/efectivo_cuando}}. Si el plazo vence sin el pago, el pedido se cancela automáticamente y las prendas se liberan. El pedido queda confirmado cuando verificamos el pago.
 
 ## Envíos
 
-Las opciones, costos y plazos están en [Envíos y entregas](/envios). {{envio_gratis}}
+Las opciones, costos y plazos están en [Envíos y entregas](/envios). {{envio_gratis}} {{sin_envios}}
 
 ## Cambios y devoluciones
 

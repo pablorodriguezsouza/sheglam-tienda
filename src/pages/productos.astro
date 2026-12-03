@@ -4,6 +4,7 @@ import Tienda from '../layouts/Tienda.astro';
 import Listado from '../components/listado/Listado.astro';
 import Migas from '../components/ui/Migas.astro';
 import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { enviosActivos, fraseTodoUruguay } from '../lib/envios';
 import { accesosVerTodo, filtrosDesdeUrl, hayFiltrosActivos } from '../lib/catalogo/consultas';
 
 const catalogo = await obtenerCatalogo();
@@ -11,7 +12,7 @@ const filtros = filtrosDesdeUrl(Astro.url.searchParams);
 ---
 <Tienda
   titulo="Todos los productos"
-  descripcion="Toda la ropa deportiva de SHE GLAM en un solo lugar: conjuntos, tops, calzas, shorts y más. Envíos a todo Uruguay."
+  descripcion={`Toda la ropa deportiva de SHE GLAM en un solo lugar: conjuntos, tops, calzas, shorts y más.${fraseTodoUruguay(enviosActivos(catalogo.config))}`}
   noIndexar={hayFiltrosActivos(filtros)}
   pagina={filtros.pagina}
 >

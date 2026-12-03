@@ -35,7 +35,58 @@
 @keyframes entrar-derecha { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @keyframes entrar-abajo { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
+@keyframes bajar-panel { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes subir-panel { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes desaparecer { from { opacity: 1; } to { opacity: 0; } }
+
 @layer components {
+  /*
+   * Panel de búsqueda: el <dialog> ocupa lo que queda debajo del menú (--buscador-arriba, lo mide panel.ts) y el
+   * panel baja desde ahí. El fondo oscuro va en ::before para poder aparecer sin arrastrar al panel.
+   */
+  .buscador {
+    position: fixed;
+    inset: var(--buscador-arriba, 0px) 0 0 0;
+    width: 100%;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    background: transparent;
+    color: var(--color-chocolate);
+  }
+  .buscador::backdrop { background: transparent; }
+  .buscador::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgb(40 22 14 / 0.45);
+  }
+  .buscador[open]::before { animation: aparecer var(--duracion-lenta) ease-out; }
+  .buscador-panel {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-blanco);
+    border-radius: 0 0 22px 22px;
+    box-shadow: 0 14px 30px rgb(0 0 0 / 0.18);
+  }
+  @media (min-width: 768px) {
+    .buscador-panel { width: min(42rem, calc(100% - 2rem)); margin-inline: auto; }
+  }
+  .buscador[open] .buscador-panel { animation: bajar-panel var(--duracion-lenta) ease-out; }
+  .buscador[data-cerrando]::before { animation: desaparecer 180ms ease-in forwards; }
+  .buscador[data-cerrando] .buscador-panel { animation: subir-panel 180ms ease-in forwards; }
+  /* Una sola cruz a la vista (la de cerrar): sin la de borrar que dibuja el navegador. */
+  .buscador input::-webkit-search-cancel-button { -webkit-appearance: none; }
+  /* La página de atrás no se mueve (y en la compu no salta al sacar la barra de scroll). */
+  html:has(.buscador[open]) { overflow: hidden; scrollbar-gutter: stable; }
   /* Temas de temporada: sobre sus fondos, el contorno del foco usa un color que contrasta (--tema-foco). */
   [data-zona-tema] :focus-visible { outline-color: var(--tema-foco, currentColor); }
   /* Aviso de privacidad ya respondido: lo marca el script en línea del <head> antes de pintar. */

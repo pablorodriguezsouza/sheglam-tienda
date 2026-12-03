@@ -86,7 +86,7 @@ export function resolverEnvio(
     return { ok: false, error: 'envio', motivo: 'Este método de envío no está disponible por ahora. Elegí otro 🤎' };
   }
   if (metodoPago === 'efectivo' && !config.efectivoMetodosEnvio.includes(envio.metodo)) {
-    const opciones = config.efectivoMetodosEnvio.map((m) => NOMBRE_ENVIO[m]);
+    const opciones = config.efectivoMetodosEnvio.filter((m) => config.envios[m]?.habilitado !== false).map((m) => NOMBRE_ENVIO[m]);
     return {
       ok: false,
       error: 'envio',
@@ -111,7 +111,7 @@ export function resolverEnvio(
         return {
           ok: false,
           error: 'envio',
-          motivo: 'La entrega a domicilio es solo en Montevideo. Para el resto del país elegí envío por agencia.',
+          motivo: `La entrega a domicilio es solo en Montevideo.${config.envios.agencia_interior?.habilitado ? ' Para el resto del país elegí envío por agencia.' : ''}`,
         };
       }
       return {

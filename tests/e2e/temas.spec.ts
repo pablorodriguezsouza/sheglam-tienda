@@ -235,6 +235,16 @@ for (const clave of CLAVES_TEMA) {
         expect(caja.x + caja.width, `${parte} a ${String(ancho)}`).toBeLessThanOrEqual(ancho);
       }
       await sinViolacionesSerias(page, `${clave} a ${String(ancho)}`);
+      // El panel de búsqueda baja debajo del menú del tema, sin desbordar.
+      await page.locator('[data-header] [data-abrir-buscador][aria-haspopup]').click();
+      const buscador = page.getByRole('dialog', { name: 'Buscar en la tienda' });
+      await buscador.getByRole('searchbox').fill('calza');
+      await expect(buscador.locator('[data-sugerencia]').first()).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+      await sinScrollHorizontal(page, `${clave} con el buscador a ${String(ancho)}`);
+      await sinViolacionesSerias(page, `${clave} con el buscador a ${String(ancho)}`);
+      await page.keyboard.press('Escape');
+      await expect(buscador).toBeHidden();
     }
     // Una frase larga sin espacios tampoco desborda.
     await sqlLocal(`update public.temas set textos = '{"titulo": "${'M'.repeat(60)}", "anuncio": "${'W'.repeat(90)}"}' where clave = '${clave}'`);

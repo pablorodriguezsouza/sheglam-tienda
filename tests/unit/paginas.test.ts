@@ -9,7 +9,7 @@ import { enlacesFooter } from '../../src/config/site';
 
 const CONFIG: ConfigPublica = CatalogoSchema.parse(demo).config;
 const DIR = join(__dirname, '../../src/content/paginas');
-const EXTRAS = { email: 'hola@ejemplo.uy', instagram: '[@sheglam.uy](https://www.instagram.com/sheglam.uy/)', horario: 'Lunes' };
+const EXTRAS = { email: 'hola@ejemplo.uy', instagram: '[@sheglam.uy](https://www.instagram.com/sheglam.uy/)' };
 
 describe('parsearPagina', () => {
   it('lee frontmatter y cuerpo', () => {
@@ -54,9 +54,9 @@ describe('valoresTienda', () => {
     });
     expect(v['retiro_salinas']).toContain('[COMPLETAR: dirección de retiro en Salinas]');
     expect(v['retiro_salinas']).toContain('[COMPLETAR: horarios de retiro]');
-    expect(v['entrega_montevideo']).toMatch(/no estamos haciendo entregas/);
-    expect(v['agencia_interior']).toMatch(/no estamos enviando/);
-    expect(v['envio_gratis']).toMatch(/no tenemos envío gratis/);
+    expect(v['entrega_montevideo']).toBe('');
+    expect(v['agencia_interior']).toBe('');
+    expect(v['envio_gratis']).toBe('El retiro en Salinas es siempre sin costo.');
   });
 
   it('precio fijo de agencia, sin descuentos y config de envíos inválida', () => {
@@ -65,7 +65,7 @@ describe('valoresTienda', () => {
     );
     const sinDescuento = valoresTienda({ ...CONFIG, descuento_transferencia_pct_override: 0, descuento_efectivo_pct: 0 });
     expect(sinDescuento['descuento_transferencia']).toBe('el precio de lista');
-    expect(valoresTienda({ ...CONFIG, envios: { retiro_salinas: 'roto' } })['retiro_salinas']).toMatch(/no estamos haciendo retiros/);
+    expect(valoresTienda({ ...CONFIG, envios: { retiro_salinas: 'roto' } })['retiro_salinas']).toBe('');
     expect(valoresTienda({ ...CONFIG, cuotas_sin_interes_max: 1, horas_reserva_efectivo: 1 })['cuotas']).toBe('en un pago');
   });
 });
@@ -123,3 +123,17 @@ describe('páginas de src/content/paginas', () => {
     expect(faqAHtml(interpolar(faq.cuerpo, { ...valoresTienda(CONFIG), ...EXTRAS }))).toContain('id="como-sigo-mi-pedido"');
   });
 });
+
+describe('textos que pidió la dueña', () => {
+  const textos = import.meta.glob<string>('../../src/content/paginas/*.md', { query: '?raw', import: 'default', eager: true });
+  const de = (slug: string) => Object.entries(textos).find(([ruta]) => ruta.endsWith(`/${slug}.md`))![1];
+
+  it('sin horario de atención ni promesas de que el número de pedido llega por email', () => {
+    for (const texto of Object.values(textos)) {
+      expect(texto).not.toMatch(/horario de atención|10 a 19/i);
+      expect(texto).not.toMatch(/email que te llega|email de tu compra/i);
+    }
+    for (const slug of ['contacto', 'preguntas-frecuentes']) expect(de(slug)).toMatch(/página de confirmación del pedido/);
+  });
+});
+

@@ -106,6 +106,62 @@ test('comisiones nuevas → recalcular precios de lista (vista previa y confirma
   expect((await sqlLocal<{ p: number }>(`select precio_lista as p from public.products where slug = 'top-cruzado'`))[0]!.p).toBe(top.precio_lista);
 });
 
+// Acá porque deja un producto sin stock para toda la tienda (corre sola).
+test('con la prenda agotada, la ayuda de talle de la ficha pasa a ser una consulta', async ({ page }) => {
+  const producto = (await catalogoLocal()).productos.find((p) => p.slug === 'campera-polar')!;
+  const antes = await sqlLocal<{ id: string; stock: number }>(`select id, stock from public.product_variants where product_id = '${producto.id}'`);
+  try {
+    await sqlLocal(`update public.product_variants set stock = stock_reservado where product_id = '${producto.id}'`);
+    await page.goto(`/producto/${producto.slug}`);
+    const ayuda = page.locator('[data-ayuda-talle]');
+    await expect(ayuda).toContainText('¿Querés consultar por esta prenda?');
+    const href = await ayuda.locator('[data-whatsapp-producto]').getAttribute('href');
+    expect(new URL(href!).searchParams.get('text')).toContain(`Quería consultar por ${producto.nombre}`);
+  } finally {
+    for (const v of antes) await sqlLocal(`update public.product_variants set stock = ${String(v.stock)} where id = '${v.id}'`);
+  }
+});
+
+// Deshabilitar envíos cambia toda la tienda (corre sola). Lo deshabilitado no se muestra ni se niega.
+test('envíos deshabilitados: no aparecen en Envíos, preguntas, contacto, pie, ficha ni checkout; sin ninguno, WhatsApp', async ({ page }) => {
+  const [antes] = await sqlLocal<{ envios: unknown }>(`select envios from public.settings`);
+  const habilitar = (retiro: boolean, montevideo: boolean, interior: boolean) =>
+    sqlLocal(`update public.settings set envios = jsonb_set(jsonb_set(jsonb_set(envios,
+      '{retiro_salinas,habilitado}', '${String(retiro)}'), '{entrega_montevideo,habilitado}', '${String(montevideo)}'), '{agencia_interior,habilitado}', '${String(interior)}')`);
+  const { variante } = varianteConStock(await catalogoLocal(), 'calza-scrunch', 1);
+  await page.addInitScript((id) => localStorage.setItem('sg-carrito-v1', JSON.stringify([{ varianteId: id, cantidad: 1 }])), variante.id);
+  const main = page.locator('main');
+  try {
+    await habilitar(false, true, false);
+    await page.goto('/envios');
+    await expect(main.getByRole('heading', { name: 'Entregas en Montevideo' })).toBeVisible();
+    await expect(main.getByRole('heading', { level: 2 }).filter({ hasText: /Salinas|interior/i })).toHaveCount(0);
+    await expect(main).not.toContainText(/no estamos|Salinas|agencia/i);
+    await expect(page.locator('[data-footer-envios]')).toHaveText('¡Tu ropa deportiva favorita! ⭐ Entregas en Montevideo.');
+    await page.goto('/preguntas-frecuentes');
+    await expect(main).not.toContainText(/retirar en Salinas|por agencia/i);
+    await page.goto('/contacto');
+    await expect(main).not.toContainText('Retiros en Salinas');
+    await page.goto('/producto/calza-scrunch');
+    await expect(main.locator('details').filter({ hasText: 'Envío gratis' })).not.toContainText(/Salinas|agencia/);
+    await page.goto('/checkout');
+    await expect(page.locator('input[name="metodoEnvio"]')).toHaveCount(1);
+    await expect(main).toContainText('Contra entrega');
+    await expect(main).not.toContainText(/Salinas|agencia/i);
+
+    await habilitar(false, false, false);
+    await page.goto('/envios');
+    await expect(main).toContainText('coordinamos juntas');
+    await expect(main.getByRole('heading', { level: 2 })).toHaveCount(1); // solo las reservas
+    await expect(page.locator('footer')).not.toContainText(/Salinas|Montevideo|todo el país|Contra entrega/);
+    await page.goto('/checkout');
+    await expect(page.locator('[data-sin-envios]')).toContainText('coordinamos juntas');
+    await expect(page.locator('input[name="metodoPago"][value="efectivo"]')).toHaveCount(0);
+  } finally {
+    await sqlLocal(`update public.settings set envios = '${JSON.stringify(antes!.envios).replace(/'/g, "''")}'::jsonb`);
+  }
+});
+
 test('axe: sin violaciones serias en Configuración', async ({ page }) => {
   await entrar(page, '/admin/configuracion');
   await expect(page.locator('[data-configuracion]')).toBeVisible();

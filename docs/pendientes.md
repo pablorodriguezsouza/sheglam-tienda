@@ -138,7 +138,7 @@ Los textos están en `src/content/paginas/*.md` (README → Textos de la tienda)
 
 ### Datos de la marca a completar
 - Razón social o nombre de la titular, **RUT** y domicilio legal (Términos y Privacidad).
-- Email de atención real (`site.email` en `src/config/site.ts`, hoy `hola@sheglam.uy` de ejemplo) y horario de atención (`site.horarioAtencion`).
+- Email de atención real (`site.email` en `src/config/site.ts`, hoy `hola@sheglam.uy` de ejemplo). El horario de atención se sacó del sitio a pedido de la dueña (2026-12-02).
 - Dirección y horarios de retiro en Salinas: se cargan en el panel → Configuración (`settings.envios.retiro_salinas`); mientras digan "A confirmar" la página muestra `[COMPLETAR]`.
 - Cambios: plazo para pedir un cambio, saldo a favor o devolución sin stock, quién paga el envío del cambio y prendas sin cambio por higiene (verificar que no limiten el arrepentimiento).
 - Envíos: plazo habitual de preparación y despacho.
@@ -274,7 +274,7 @@ Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el a
 - Hecho: aplicación en la cuenta de la dueña, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el Worker; 12 cuotas sin interés activas en Checkout (5,99 % + 2,49 % + IVA, igual que Configuración). Webhook verificado con "Simular notificación" y con una compra real de $ 50 (SG-000001): `processed/accredited`, pedido `pagado` por el webhook.
 - Falta: devolver la compra de prueba desde Mercado Pago (verificar si reintegra la comisión), cancelar SG-000001 y archivar el producto de prueba.
 - ~~**Reconciliación poco confiable:** GitHub corre `reconciliar-mp.yml` (cron cada 15 min) cada varias horas; un pedido de Mercado Pago sin pagar retiene stock mucho más que `horas_reserva_mercadopago`. Lo mismo `avisos-stock.yml`. Pasar el disparo a pg_cron + pg_net (o un Cron Trigger de Cloudflare) y dejar GitHub de respaldo.~~ Hecho en el código: Cron Triggers de Cloudflare en el mismo Worker (README → Publicar → Tareas programadas) y GitHub de respaldo. **Falta publicar** (`npm run publicar`) y mirar en el dashboard que las dos tareas corran con status 200 (los triggers pueden tardar 15 min en aplicarse).
-- **Antes de cargar `RESEND_API_KEY`:** el plan free permite 50 subrequests por invocación y el envío de avisos de stock reclama hasta 50 por corrida (`MAX_AVISOS_STOCK_POR_CORRIDA`) más las consultas a la base: con una tanda grande, los últimos no saldrían ni volverían a la cola. Bajar el tope a ~20. (Pasa igual si lo llama GitHub.) La reconciliación (hasta 25 pedidos) también puede pasarse con muchos vencidos juntos: lo que no entra se reintenta en la corrida siguiente, salvo el email "Recibimos tu pago" de un pedido ya confirmado.
+- **Antes de cargar `RESEND_API_KEY`** (reaparecen solos la newsletter y los avisos)**:** el plan free permite 50 subrequests por invocación y el envío de avisos de stock reclama hasta 50 por corrida (`MAX_AVISOS_STOCK_POR_CORRIDA`) más las consultas a la base: con una tanda grande, los últimos no saldrían ni volverían a la cola. Bajar el tope a ~20. (Pasa igual si lo llama GitHub.) La reconciliación (hasta 25 pedidos) también puede pasarse con muchos vencidos juntos: lo que no entra se reintenta en la corrida siguiente, salvo el email "Recibimos tu pago" de un pedido ya confirmado.
 
 ## Feedback de la dueña (2026-12-02) — primera tanda, publicada
 
@@ -305,3 +305,33 @@ Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el a
 
 - **Decisión de la dueña (2026-12-02): sin aviso de arrepentimiento. Legalmente se exige informarlo (art. 16 Ley 17.250; si no, la clienta puede ejercerlo en cualquier momento) y la Ley 20.531 pide "Botón de arrepentimiento" y 10 días desde el 1/1/2027.**
 - Se sacó de la ficha de producto, las preguntas frecuentes, Cambios y devoluciones (la sección entera) y Términos. No se agregó ningún texto que niegue el derecho. Los puntos de arrepentimiento de *Fase 6a — Revisar con un profesional* quedan sin texto publicado: repasarlos con el profesional.
+
+## Buscador desde el menú y ayuda de talle en la ficha (2026-12-02)
+
+### Falta publicar
+- `npm run publicar` (sin migraciones). Después, en el celular de ella: tocar la lupa, escribir, Enter; y mirar la ayuda de talle en una ficha (en iPhone, que el teclado aparezca solo al tocar la lupa).
+
+### Decisiones (para revisar si hiciera falta)
+- **Buscador "A. Baja desde arriba"** (aprobado por ella): resultados desde 2 letras, hasta 5; muestra el precio de lista (y el tachado o "Agotado"), no el de transferencia, como la maqueta.
+- **Un solo link de WhatsApp en la ficha**: el botón "Consultar por WhatsApp" de abajo se integró en la ayuda "¿No sabés qué talle sos?", debajo de los talles. Para otras consultas queda el botón flotante.
+- Con la prenda **agotada entera** la ayuda dice "¿Querés consultar por esta prenda?".
+
+### Para revisar (baja)
+- En iPhone el teclado puede tapar los últimos resultados (el panel se puede deslizar). Probar en un equipo real.
+- El manual del panel no cambia; si se rehacen capturas de la tienda, la ficha cambió.
+
+## Horario de atención y textos sobre emails (2026-12-02)
+
+- A pedido de la dueña se sacó el horario de atención de todo el sitio (no se puso otro).
+- Hoy en producción no salen emails (sin `RESEND_API_KEY`). El número de pedido se explica como "aparece en la página de confirmación, anotalo" (seguimiento, preguntas frecuentes, contacto). En la página del pedido, `/pago/resultado` y el checkout las promesas de email se muestran solo si hay `RESEND_API_KEY`.
+- A pedido suyo, sin `RESEND_API_KEY` se esconden la newsletter y "Avisame cuando vuelva" (sus endpoints no dan altas); vuelven solos al cargarla. La sección de newsletter del cuerpo del inicio se sacó: queda la del pie. Privacidad sigue describiendo los emails.
+- Los anuncios o banners cargados en *Contenido* que hablen de la newsletter o de avisos hay que editarlos a mano.
+- Cuando se cargue Resend, volver a mirar las preguntas frecuentes, contacto y seguimiento (pueden volver a mencionar el email).
+
+## Envíos deshabilitados (2026-12-02)
+
+- Lo que se destilda en Configuración deja de aparecer (sin "por ahora no hacemos…"): Envíos, preguntas frecuentes, contacto, términos, cambios, pie, ficha, checkout, carrito, descripciones y anuncios de respaldo. Sin ningún método, se invita a coordinar por WhatsApp. El efectivo se ofrece según `efectivo_metodos_envio` y los envíos habilitados.
+- Los anuncios de respaldo ya no tienen el "10% off" escrito a mano (cierra el punto de *Temas de temporada → Para revisar*).
+- **Para revisar con ella:** los anuncios cargados en *Contenido* (p. ej. "Envíos a todo el país", "Retiros en Salinas · Entregas en Montevideo"), banners y descripciones de categorías son datos: hay que editarlos a mano si deshabilita un envío.
+- Quedan fijos: Privacidad (describe qué datos se tratan, nombra agencias) y la imagen para compartir `public/og-default.jpg` ("Envíos a todo Uruguay").
+

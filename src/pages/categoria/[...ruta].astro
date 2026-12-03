@@ -3,6 +3,7 @@ import Tienda from '../../layouts/Tienda.astro';
 import Listado from '../../components/listado/Listado.astro';
 import Migas from '../../components/ui/Migas.astro';
 import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { enviosActivos, fraseTodoUruguay } from '../../lib/envios';
 import {
   categoriaPorRuta,
   hijasDe,
@@ -35,7 +36,7 @@ const conFiltros = hayFiltrosActivos(filtros);
 ---
 <Tienda
   titulo={titulo}
-  descripcion={categoria.descripcion ?? `${titulo} de SHE GLAM: ropa deportiva para mujeres. Envíos a todo Uruguay, cuotas sin interés y descuento por transferencia.`}
+  descripcion={categoria.descripcion ?? `${titulo} de SHE GLAM: ropa deportiva para mujeres, con cuotas sin interés y descuento por transferencia.${fraseTodoUruguay(enviosActivos(catalogo.config))}`}
   noIndexar={conFiltros}
   pagina={filtros.pagina}
 >

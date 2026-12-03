@@ -4,7 +4,7 @@
  * 18.331) con link a Privacidad. Con JavaScript se manda por fetch (JSON) y el resultado aparece acá mismo;
  * sin JavaScript es un <form> común que vuelve a /newsletter con el resultado. Turnstile (si el servidor pasa
  * la site key) se carga recién al empezar a usar el formulario. Puede haber varios en la misma página (footer
- * e inicio): los ids llevan el origen.
+ * y /newsletter): los ids llevan el origen. Solo se muestra con emails configurados.
  */
 import { TEXTO_CONSENTIMIENTO_NEWSLETTER } from '../../lib/clientas/comun';
 import type { OrigenNewsletter } from '../../lib/clientas/repositorio';

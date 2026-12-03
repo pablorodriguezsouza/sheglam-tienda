@@ -13,7 +13,8 @@
  * vacía /pago/resultado cuando el pago está aprobado.
  */
 import { cloneElement, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
-import { costoEnvio } from '../../lib/pedidos/envio';
+import { cuandoEnEfectivo, enviosActivos, mayuscula, MENSAJE_COORDINAR_ENTREGA } from '../../lib/envios';
+import { costoEnvio, NOMBRE_ENVIO } from '../../lib/pedidos/envio';
 import { descuentoEfectivoPct, descuentoTransferenciaPct } from '../../lib/precios/calcularPrecios';
 import { formatearPrecio, formatearPorcentaje } from '../../lib/formato/moneda';
 import { DEPARTAMENTOS, normalizarTelefonoUY, validarCedula } from '../../lib/validacion/uruguay';
@@ -44,6 +45,8 @@ interface Props {
   turnstileSiteKey?: string | null;
   /** WhatsApp de la tienda (E.164 sin "+"), para los avisos que piden escribirnos. */
   whatsapp?: string | null;
+  /** ¿Salen emails (hay RESEND_API_KEY)? Sin emails no se promete la confirmación. */
+  conEmails?: boolean;
   /** Plazos de reserva en horas (settings, vía la config pública), para explicarlos antes de confirmar. */
   plazos?: { transferencia: number; conComprobante: number; efectivo: number; mercadoPago: number } | null;
 }
@@ -118,7 +121,7 @@ const CAMPO_SERVIDOR: Record<string, keyof Formulario> = {
 /** Campos de error del servidor que no corresponden a un input (van en el aviso general). */
 const CAMPOS_AVISO = ['solicitud', 'items', 'turnstile', 'cupon', 'totalEsperado', 'claveIdempotencia'];
 
-export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisponible, turnstileSiteKey = null, whatsapp = null, plazos = null }: Props) {
+export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisponible, turnstileSiteKey = null, whatsapp = null, conEmails = false, plazos = null }: Props) {
   const { datos, lineas, items, cargando } = useDatosCarrito();
   const {
     cupon,
@@ -235,11 +238,15 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
 
   const envioElegido = opcionesEnvio.find((o) => o.metodo === f.metodoEnvio) ?? null;
   const efectivoPermitido = !f.metodoEnvio || efectivoMetodosEnvio.includes(f.metodoEnvio);
+  // Solo lo habilitado: los textos del efectivo y si se muestra.
+  const conEfectivo = enviosActivos({ envios, efectivo_metodos_envio: efectivoMetodosEnvio }).efectivo;
+  const hayEfectivo = conEfectivo.length > 0;
+  const momentoEfectivo = mayuscula(cuandoEnEfectivo(envioElegido && efectivoPermitido ? [envioElegido.metodo] : conEfectivo));
 
   // Si cambia el envío y el efectivo deja de estar permitido, se deselecciona.
   useEffect(() => {
-    if (f.metodoPago === 'efectivo' && !efectivoPermitido) setF((x) => ({ ...x, metodoPago: '' }));
-  }, [efectivoPermitido, f.metodoPago]);
+    if (f.metodoPago === 'efectivo' && (!efectivoPermitido || !hayEfectivo)) setF((x) => ({ ...x, metodoPago: '' }));
+  }, [efectivoPermitido, hayEfectivo, f.metodoPago]);
   // Un borrador con Mercado Pago elegido, cuando Mercado Pago no está disponible.
   useEffect(() => {
     if (f.metodoPago === 'mercadopago' && !mercadoPagoDisponible) setF((x) => ({ ...x, metodoPago: '' }));
@@ -539,19 +546,29 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
             <Campo id="nombre" etiqueta="Nombre y apellido" error={errores.nombre} className="sm:col-span-2">
               <input id="nombre" data-campo="nombre" autoComplete="name" value={f.nombre} onChange={(e) => cambiar('nombre', e.target.value)} maxLength={LARGO_MAX_NOMBRE} />
             </Campo>
-            <Campo id="email" etiqueta="Email" ayuda="Te mandamos la confirmación del pedido" error={errores.email}>
+            <Campo id="email" etiqueta="Email" ayuda={conEmails ? 'Te mandamos la confirmación del pedido' : 'Lo vas a usar para seguir tu pedido'} error={errores.email}>
               <input id="email" data-campo="email" type="email" autoComplete="email" inputMode="email" value={f.email} onChange={(e) => cambiar('email', e.target.value)} maxLength={120} />
             </Campo>
             <Campo id="telefono" etiqueta="Celular" ayuda="Para coordinar por WhatsApp" error={errores.telefono}>
               <input id="telefono" data-campo="telefono" type="tel" autoComplete="tel" inputMode="tel" placeholder="099 123 456" value={f.telefono} onChange={(e) => cambiar('telefono', e.target.value)} maxLength={20} />
             </Campo>
-            <Campo id="cedula" etiqueta="Cédula (opcional)" ayuda="Algunas agencias la piden para retirar" error={errores.cedula}>
+            <Campo id="cedula" etiqueta="Cédula (opcional)" ayuda={envios.agencia_interior?.habilitado ? 'Algunas agencias la piden para retirar' : ''} error={errores.cedula}>
               <input id="cedula" data-campo="cedula" inputMode="numeric" placeholder="1.234.567-2" value={f.cedula} onChange={(e) => cambiar('cedula', e.target.value)} maxLength={14} />
             </Campo>
           </div>
         </Seccion>
 
         <Seccion numero={2} titulo="¿Cómo lo recibís?">
+          {opcionesEnvio.length === 0 && (
+            <p className="mb-3 rounded-md bg-cream px-4 py-3" data-sin-envios>
+              {MENSAJE_COORDINAR_ENTREGA}{' '}
+              {whatsapp && (
+                <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener" className="font-semibold underline">
+                  Abrir WhatsApp<span className="solo-lectores"> (abre en una pestaña nueva)</span>
+                </a>
+              )}
+            </p>
+          )}
           <fieldset aria-describedby={errores.metodoEnvio ? 'error-metodoEnvio' : undefined}>
             <legend className="solo-lectores">Método de envío</legend>
             <div className="space-y-3">
@@ -632,22 +649,24 @@ export default function Checkout({ envios, efectivoMetodosEnvio, mercadoPagoDisp
                 derecha={totales ? formatearPrecio(totales.totalPorMetodo.transferencia) : ''}
                 dataCampo="metodoPago"
               />
-              <Opcion
-                nombre="metodoPago"
-                valor="efectivo"
-                elegido={f.metodoPago === 'efectivo'}
-                onElegir={() => cambiar('metodoPago', 'efectivo')}
-                titulo="Efectivo"
-                detalle={
-                  efectivoPermitido
-                    ? ahorroEfectivo > 0
-                      ? `Al retirar o contra entrega · −${formatearPorcentaje(pctEfectivo, 2)} · Ahorrás ${formatearPrecio(ahorroEfectivo)}`
-                      : 'Al retirar o contra entrega'
-                    : 'Disponible con retiro en Salinas o entrega en Montevideo'
-                }
-                derecha={totales ? formatearPrecio(totales.totalPorMetodo.efectivo) : ''}
-                deshabilitada={!efectivoPermitido}
-              />
+              {hayEfectivo && (
+                <Opcion
+                  nombre="metodoPago"
+                  valor="efectivo"
+                  elegido={f.metodoPago === 'efectivo'}
+                  onElegir={() => cambiar('metodoPago', 'efectivo')}
+                  titulo="Efectivo"
+                  detalle={
+                    efectivoPermitido
+                      ? ahorroEfectivo > 0
+                        ? `${momentoEfectivo} · −${formatearPorcentaje(pctEfectivo, 2)} · Ahorrás ${formatearPrecio(ahorroEfectivo)}`
+                        : momentoEfectivo
+                      : `Disponible con ${conEfectivo.map((m) => NOMBRE_ENVIO[m]).join(' o ')}`
+                  }
+                  derecha={totales ? formatearPrecio(totales.totalPorMetodo.efectivo) : ''}
+                  deshabilitada={!efectivoPermitido}
+                />
+              )}
               <Opcion
                 nombre="metodoPago"
                 valor="mercadopago"

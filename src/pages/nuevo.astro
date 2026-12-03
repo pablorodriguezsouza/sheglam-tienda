@@ -4,6 +4,7 @@ import Tienda from '../layouts/Tienda.astro';
 import Listado from '../components/listado/Listado.astro';
 import Migas from '../components/ui/Migas.astro';
 import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { enviosActivos, fraseTodoUruguay } from '../lib/envios';
 import { accesosVerTodo, filtrosDesdeUrl, hayFiltrosActivos, novedades } from '../lib/catalogo/consultas';
 
 const catalogo = await obtenerCatalogo();
@@ -11,7 +12,7 @@ const filtros = filtrosDesdeUrl(Astro.url.searchParams);
 ---
 <Tienda
   titulo="Lo nuevo"
-  descripcion="Lo último que entró a SHE GLAM: conjuntos, tops, calzas y shorts nuevos. Envíos a todo Uruguay."
+  descripcion={`Lo último que entró a SHE GLAM: conjuntos, tops, calzas y shorts nuevos.${fraseTodoUruguay(enviosActivos(catalogo.config))}`}
   noIndexar={hayFiltrosActivos(filtros)}
   pagina={filtros.pagina}
 >

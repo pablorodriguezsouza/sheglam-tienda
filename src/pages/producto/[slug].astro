@@ -9,6 +9,7 @@ import TarjetaProducto from '../../components/producto/TarjetaProducto.astro';
 import Carrusel from '../../components/ui/Carrusel.astro';
 import BotonFavorito from '../../components/producto/BotonFavorito.astro';
 import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { MENSAJE_COORDINAR_ENTREGA, enviosActivos } from '../../lib/envios';
 import {
   coloresDe,
   estaAgotado,
@@ -44,7 +45,10 @@ const precios = calcularPrecios(producto.precio_lista, catalogo.config);
 const descripcion = markdownATexto(producto.descripcion_md) || `${producto.nombre} de SHE GLAM.`;
 
 const envios = catalogo.config.envios as Record<string, { habilitado?: boolean; precio?: number | null; dias?: string; agencias?: string[] } | undefined>;
-const umbral = catalogo.config.envio_gratis_umbral;
+const activos = enviosActivos(catalogo.config);
+const umbral = activos.despacho ? catalogo.config.envio_gratis_umbral : null;
+// El título solo nombra lo que se ofrece.
+const tituloEntrega = activos.despacho ? (activos.retiro ? 'Envíos y retiros' : 'Envíos') : activos.retiro ? 'Retiros' : 'Entrega';
 
 // Para compartir: la primera foto en su versión de 960 px (WebP), con su proporción si se conoce.
 const imagenPrincipal = producto.imagenes[0];
@@ -120,7 +124,7 @@ const datosAnalitica = { id: producto.id, nombre: producto.nombre, precio: preci
             </details>
           )}
           <details class="group py-4">
-            <summary class="flex cursor-pointer list-none items-center justify-between font-semibold">Envíos y retiros<span class="transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
+            <summary class="flex cursor-pointer list-none items-center justify-between font-semibold">{tituloEntrega}<span class="transition-transform group-open:rotate-45" aria-hidden="true">+</span></summary>
             <ul class="mt-3 space-y-1.5 text-gris">
               {envios['retiro_salinas']?.habilitado && <li><strong class="text-chocolate">Retiro en Salinas:</strong> gratis.</li>}
               {envios['entrega_montevideo']?.habilitado && (
@@ -134,6 +138,7 @@ const datosAnalitica = { id: producto.id, nombre: producto.nombre, precio: preci
                 <li><strong class="text-chocolate">Interior:</strong> por agencia ({(envios['agencia_interior']?.agencias ?? []).join(', ')}), pagás al recibir.</li>
               )}
               {umbral && <li>Envío gratis en compras desde {formatearPrecio(umbral)}.</li>}
+              {!activos.alguno && <li>{MENSAJE_COORDINAR_ENTREGA}</li>}
             </ul>
           </details>
           <details class="group py-4">

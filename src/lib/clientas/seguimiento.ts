@@ -20,7 +20,7 @@ export const MAX_BYTES_SEGUIMIENTO = 4 * 1024;
 
 /** El MISMO mensaje si el pedido no existe o si el email no es el del pedido. */
 export const MENSAJE_SEGUIMIENTO_NO_ENCONTRADO =
-  'No encontramos un pedido con ese número y ese email. Revisá que estén bien escritos (el número está en el email de tu compra) o escribinos por WhatsApp 🤎';
+  'No encontramos un pedido con ese número y ese email. Revisá que estén bien escritos (el número aparece en la página de confirmación del pedido). Si lo perdiste, escribinos por WhatsApp 🤎';
 export const MENSAJE_NUMERO_INVALIDO = 'Revisá el número de pedido: tiene la forma SG-000123.';
 
 export type ResultadoSeguimiento =

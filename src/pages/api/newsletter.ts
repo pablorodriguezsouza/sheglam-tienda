@@ -10,6 +10,7 @@ import { camposDe } from '../../lib/admin/formularios';
 import { respuestaInterna, type RespuestaClientas } from '../../lib/clientas/comun';
 import { MAX_BYTES_NEWSLETTER, procesarSuscripcion, solicitudNewsletterDesdeFormulario } from '../../lib/clientas/newsletter';
 import { crearDepsClientas } from '../../lib/clientas/servidor';
+import { emailsConfigurados } from '../../lib/email/servidor';
 import { leerFormulario, leerJson, respuestaJson, verificarSolicitud } from '../../lib/pedidos/http';
 
 export const prerender = false;
@@ -29,6 +30,11 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
   const esJson = (request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json');
   const rechazo = verificarSolicitud(request, url.origin, { tipo: esJson ? 'json' : 'formulario', maxBytes: MAX_BYTES_NEWSLETTER });
   if (rechazo) return respuestaJson(rechazo.status, { ok: false, error: 'solicitud', mensaje: rechazo.motivo });
+  // Sin emails no hay altas (no se podría mandar la confirmación): no se lee ni se guarda nada.
+  if (!emailsConfigurados()) {
+    if (esJson) return respuestaJson(404, { ok: false, error: 'no_disponible', mensaje: 'La suscripción no está disponible.' });
+    return new Response(null, { status: 303, headers: { location: '/newsletter', 'cache-control': 'no-store' } });
+  }
 
   let cuerpo: unknown;
   if (esJson) {

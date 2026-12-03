@@ -1,17 +1,13 @@
 ---
 titulo: Privacidad
 descripcion: Qué datos personales usamos en SHE GLAM, para qué, con quién los compartimos y cómo ejercer tus derechos según la Ley 18.331.
-borrador_legal: true
 ---
 Cuidamos tus datos como cuidamos cada pedido. Acá te contamos qué datos usamos y qué derechos tenés, según la **Ley 18.331 de Protección de Datos Personales**.
 
 ## Responsable de la base de datos
 
-- **Responsable:** [COMPLETAR: razón social o nombre de la titular]
-- **RUT:** [COMPLETAR: número de RUT]
-- **Domicilio:** [COMPLETAR: domicilio legal]
-- **Contacto para temas de datos:** [{{email}}](mailto:{{email}})
-- **Inscripción de la base:** [COMPLETAR: número de inscripción ante la Unidad Reguladora y de Control de Datos Personales (URCDP); trámite pendiente del responsable.]
+- **Responsable:** SHE GLAM, Salinas, Uruguay.
+- **Contacto para temas de datos:** por WhatsApp, desde [Contacto](/contacto).
 
 ## Qué datos usamos
 
@@ -34,7 +30,7 @@ No usamos tus datos para mandarte publicidad sin tu consentimiento y no los vend
 ## Newsletter y avisos de stock
 
 - **Con tu consentimiento:** solo te suscribimos si marcás la casilla de aceptación. Para la newsletter te mandamos además un email para **confirmar** que el email es tuyo: hasta que no lo confirmás no te escribimos (si no lo confirmás en 30 días, borramos el pedido de suscripción).
-- **Darte de baja es un clic:** todos nuestros emails tienen un link para darte de baja (sin entrar a ninguna cuenta), y tu programa de correo también te puede mostrar el botón "Darse de baja". También podés pedirlo escribiéndonos a [{{email}}](mailto:{{email}}) o por WhatsApp.
+- **Darte de baja es un clic:** todos nuestros emails tienen un link para darte de baja (sin entrar a ninguna cuenta), y tu programa de correo también te puede mostrar el botón "Darse de baja". También podés pedirlo escribiéndonos por [WhatsApp](/contacto).
 - **Después de la baja** guardamos tu email marcado como dado de baja, solo para no volver a escribirte. Si querés que lo borremos del todo, pedínoslo.
 - **Avisos de stock:** te escribimos una sola vez por cada aviso que pediste; los avisos ya enviados se borran a los 180 días. Desde el link del email podés cancelar los avisos que tengas pendientes.
 - Los emails los manda **Resend** por nosotras. Los formularios pueden pedir la verificación de **Cloudflare Turnstile** contra bots.
@@ -53,15 +49,15 @@ Solo con los proveedores que necesitamos para que la tienda funcione, y solo par
 - **Resend:** envío de los emails de tu pedido, de la newsletter y de los avisos de stock.
 - **Agencias de envío** (DAC, UES, Correo Uruguayo u otra que elijas): los datos necesarios para entregarte el paquete.
 
-Algunos de estos proveedores guardan los datos en servidores fuera de Uruguay. [VERIFICAR: transferencias internacionales de datos (países con nivel adecuado, cláusulas contractuales o consentimiento) según la Ley 18.331.]
+Algunos de estos proveedores guardan los datos en servidores fuera de Uruguay.
 
 ## Cuánto tiempo los guardamos
 
-Guardamos los datos de los pedidos el tiempo necesario para gestionarlos y cumplir obligaciones legales. Los comprobantes de transferencia se borran después de un tiempo. [COMPLETAR: plazos de conservación definidos.] [VERIFICAR: plazos de conservación exigidos por las normas contables y tributarias.]
+Guardamos los datos de los pedidos el tiempo necesario para gestionarlos y cumplir obligaciones legales. Los comprobantes de transferencia se borran después de un tiempo.
 
 ## Tus derechos
 
-Tenés derecho a **acceder** a tus datos y a pedir su **rectificación**, **actualización**, **inclusión** o **supresión** cuando corresponda, según la Ley 18.331. Para ejercerlos, escribinos a [{{email}}](mailto:{{email}}) desde el email con el que hiciste tu pedido (o acreditando tu identidad) contándonos qué querés hacer. Te respondemos dentro del plazo legal. [VERIFICAR: plazos de respuesta y gratuidad del derecho de acceso según los artículos 14 y 15 de la Ley 18.331.]
+Tenés derecho a **acceder** a tus datos y a pedir su **rectificación**, **actualización**, **inclusión** o **supresión** cuando corresponda, según la Ley 18.331. Para ejercerlos, escribinos por [WhatsApp](/contacto) desde el celular con el que hiciste tu pedido (o acreditando tu identidad) contándonos qué querés hacer. Te respondemos dentro del plazo legal.
 
 Si no quedás conforme con la respuesta, podés presentar una denuncia ante la **Unidad Reguladora y de Control de Datos Personales (URCDP)**.
 
@@ -80,4 +76,4 @@ Si más adelante sumamos herramientas de medición o publicidad que usen cookies
 
 ## Cambios en esta política
 
-Si cambiamos esta política, publicamos la versión nueva en esta página. Última actualización: [COMPLETAR: fecha de publicación].
+Si cambiamos esta política, publicamos la versión nueva en esta página. Última actualización: diciembre de 2026.

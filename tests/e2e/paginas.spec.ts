@@ -5,7 +5,7 @@ import { formatearPrecio } from '../../src/lib/formato/moneda';
 import { catalogoLocal } from './datos';
 
 const PAGINAS = [
-  { ruta: '/sobre-nosotras', titulo: 'Sobre nosotras' },
+  { ruta: '/sobre-nosotras', titulo: 'Sobre SHEGLAM' },
   { ruta: '/contacto', titulo: 'Contacto' },
   { ruta: '/envios', titulo: 'Envíos y entregas' },
   { ruta: '/preguntas-frecuentes', titulo: 'Preguntas frecuentes' },
@@ -35,7 +35,7 @@ test.describe('páginas de contenido', () => {
     await expect(page.getByRole('heading', { name: 'Seguí tu pedido', level: 1 })).toBeVisible();
   });
 
-  for (const { ruta, titulo, ...resto } of PAGINAS) {
+  for (const { ruta, titulo } of PAGINAS) {
     test(`${ruta}: responde 200 con título, description y sin violaciones de accesibilidad`, async ({ page }) => {
       const respuesta = await page.goto(ruta);
       expect(respuesta?.status()).toBe(200);
@@ -44,8 +44,8 @@ test.describe('páginas de contenido', () => {
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.{40,}/);
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`${ruta}$`));
       await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-      const aviso = page.getByRole('note').filter({ hasText: 'Borrador — revisar con un profesional antes de publicar' });
-      await expect(aviso).toHaveCount('legal' in resto ? 1 : 0);
+      // Sin carteles de borrador ni notas pendientes a la vista (pedido de la dueña).
+      await expect(page.locator('main')).not.toContainText(/Borrador — revisar|\[VERIFICAR/);
       await sinViolacionesSerias(page);
     });
   }

@@ -21,7 +21,7 @@ Depende de cómo te guste usarla: para un calce más ajustado elegí el menor y 
 
 - **Mercado Pago:** tarjeta de crédito o débito, {{cuotas}}.
 - **Transferencia bancaria:** con {{descuento_transferencia}}.
-- **Efectivo:** con {{descuento_efectivo}}, al retirar o con la entrega (según el envío que elijas).
+- **Efectivo:** con {{descuento_efectivo}}, al retirar o con la entrega.
 
 ### ¿Cómo funciona el descuento por transferencia?
 

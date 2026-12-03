@@ -18,7 +18,7 @@ descripcion: Retiro en Salinas, entregas en Montevideo y envíos al interior por
 
 ## ¿Cuánto tarda mi pedido?
 
-Preparamos tu pedido cuando se confirma el pago. [COMPLETAR: plazo habitual de preparación y despacho, p. ej. "en 24 a 48 horas hábiles".]
+Preparamos tu pedido cuando se confirma el pago y lo despachamos en 24 a 72 horas hábiles. Una vez enviado, la demora depende de la agencia. Para retiro en Salinas o entrega en Montevideo, coordinamos con vos por WhatsApp 🤎
 
 ## ¿Cuánto tiempo te reservamos las prendas?
 

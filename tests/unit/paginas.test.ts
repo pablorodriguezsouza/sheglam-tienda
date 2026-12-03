@@ -93,13 +93,14 @@ describe('páginas de src/content/paginas', () => {
     }
   });
 
-  it.each(archivos)('%s: parsea, interpola y las legales llevan aviso de borrador', (archivo) => {
+  it.each(archivos)('%s: parsea, interpola y no muestra borradores ni notas pendientes', (archivo) => {
     const pagina = parsearPagina(readFileSync(join(DIR, archivo), 'utf8'));
     const md = interpolar(pagina.cuerpo, { ...valoresTienda(CONFIG), ...EXTRAS });
     const html = pagina.acordeon ? faqAHtml(md) : markdownAHtml(md);
     expect(html.length).toBeGreaterThan(200);
     expect(pagina.descripcion.length).toBeLessThanOrEqual(170);
-    if (/terminos|privacidad|cambios/.test(archivo)) expect(pagina.borradorLegal).toBe(true);
+    expect(pagina.borradorLegal).toBe(false);
+    expect(pagina.cuerpo).not.toMatch(/\[(COMPLETAR|VERIFICAR)/);
   });
 
   it('la FAQ tiene el ancla de "Seguí tu pedido"', () => {

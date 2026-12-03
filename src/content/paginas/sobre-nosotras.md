@@ -1,23 +1,17 @@
 ---
-titulo: Sobre nosotras
-descripcion: Conocé la historia de SHE GLAM, ropa deportiva femenina hecha para entrenar, moverte y sentirte linda. Desde Salinas para todo Uruguay.
+titulo: Sobre SHEGLAM
+descripcion: Conocé la historia de SHEGLAM, ropa deportiva femenina que nació en Salinas en 2024 para que te sientas linda y cómoda al entrenar.
 ---
-## Hola, somos SHE GLAM 🤎
+## Hola, somos SHEGLAM 🤎
 
-SHE GLAM nació de una idea simple: que entrenar, salir a caminar o arrancar el día con ropa cómoda también puede ser un momento para sentirte linda. Por eso elegimos cada conjunto, top, calza y short pensando en cómo te queda, cómo te acompaña y cuánto te dura.
+SHEGLAM nació en 2024, en Salinas. La idea fue mía: desde chica me gustó crear emprendimientos, y este lo empecé sola.
 
-[COMPLETAR: historia real de la marca: cuándo y cómo empezó, quién está detrás, qué la inspiró.]
+Quería que cada mujer pudiera sentirse linda y, a la vez, cómoda para entrenar. Arrancamos vendiendo por internet y hoy estamos estrenando nuestra tienda online, una nueva etapa que estamos probando con muchas ganas.
 
-## Lo que nos importa
+Para mí, lo más importante es la atención de cerca. Detrás de SHEGLAM hay una persona que quiere ayudarte a elegir y que te quedes feliz con tu compra.
 
-- **Calce y comodidad:** telas con elasticidad y talles pensados para cuerpos reales.
-- **Atención de cerca:** te asesoramos por WhatsApp e Instagram con talles, colores y combinaciones.
-- **Cerca tuyo:** retiros en Salinas, entregas en Montevideo y envíos a todo el país.
+Escribinos por [WhatsApp](/contacto) con total confianza. Podés consultarnos por un detalle de una prenda, por los medios de pago o por algo más personal: qué talle elegir, qué modelo te puede quedar más lindo o qué color te recomendamos. Te asesoramos con gusto, sin apuro y sin compromiso.
 
-## Desde Salinas para todo Uruguay
+Con el tiempo se fue formando una comunidad muy linda. Muchas nos escriben después de comprar para contarnos que les quedó hermoso y que les encantó. Esos mensajes son lo que más me motiva, y es lo que busco: que te sientas segura, cómoda y a gusto con vos misma.
 
-Empezamos vendiendo por Instagram y hoy también tenemos esta tienda online para que puedas comprar cuando quieras, pagar como te quede más cómodo y seguir tu pedido sin vueltas.
-
-[COMPLETAR: algún detalle personal o de la comunidad de clientas que la dueña quiera contar.]
-
-¿Querés saber más o tenés alguna duda? Escribinos desde [Contacto](/contacto). ¡Nos encanta leerte!
+Gracias por acompañarme, por confiar en este emprendimiento y por ser parte de SHEGLAM ✨

@@ -96,33 +96,32 @@ const sitioWeb = jsonLdSitioWeb({ nombre: site.nombre, url: inicio, idioma: site
 <Tienda>
   <script slot="head" type="application/ld+json" set:html={serializarJsonLd(organizacion)} />
   <script slot="head" type="application/ld+json" set:html={serializarJsonLd(sitioWeb)} />
-  <!-- Hero -->
-  <section class="bg-cream">
-    <div class="contenedor grid grid-cols-1 items-center gap-8 py-10 md:min-h-[70svh] md:grid-cols-2 md:py-16">
-      <div class="order-2 space-y-5 md:order-1">
-        <p class="font-script text-2xl text-chocolate-claro">Nueva temporada</p>
-        <h1 class="text-4xl md:text-6xl">{hero?.titulo ?? 'Tu ropa deportiva favorita'}</h1>
-        {hero?.subtitulo && <p class="max-w-md text-lg">{hero.subtitulo}</p>}
-        <div class="flex flex-wrap gap-3">
-          <a href={hero?.cta_url ?? '/categoria/conjuntos'} class="btn btn-primario">{hero?.cta_texto ?? 'Ver conjuntos'}</a>
-          {promos2x.length > 0 && <a href="/promo" class="btn btn-secundario">Promos 2x</a>}
-        </div>
+  <!-- Hero: la foto de fondo oscurecida y el texto con los botones centrados encima. -->
+  <section class="relative isolate grid min-h-[70svh] place-items-center overflow-hidden bg-chocolate px-4 py-16 text-center md:min-h-[min(78svh,45rem)]">
+    {heroDesktop && (
+      <picture class="absolute inset-0 -z-20" data-hero-imagen>
+        {heroMobile && <source media="(max-width: 767px)" srcset={heroMobile.srcset ?? heroMobile.src} sizes="100vw" width="400" height="500" />}
+        <img
+          src={heroDesktop.src}
+          srcset={heroDesktop.srcset}
+          sizes="100vw"
+          alt=""
+          width="1600"
+          height="900"
+          fetchpriority="high"
+          class="size-full object-cover"
+        />
+      </picture>
+    )}
+    <div class="absolute inset-0 -z-10 bg-chocolate/65" aria-hidden="true"></div>
+    <div class="flex max-w-3xl flex-col items-center gap-5 text-cream">
+      <p class="font-script text-2xl">Nueva temporada</p>
+      <h1 class="text-4xl text-blanco drop-shadow-lg md:text-6xl">{hero?.titulo ?? 'Tu ropa deportiva favorita'}</h1>
+      {hero?.subtitulo && <p class="max-w-md text-lg">{hero.subtitulo}</p>}
+      <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+        <a href={hero?.cta_url ?? '/productos'} class="btn min-w-44 bg-cream text-chocolate hover:bg-blanco">{hero?.cta_texto ?? 'Ver productos'}</a>
+        {promos2x.length > 0 && <a href="/promo" class="btn min-w-44 border-[1.5px] border-blanco text-blanco hover:bg-blanco/15">Promos 2x</a>}
       </div>
-      {heroDesktop && (
-        <picture class="order-1 block overflow-hidden rounded-lg md:order-2" data-hero-imagen>
-          {heroMobile && <source media="(max-width: 767px)" srcset={heroMobile.srcset ?? heroMobile.src} sizes="100vw" width="400" height="500" />}
-          <img
-            src={heroDesktop.src}
-            srcset={heroDesktop.srcset}
-            sizes="(min-width: 768px) 50vw, 100vw"
-            alt="Clientas de SHE GLAM con conjuntos deportivos"
-            width="1200"
-            height="600"
-            fetchpriority="high"
-            class="aspect-4/5 size-full object-cover md:aspect-auto"
-          />
-        </picture>
-      )}
     </div>
   </section>
 

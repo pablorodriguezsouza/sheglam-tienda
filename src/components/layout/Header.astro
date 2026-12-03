@@ -12,6 +12,7 @@ let anuncios: readonly { texto: string; href?: string | undefined }[] = anuncios
 try {
   const catalogo = await obtenerCatalogo();
   menuPrincipal = [
+    { nombre: 'Ver todo', href: '/productos' },
     ...categoriasRaiz(catalogo).map((c) => {
       const hijas = hijasDe(catalogo, c);
       return {
@@ -57,13 +58,13 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
     </a>
 
     <nav aria-label="Principal" class="hidden flex-1 lg:block">
-      <ul class="flex items-center justify-center gap-1">
+      <ul class="flex items-center justify-center xl:gap-1">
         {menuPrincipal.map((item) => (
           <li class="group/item relative">
             <a
               href={item.href}
               class:list={[
-                'inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors duration-150 hover:bg-cream',
+                'inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-2 text-sm font-medium transition-colors duration-150 hover:bg-cream xl:gap-1 xl:px-3 xl:text-base',
                 esActual(item.href) && 'underline decoration-sand decoration-2 underline-offset-8',
               ]}
               aria-current={esActual(item.href) ? 'page' : undefined}

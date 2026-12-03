@@ -25,6 +25,7 @@ export const RUTAS_BLOQUEADAS = [
 export function rutasDelSitemap(catalogo: Catalogo, paginasContenido: readonly string[]): string[] {
   const rutas = [
     '/',
+    '/productos',
     ...catalogo.categorias.map((c) => urlCategoria(catalogo, c)),
     ...catalogo.colecciones.map((c) => `/coleccion/${c.slug}`),
     ...(productosEnPromo(catalogo).length > 0 ? ['/promo'] : []),

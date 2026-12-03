@@ -1,16 +1,13 @@
 ---
 titulo: Términos y condiciones
 descripcion: Condiciones de compra en la tienda online de SHE GLAM: precios, pagos, reservas, envíos, cambios y derecho de arrepentimiento.
-borrador_legal: true
 ---
 Estos términos regulan las compras en la tienda online de SHE GLAM. Al hacer un pedido aceptás estas condiciones, así que te pedimos que las leas con atención.
 
 ## Quiénes somos
 
-- **Titular:** [COMPLETAR: razón social o nombre de la titular]
-- **RUT:** [COMPLETAR: número de RUT]
-- **Domicilio:** [COMPLETAR: domicilio legal]
-- **Contacto:** [{{email}}](mailto:{{email}}), WhatsApp e Instagram {{instagram}}
+- **Tienda:** SHE GLAM, Salinas, Uruguay.
+- **Contacto:** [WhatsApp](/contacto) e Instagram {{instagram}}
 
 ## Productos y stock
 
@@ -18,7 +15,7 @@ Las fotos y descripciones muestran los productos lo más fielmente posible; los 
 
 ## Precios
 
-Los precios están expresados en **pesos uruguayos** e incluyen impuestos. [VERIFICAR: redacción según el régimen tributario.] Vale el precio que ves al confirmar el pedido. El costo de envío, si corresponde, se muestra antes de confirmar.
+Los precios están expresados en **pesos uruguayos** e incluyen impuestos. Vale el precio que ves al confirmar el pedido. El costo de envío, si corresponde, se muestra antes de confirmar.
 
 ## Formas de pago
 
@@ -36,11 +33,11 @@ Las opciones, costos y plazos están en [Envíos y entregas](/envios). {{envio_g
 
 ## Cambios, devoluciones y derecho de arrepentimiento
 
-Tenés derecho a arrepentirte de la compra en los términos de la **Ley 17.250 de Defensa del Consumidor**. Las condiciones de cambio, arrepentimiento y garantía están en [Cambios y devoluciones](/cambios-y-devoluciones).
+Tenés derecho a arrepentirte de la compra en los términos de la **Ley 17.250 de Defensa del Consumidor**. Las condiciones de cambio y arrepentimiento están en [Cambios y devoluciones](/cambios-y-devoluciones).
 
 ## Cupones y promociones
 
-Los cupones y promociones tienen las condiciones y la vigencia que se informan en cada caso y no se pueden canjear por dinero. [VERIFICAR: condiciones generales de las promociones.]
+Los cupones y promociones tienen las condiciones y la vigencia que se informan en cada caso y no se pueden canjear por dinero.
 
 ## Datos personales
 
@@ -48,6 +45,6 @@ Tratamos tus datos según la **Ley 18.331 de Protección de Datos Personales**. 
 
 ## Ley aplicable
 
-Estos términos se rigen por las leyes de la República Oriental del Uruguay. [VERIFICAR: jurisdicción y redacción con un profesional.]
+Estos términos se rigen por las leyes de la República Oriental del Uruguay.
 
-Última actualización: [COMPLETAR: fecha de publicación].
+Última actualización: diciembre de 2026.

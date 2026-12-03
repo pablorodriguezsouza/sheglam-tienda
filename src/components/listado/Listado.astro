@@ -25,9 +25,11 @@ interface Props {
   productos: readonly Producto[];
   tabs?: { nombre: string; href: string; actual: boolean }[];
   porRelevancia?: boolean;
+  /** Nombre accesible de la fila de accesos (por defecto, las subcategorías). */
+  etiquetaTabs?: string;
 }
 
-const { catalogo, productos, tabs = [], porRelevancia = false } = Astro.props;
+const { catalogo, productos, tabs = [], porRelevancia = false, etiquetaTabs = 'Subcategorías' } = Astro.props;
 const filtros = filtrosDesdeUrl(Astro.url.searchParams);
 const resultado = listar(productos, filtros, { porRelevancia });
 const ruta = Astro.url.pathname;
@@ -52,7 +54,7 @@ const chips = [
 const cantidadFiltros = chips.length;
 ---
 {tabs.length > 0 && (
-  <nav aria-label="Subcategorías" class="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+  <nav aria-label={etiquetaTabs} class="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
     <ul class="flex gap-2 whitespace-nowrap">
       {tabs.map((t) => (
         <li>

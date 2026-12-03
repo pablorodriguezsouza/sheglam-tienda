@@ -11,8 +11,6 @@ export const site = {
   // Solo RESPALDO DE DESARROLLO: el WhatsApp de la tienda es settings.whatsapp (panel → Configuración;
   // src/lib/whatsapp.ts). En producción este número no se usa nunca.
   whatsapp: '59800000000',
-  // TODO(marca): email de atención.
-  email: 'hola@sheglam.uy',
   // TODO(marca): horario de atención.
   horarioAtencion: 'Lunes a viernes de 10 a 19 h',
 } as const;
@@ -25,6 +23,7 @@ export interface ItemMenu {
 
 /** Menú principal. En la fase 2 se arma desde `categories`; esto es el fallback. */
 export const menuPrincipal: readonly ItemMenu[] = [
+  { nombre: 'Ver todo', href: '/productos' },
   { nombre: 'Conjuntos', href: '/categoria/conjuntos' },
   { nombre: 'Tops', href: '/categoria/tops' },
   {
@@ -57,7 +56,7 @@ export const enlacesFooter = {
     { nombre: 'Seguí tu pedido', href: '/seguimiento' },
   ],
   marca: [
-    { nombre: 'Sobre nosotras', href: '/sobre-nosotras' },
+    { nombre: 'Sobre SHEGLAM', href: '/sobre-nosotras' },
     { nombre: 'Contacto', href: '/contacto' },
   ],
   legal: [

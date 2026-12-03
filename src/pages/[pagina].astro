@@ -21,7 +21,6 @@ const catalogo = await obtenerCatalogo();
 const whatsapp = slug === 'contacto' ? await urlWhatsAppTienda('¡Hola! Tengo una consulta 🤎') : null;
 const md = interpolar(pagina.cuerpo, {
   ...valoresTienda(catalogo.config),
-  email: site.email,
   instagram: `[@sheglam.uy](${site.instagram})`,
   horario: site.horarioAtencion,
 });

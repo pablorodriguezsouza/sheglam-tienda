@@ -90,6 +90,17 @@ test.describe('listado', () => {
     await expect(tarjetas(page)).toHaveCount(3);
   });
 
+  test('"Ver todo" junta todos los productos, con accesos por categoría y filtros', async ({ page }) => {
+    await page.goto('/productos');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Todos los productos');
+    // Sin número exacto: otros specs en paralelo publican y archivan productos. El seed trae 12 publicados.
+    expect(Number((await page.locator('[data-contador] span').innerText()).trim())).toBeGreaterThanOrEqual(12);
+    const accesos = page.getByRole('navigation', { name: 'Categorías' });
+    await expect(accesos.getByRole('link', { name: 'Todo', exact: true })).toHaveAttribute('aria-current', 'page');
+    await accesos.getByRole('link', { name: 'Calzas', exact: true }).click();
+    await expect(page).toHaveURL(/\/categoria\/calzas$/);
+  });
+
   test('promo y colección', async ({ page }) => {
     await page.goto('/promo');
     await expect(page.getByText('2 x $ 1.250').first()).toBeVisible();
@@ -207,7 +218,7 @@ test.describe('ficha de producto', () => {
 });
 
 test.describe('accesibilidad', () => {
-  for (const ruta of ['/categoria/calzas', '/producto/calza-scrunch', '/buscar?q=calza', '/promo', '/coleccion/drop-verano']) {
+  for (const ruta of ['/productos', '/categoria/calzas', '/producto/calza-scrunch', '/buscar?q=calza', '/promo', '/coleccion/drop-verano']) {
     test(`sin violaciones serias en ${ruta}`, async ({ page }) => {
       await page.goto(ruta);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();

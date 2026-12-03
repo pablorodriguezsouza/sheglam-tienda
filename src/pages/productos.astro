@@ -1,0 +1,28 @@
+---
+/** "Ver todo": todos los productos publicados, con accesos por categoría, filtros y orden. */
+import Tienda from '../layouts/Tienda.astro';
+import Listado from '../components/listado/Listado.astro';
+import Migas from '../components/ui/Migas.astro';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { categoriasRaiz, filtrosDesdeUrl, hayFiltrosActivos, productosEnPromo, urlCategoria } from '../lib/catalogo/consultas';
+
+const catalogo = await obtenerCatalogo();
+const filtros = filtrosDesdeUrl(Astro.url.searchParams);
+const tabs = [
+  { nombre: 'Todo', href: '/productos', actual: true },
+  ...categoriasRaiz(catalogo).map((c) => ({ nombre: c.nombre, href: urlCategoria(catalogo, c), actual: false })),
+  ...(productosEnPromo(catalogo).length > 0 ? [{ nombre: 'Promo 💘', href: '/promo', actual: false }] : []),
+];
+---
+<Tienda
+  titulo="Todos los productos"
+  descripcion="Toda la ropa deportiva de SHE GLAM en un solo lugar: conjuntos, tops, calzas, shorts y más. Envíos a todo Uruguay."
+  noIndexar={hayFiltrosActivos(filtros)}
+  pagina={filtros.pagina}
+>
+  <div class="contenedor py-6 md:py-10">
+    <Migas items={[{ nombre: 'Todos los productos' }]} />
+    <h1 class="mb-4 mt-3 text-4xl">Todos los productos</h1>
+    <Listado catalogo={catalogo} productos={catalogo.productos} tabs={tabs} etiquetaTabs="Categorías" />
+  </div>
+</Tienda>

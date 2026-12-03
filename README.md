@@ -42,7 +42,15 @@ En producción, sin esas variables el sitio falla a propósito (nunca muestra da
 
 ### Cómo se arma el catálogo
 
-La función SQL `catalogo_publico()` devuelve el catálogo publicado entero en un JSON (respetando RLS). El Worker lo cachea 30 s y filtra, ordena y busca en TypeScript ([`src/lib/catalogo/consultas.ts`](src/lib/catalogo/consultas.ts)). Para una tienda de cientos de productos es más rápido y simple que una consulta por filtro.
+La función SQL `catalogo_publico()` devuelve el catálogo publicado entero en un JSON (respetando RLS). El Worker lo cachea 30 s y filtra, ordena y busca en TypeScript ([`src/lib/catalogo/consultas.ts`](src/lib/catalogo/consultas.ts)). Para una tienda de cientos de productos es más rápido y simple que una consulta por filtro. En la misma carga, en paralelo, se lee el [tema de temporada](#temas-de-temporada-admintemas) que se ve ahora (`tema_publico()`).
+
+### El inicio
+
+De arriba abajo: portada → **franja de ventajas** → **Lo nuevo** → categorías → promos → drop → *Las más elegidas* → banners secundarios → **¿No sabés qué talle sos?** → conjuntos → shop the look → *Ustedes* → newsletter → Instagram.
+
+- **Franja de ventajas** ([`ventajas.ts`](src/lib/catalogo/ventajas.ts); reemplaza a la sección de beneficios que estaba abajo). Todo sale de Configuración y lo que no aplica no se muestra: *Envío gratis desde X* (con monto cargado **y** algún envío habilitado que la tienda cobre: Montevideo con precio o agencia a precio fijo), *Hasta N cuotas sin interés* (N > 1), *−N% con transferencia* (descuento > 0) y *Retiro en Salinas* (habilitado).
+- **Lo nuevo** (`novedades()` en [`consultas.ts`](src/lib/catalogo/consultas.ts)): hasta 8 productos con stock; primero los marcados **Nuevo** (el más reciente arriba) y, si no llegan a 8, los publicados más recientes. *Ver todo lo nuevo* lleva a **`/nuevo`**, que también es el acceso rápido **Nuevo** de *Ver todo* (`/productos`) y está en el sitemap.
+- **¿No sabés qué talle sos?**: botón a WhatsApp (el de Configuración) con el mensaje ya escrito. En producción sin un WhatsApp válido no se muestra.
 
 ## Pedidos (transferencia y efectivo)
 
@@ -270,6 +278,28 @@ Las imágenes se suben como las fotos de productos: el navegador las recorta a l
 
 **Cómo está hecho (contenido y configuración)**: `admin_contenido`, `admin_contenido_resumen`, `admin_guardar_contenido` (una función interna por sección; el id lo genera el navegador: un reintento edita en vez de duplicar), `admin_mover_contenido`, `admin_activar_contenido`, `admin_borrar_contenido`, `admin_configuracion`, `admin_guardar_configuracion` (por sección, con la versión que vio la admin) y `admin_recalcular_precios` en [`20261127000004_admin_contenido.sql`](supabase/migrations/20261127000004_admin_contenido.sql) (`SECURITY DEFINER`, `es_admin()` o 42501, solo `authenticated`; la cuenta de precios con aritmética decimal exacta, igual a la de TypeScript), llamadas con el JWT de la admin desde `/api/admin/contenido/{guardar,accion,imagen}` y `/api/admin/configuracion/{guardar,recalcular}`. Los campos de cada sección están en [`src/lib/admin/contenido.ts`](src/lib/admin/contenido.ts): de ahí salen el formulario y el Zod del servidor. Todo queda en `admin_eventos`. Los tests e2e de Configuración cambian la configuración global: corren en los proyectos `config-mobile` y `config-desktop`, después de todos los demás.
 
+### Temas de temporada (`/admin/temas`)
+
+En el celular: *Más* → *Temas*. Manual: [`docs/manual-admin.md`](docs/manual-admin.md#7-temas-navidad-san-valentín-y-otras-fechas).
+
+**Los temas:** *Navidad bordó y dorado* (guirnalda de luces), *Navidad rojo con moño* y ramas, *Año Nuevo*, *San Valentín*, *Pascua* y el **diseño normal**. Cada tema cambia la barra de anuncios (el del tema va primero; los de ella se mantienen), la portada (velo sobre **su misma foto**, frase en cursiva, título, texto y botón a `/productos`; *Promos 2x* solo si hay una promo 2x vigente), los dibujos, el adorno y el aro del logo, y los colores de la franja.
+
+**Cuál se ve** (una sola definición, en la base: `tema_vigente_en`):
+
+| Modo (`temas_estado`) | Cómo se llega | Qué se ve |
+|---|---|---|
+| `auto` (de fábrica) | *Automático según fechas* | el tema cuyas fechas incluyen **hoy en Uruguay** (`America/Montevideo`), los dos días inclusive; ninguno → normal |
+| `manual` | *Activar* en un tema | ese tema, sin mirar fechas, hasta que lo cambie |
+| `normal` | *Volver al diseño normal* | el normal, **aunque haya una programación vigente** |
+
+No hay fechas cargadas de fábrica. Las fechas van de a dos (desde y hasta) y **dos temas no pueden compartir ni un día**: `admin_fechas_tema` no las guarda y el panel dice con cuál se pisan (y como defensa en profundidad hay un `EXCLUDE` en la tabla). Son fechas concretas: no se repiten solas al año siguiente.
+
+**Textos:** las frases de fábrica, los colores y los dibujos están en [`src/lib/temas/definiciones.ts`](src/lib/temas/definiciones.ts); la base guarda solo lo que ella cambió (*Restaurar las originales* lo borra). Las frases de fábrica no prometen nada: *Hasta N cuotas sin interés* (Navidad bordó) y *Promos 2x para compartir* (San Valentín) se **suman solas** al anuncio según la configuración y las promos vigentes, con una casilla para no sumarlas.
+
+**¿Cuándo se ve?** El tema se carga junto con el catálogo y se cachea igual: en producción un cambio (o el encendido y apagado automático a la medianoche) tarda **hasta 30 segundos** en cada Worker; en desarrollo se ve enseguida. La tienda nunca se rompe por un tema: sin la migración muestra el diseño normal; ante un error o más de 3 s de espera, lo último que leyó ([`cargar.ts`](src/lib/temas/cargar.ts)).
+
+**Cómo está hecho:** los dibujos son SVG estático armado en el servidor ([`decoraciones.ts`](src/lib/temas/decoraciones.ts)): piezas ubicadas en % y patrones que se repiten, así se adaptan a cualquier ancho sin scroll horizontal; sin animaciones, `<style>` ni scripts en línea (los colores van en atributos `style=`, que la CSP ya permite). La foto de la portada se carga igual que siempre (es el LCP). El contraste AA de cada tema se calcula con la foto más desfavorable (toda blanca o toda negra) en [`tests/unit/temas.test.ts`](tests/unit/temas.test.ts). Base: [`20261202000001_temas.sql`](supabase/migrations/20261202000001_temas.sql) (tablas `temas` y `temas_estado` con RLS y sin permisos para nadie por API; `tema_publico()` para la tienda; `admin_temas`, `admin_modo_tema`, `admin_fechas_tema` y `admin_textos_tema` solo `authenticated` + `es_admin()`; cada cambio en `admin_eventos` con entidad `tema`). Para sumar un tema: su definición en el código y una migración nueva que amplíe el `check` de `temas.clave` e inserte su fila.
+
 ## Mercado Pago (tarjeta)
 
 Checkout Pro con la **API de Orders** (`POST /v1/orders`, `GET /v1/orders/{id}`), con `fetch` y Web Crypto (sin SDK). Código: [`src/lib/mercadopago/`](src/lib/mercadopago/) (`api.ts` cliente, `firma.ts` firma del webhook, `config.ts` variables, `pago.ts` la lógica) y la migración [`20261117000001_mercadopago.sql`](supabase/migrations/20261117000001_mercadopago.sql).
@@ -495,7 +525,7 @@ Límites de la **aplicación** (por conexión individual, IPv6 /64 o IPv4 /32, c
 | Comando | Qué corre |
 |---|---|
 | `npm test` | Unit (Vitest) + base de datos y RLS (PGlite, con las migraciones reales). Exige 100% de cobertura en `src/lib/precios` |
-| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (con su emulador de Resend) y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; panel de la admin; newsletter, avisos de stock, seguimiento y favoritos; CSP sin violaciones y headers de seguridad). Antes: los puertos 4321, 54321 y 54329 libres |
+| `npm run test:e2e` | Playwright en mobile y desktop + accesibilidad con axe, contra el Supabase local (con su emulador de Resend) y el Mercado Pago falso (compras de punta a punta con transferencia y con tarjeta; panel de la admin; newsletter, avisos de stock, seguimiento y favoritos; temas de temporada; CSP sin violaciones y headers de seguridad). Los que cambian la configuración o el tema de toda la tienda corren al final (proyectos `config-*` y `temas-*`). Antes: los puertos 4321, 54321 y 54329 libres |
 | `npm run test:all` | Lint + tipos + todo lo anterior (lo mismo que corre el CI) |
 | `npm run lighthouse` | Lighthouse mobile contra un build de producción local (ver *Calidad*) y la CSP de ese build (ver *Seguridad*). No corre en el CI |
 

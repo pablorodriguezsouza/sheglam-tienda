@@ -1,0 +1,19 @@
+---
+/** El adorno que un tema le pone al logo del header (gorro, corazón, orejas…). Va dentro de un contenedor relativo. */
+import { ADORNOS } from '../../lib/temas/decoraciones';
+import type { Adorno } from '../../lib/temas/definiciones';
+
+interface Props {
+  adorno: Adorno;
+}
+const { adorno } = Astro.props;
+const dibujo = ADORNOS[adorno];
+---
+<svg
+  viewBox={dibujo.viewBox}
+  class:list={['pointer-events-none absolute h-auto overflow-visible', dibujo.clase]}
+  aria-hidden="true"
+  focusable="false"
+  data-adorno={adorno}
+  set:html={dibujo.contenido}
+/>

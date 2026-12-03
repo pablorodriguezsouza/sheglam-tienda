@@ -27,9 +27,11 @@ interface Props {
   porRelevancia?: boolean;
   /** Nombre accesible de la fila de accesos (por defecto, las subcategorías). */
   etiquetaTabs?: string;
+  /** Cómo se llama el orden por defecto (con porRelevancia es el de la lista recibida). */
+  ordenPorDefecto?: string;
 }
 
-const { catalogo, productos, tabs = [], porRelevancia = false, etiquetaTabs = 'Subcategorías' } = Astro.props;
+const { catalogo, productos, tabs = [], porRelevancia = false, etiquetaTabs = 'Subcategorías', ordenPorDefecto = ETIQUETAS_ORDEN.destacados } = Astro.props;
 const filtros = filtrosDesdeUrl(Astro.url.searchParams);
 const resultado = listar(productos, filtros, { porRelevancia });
 const ruta = Astro.url.pathname;
@@ -97,7 +99,7 @@ const cantidadFiltros = chips.length;
             <span class="hidden sm:inline">Ordenar por</span>
             <span class="solo-lectores sm:hidden">Ordenar por</span>
             <select name="orden" class="min-h-10 rounded-md border border-sand bg-blanco px-2 text-sm" data-select-orden>
-              {ORDENES.map((o) => <option value={o} selected={filtros.orden === o}>{ETIQUETAS_ORDEN[o]}</option>)}
+              {ORDENES.map((o) => <option value={o} selected={filtros.orden === o}>{o === 'destacados' ? ordenPorDefecto : ETIQUETAS_ORDEN[o]}</option>)}
             </select>
           </label>
           <noscript><button type="submit" class="btn btn-secundario min-h-10 px-3 py-1 text-sm">Ordenar</button></noscript>

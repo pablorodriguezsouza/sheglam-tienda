@@ -1,0 +1,237 @@
+---
+/**
+ * /admin/temas — temas de temporada (pensado para el celular): qué ven las clientas ahora y por qué; "volver al
+ * diseño normal" y "automático según fechas"; y cada tema con su vista previa, "Activar" con un toque, sus
+ * fechas y sus frases. Formularios comunes + 303 (andan sin JavaScript). Datos: admin_temas() con el JWT de la
+ * admin; cambios: /api/admin/temas/accion. Protección: src/middleware.ts.
+ */
+import Admin from '../../layouts/Admin.astro';
+import VistaPrevia from '../../components/temas/VistaPrevia.astro';
+import { CLASE_CAMPO, CLASE_ETIQUETA } from '../../components/admin/productos/comun';
+import { anunciosPorDefecto } from '../../config/site';
+import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import type { Catalogo } from '../../lib/catalogo/tipos';
+import { ventajasDe } from '../../lib/catalogo/ventajas';
+import { AdminTemasSchema, formatearDia, pisadaDe, resumenEstado, tarjetasDe, type AdminTemas, type TarjetaTema } from '../../lib/temas/admin';
+import { CAMPOS_TEXTO, ETIQUETA_TEXTO, MAX_TEXTO, TEMAS } from '../../lib/temas/definiciones';
+import { contextoTema, extraDeAnuncio, resolverTema, textosEfectivos } from '../../lib/temas/resolver';
+
+const admin = Astro.locals.admin;
+let datos: AdminTemas | null = null;
+let sinBase = false;
+if (admin) {
+  const { data, error } = await admin.supabase.rpc('admin_temas');
+  const validado = error ? null : AdminTemasSchema.safeParse(data);
+  if (validado?.success) datos = validado.data;
+  else {
+    sinBase = error?.code === 'PGRST202';
+    console.error(`admin/temas: ${error ? `rpc falló (${String(error.code)})` : 'respuesta inesperada'}`);
+    Astro.response.status = 503;
+  }
+}
+
+// La vista previa usa la foto de la portada y la configuración de la tienda (cuotas, promos, franja).
+let catalogo: Catalogo | null = null;
+try {
+  catalogo = await obtenerCatalogo();
+} catch (error) {
+  console.error(`admin/temas: sin catálogo para la vista previa (${error instanceof Error ? error.name : 'error'})`);
+}
+const contexto = catalogo ? contextoTema(catalogo) : { cuotas: 1, hayPromos2x: false };
+const portada = catalogo?.banners.find((b) => b.ubicacion === 'hero');
+const foto = portada?.imagen_mobile ?? portada?.imagen_desktop ?? null;
+const normal = {
+  anuncio: catalogo?.anuncios[0]?.texto ?? anunciosPorDefecto[0]?.texto ?? '',
+  titulo: portada?.titulo ?? 'Tu ropa deportiva favorita',
+  boton: portada?.cta_texto ?? 'Ver productos',
+};
+const franja = catalogo ? ventajasDe(catalogo.config).slice(0, 2).map((v) => `${v.emoji} ${v.texto}`).join('  ·  ') : '';
+
+const resumen = datos ? resumenEstado(datos) : null;
+const tarjetas = datos ? tarjetasDe(datos) : [];
+const pisada = pisadaDe(Astro.url.searchParams);
+const MODO = { auto: 'Automático según fechas', manual: 'Activado a mano', normal: 'Diseño normal fijo' } as const;
+
+function textoFechas(t: TarjetaTema): string | null {
+  if (!t.desde || !t.hasta) return null;
+  const rango = `del ${formatearDia(t.desde)} al ${formatearDia(t.hasta)}`;
+  if (t.fechas === 'pasado') return `Ya pasaron sus fechas (${rango}). Para que se prenda solo otra vez, cargá fechas nuevas.`;
+  return `Programado ${rango}.`;
+}
+const vistaDe = (t: TarjetaTema) => resolverTema({ clave: t.clave, textos: t.textos }, contexto);
+const boton = 'btn w-full';
+---
+<Admin titulo="Temas" seccion="temas" bajada="Navidad, San Valentín y otras fechas">
+  {!datos || !resumen ? (
+    <p class="rounded-lg bg-white p-4 shadow-suave" role="alert">
+      {sinBase
+        ? 'Falta actualizar la base de datos para usar los temas. Mientras tanto la tienda se ve con el diseño normal. Avisale a quien te armó la tienda.'
+        : 'No pudimos cargar los temas. Probá de nuevo en un rato.'}
+    </p>
+  ) : (
+    <div class="space-y-6">
+      <section aria-labelledby="titulo-ahora" class="rounded-lg bg-white p-4 shadow-suave md:p-6" data-ahora data-modo={datos.modo}>
+        <h2 id="titulo-ahora" class="font-sans text-sm font-semibold not-italic text-gris">En la tienda ahora</h2>
+        <p class="mt-1 font-serif text-2xl font-bold italic" data-tema-ahora>{resumen.titulo}</p>
+        <p class="mt-2 inline-block rounded-full bg-cream px-3 py-1 text-sm font-semibold" data-modo-texto>{MODO[datos.modo]}</p>
+        <p class="mt-2 text-sm">{resumen.detalle}</p>
+        <div class="mt-4 grid gap-2 sm:grid-cols-2">
+          {datos.modo !== 'auto' && (
+            <form method="post" action="/api/admin/temas/accion">
+              <input type="hidden" name="accion" value="automatico" />
+              <button type="submit" class={`${boton} btn-primario`} data-automatico>Automático según fechas</button>
+            </form>
+          )}
+          {datos.modo !== 'normal' && (
+            <form method="post" action="/api/admin/temas/accion">
+              <input type="hidden" name="accion" value="normal" />
+              <button type="submit" class={`${boton} btn-secundario`} data-volver-normal>Volver al diseño normal</button>
+            </form>
+          )}
+        </div>
+        <p class="mt-3 text-sm text-gris">Los cambios se ven en la tienda en menos de medio minuto.</p>
+        <a href="/" class="inline-flex min-h-11 items-center text-sm font-medium underline">Ver la tienda</a>
+      </section>
+
+      <section aria-labelledby="titulo-reglas" class="rounded-lg bg-cream p-4 md:p-6" data-reglas>
+        <h2 id="titulo-reglas" class="text-xl">Cómo funciona</h2>
+        <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm">
+          <li><strong>Activar</strong> pone ese tema ya. Lo que activás a mano manda: queda puesto hasta que lo cambies.</li>
+          <li><strong>Volver al diseño normal</strong> deja la tienda como siempre, aunque haya un tema con fechas para hoy.</li>
+          <li><strong>Automático según fechas</strong>: cada tema se prende el día «Desde» y se apaga solo después del día «Hasta» (los dos incluidos, hora de Uruguay).</li>
+          <li>Dos temas no pueden compartir fechas: si se pisan, no te deja guardarlas.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="titulo-temas">
+        <h2 id="titulo-temas" class="text-2xl">Los temas</h2>
+        <ul class="mt-3 grid items-start gap-4 lg:grid-cols-2">
+          <li class="space-y-3 rounded-lg bg-white p-4 shadow-suave" data-tema-tarjeta="normal">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xl">Diseño normal</h3>
+              {datos.vigente === null && <span class="rounded-full bg-chocolate px-3 py-1 text-sm font-semibold text-cream" data-en-tienda>En la tienda</span>}
+            </div>
+            <VistaPrevia tema={null} nombre="Diseño normal" foto={foto} normal={normal} franja={franja} />
+            {datos.modo === 'normal' ? (
+              <p class="text-sm font-semibold">✓ Está puesto fijo.</p>
+            ) : (
+              <form method="post" action="/api/admin/temas/accion">
+                <input type="hidden" name="accion" value="normal" />
+                <button type="submit" class={`${boton} btn-secundario`}>Poner el diseño normal</button>
+              </form>
+            )}
+            <p class="text-sm text-gris">Tu portada, tus anuncios y los colores de siempre (se editan en Contenido).</p>
+          </li>
+
+          {tarjetas.map((t) => {
+            const definicion = TEMAS[t.clave];
+            const efectivos = textosEfectivos(definicion, t.textos);
+            const fechas = textoFechas(t);
+            const intento = pisada?.tema === t.clave ? pisada : null;
+            const otro = intento ? tarjetas.find((x) => x.clave === intento.con) : undefined;
+            const extra = definicion.extra === 'cuotas' ? 'las cuotas sin interés' : definicion.extra === 'promos' ? 'las promos 2x' : null;
+            const extraAhora = extraDeAnuncio(definicion.extra, contexto);
+            return (
+              <li id={`tema-${t.clave}`} class="scroll-mt-20 space-y-3 rounded-lg bg-white p-4 shadow-suave" data-tema-tarjeta={t.clave}>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-xl">{definicion.nombre}</h3>
+                  {t.enLaTienda && <span class="rounded-full bg-chocolate px-3 py-1 text-sm font-semibold text-cream" data-en-tienda>En la tienda</span>}
+                </div>
+                <VistaPrevia tema={vistaDe(t)} nombre={definicion.nombre} foto={foto} normal={normal} franja={franja} />
+
+                {t.activadoAMano ? (
+                  <p class="text-sm font-semibold" data-activado>✓ Lo activaste a mano.</p>
+                ) : (
+                  <form method="post" action="/api/admin/temas/accion">
+                    <input type="hidden" name="accion" value="activar" />
+                    <input type="hidden" name="clave" value={t.clave} />
+                    <button type="submit" class={`${boton} btn-primario`} data-activar>
+                      Activar<span class="solo-lectores"> {definicion.nombre}</span>
+                    </button>
+                  </form>
+                )}
+
+                <form id={`fechas-${t.clave}`} method="post" action="/api/admin/temas/accion" class="scroll-mt-20 rounded-md border border-cream p-3" data-form-fechas>
+                  <input type="hidden" name="clave" value={t.clave} />
+                  <fieldset>
+                    <legend class="text-sm font-semibold">Fechas para que se prenda solo</legend>
+                    {fechas && <p class="mt-1 text-sm text-gris" data-fechas-guardadas>{fechas}</p>}
+                    {intento && otro?.desde && otro.hasta && (
+                      <p class="mt-2 rounded-md border border-blush-ink p-2 text-sm font-medium text-blush-ink" role="alert" data-pisada>
+                        Esas fechas se pisan con «{TEMAS[otro.clave].nombre}» (del {formatearDia(otro.desde)} al {formatearDia(otro.hasta)}). Cambiá unas u otras.
+                      </p>
+                    )}
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                      <div class="min-w-0">
+                        <label for={`desde-${t.clave}`} class={CLASE_ETIQUETA}>Desde</label>
+                        <input id={`desde-${t.clave}`} name="desde" type="date" min="2020-01-01" max="2100-12-31" required value={intento?.desde ?? t.desde ?? ''} class={`${CLASE_CAMPO} min-w-0`} />
+                      </div>
+                      <div class="min-w-0">
+                        <label for={`hasta-${t.clave}`} class={CLASE_ETIQUETA}>Hasta</label>
+                        <input id={`hasta-${t.clave}`} name="hasta" type="date" min="2020-01-01" max="2100-12-31" required value={intento?.hasta ?? t.hasta ?? ''} class={`${CLASE_CAMPO} min-w-0`} />
+                      </div>
+                    </div>
+                    <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <button type="submit" name="accion" value="fechas" class="btn btn-secundario sm:flex-1">Guardar fechas</button>
+                      {t.desde && (
+                        <button type="submit" name="accion" value="quitar_fechas" formnovalidate class="btn underline sm:flex-1">Quitar fechas</button>
+                      )}
+                    </div>
+                  </fieldset>
+                </form>
+
+                <details class="rounded-md border border-cream" data-frases>
+                  <summary class="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold">
+                    <span>Cambiar las frases{Object.keys(t.textos).length > 0 && ' (cambiadas)'}</span>
+                    <span aria-hidden="true">▾</span>
+                  </summary>
+                  <div class="space-y-3 border-t border-cream p-3">
+                    <form method="post" action="/api/admin/temas/accion" class="space-y-3">
+                      <input type="hidden" name="accion" value="frases" />
+                      <input type="hidden" name="clave" value={t.clave} />
+                      {CAMPOS_TEXTO.map((campo) => (
+                        <div>
+                          <label for={`${campo}-${t.clave}`} class={CLASE_ETIQUETA}>{ETIQUETA_TEXTO[campo]}</label>
+                          <input id={`${campo}-${t.clave}`} name={campo} type="text" maxlength={MAX_TEXTO[campo]} value={efectivos[campo]} placeholder={definicion.textos[campo]} class={CLASE_CAMPO} />
+                        </div>
+                      ))}
+                      {extra && (
+                        <label class="flex min-h-11 items-start gap-3 text-sm">
+                          <input type="checkbox" name="sumar_extra" value="si" checked={!t.textos.sin_extra} class="mt-0.5 size-5 shrink-0 accent-chocolate" />
+                          <span>
+                            Sumar {extra} al final del anuncio.
+                            <span class="block text-gris">
+                              {extraAhora ? `Hoy suma: «${extraAhora}».` : 'Hoy no suma nada porque no hay.'} Sale solo de tu configuración: no lo escribas en la frase.
+                            </span>
+                          </span>
+                        </label>
+                      )}
+                      <p class="text-sm text-gris">Si dejás un renglón vacío, se usa la frase original.</p>
+                      <button type="submit" class={`${boton} btn-primario`}>Guardar frases</button>
+                    </form>
+                    <form method="post" action="/api/admin/temas/accion">
+                      <input type="hidden" name="accion" value="restaurar" />
+                      <input type="hidden" name="clave" value={t.clave} />
+                      <button type="submit" class={`${boton} btn-secundario`} data-restaurar>Restaurar las originales</button>
+                    </form>
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  )}
+</Admin>
+
+<script>
+  // Un solo envío aunque toque dos veces (sin JavaScript los formularios andan igual).
+  for (const form of document.querySelectorAll<HTMLFormElement>('form[action="/api/admin/temas/accion"]')) {
+    let enviado = false;
+    form.addEventListener('submit', (e) => {
+      if (enviado) e.preventDefault();
+      enviado = true;
+    });
+  }
+</script>

@@ -1,0 +1,60 @@
+---
+/**
+ * Vista previa chica de un tema (o del diseño normal) para /admin/temas: barra de anuncios, logo con su
+ * adorno, portada con su foto y franja. Es una imagen para ella: no tiene links ni botones.
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import Logo from '../ui/Logo.astro';
+import AdornoLogo from './AdornoLogo.astro';
+import Decoracion from './Decoracion.astro';
+import { fuenteImagen } from '../../lib/catalogo/imagenes';
+import { cssVelo } from '../../lib/temas/definiciones';
+import type { TemaResuelto } from '../../lib/temas/resolver';
+
+interface Props {
+  /** null = diseño normal. */
+  tema: TemaResuelto | null;
+  nombre: string;
+  /** Path de la foto de la portada (bucket "contenido" o ruta del sitio). */
+  foto: string | null;
+  /** Los textos del diseño normal. */
+  normal: { anuncio: string; titulo: string; boton: string };
+  franja: string;
+}
+const { tema, nombre, foto, normal, franja } = Astro.props;
+const c = tema?.definicion.colores;
+const imagen = foto ? fuenteImagen(foto, PUBLIC_SUPABASE_URL, 'contenido') : null;
+const titulo = tema?.textos.titulo ?? normal.titulo;
+---
+<div role="img" aria-label={`Vista previa de ${nombre}: ${titulo}`} class="overflow-hidden rounded-md border border-sand text-center" data-vista-previa={tema?.clave ?? 'normal'}>
+  <div class:list={['truncate px-2 py-1 text-[11px]', !c && 'bg-chocolate text-cream']} style={c ? `background-color:${c.barra};color:${c.barraTexto}` : undefined}>
+    {tema?.anuncio ?? normal.anuncio}
+  </div>
+  <div class:list={['flex justify-center bg-white pb-1.5', tema ? 'pt-4' : 'pt-1.5']}>
+    <span class="relative block">
+      <Logo tamano={34} clase="block size-[34px]" estilo={c ? `box-shadow:0 0 0 2px ${c.acento}` : undefined} />
+      {tema && <AdornoLogo adorno={tema.definicion.adorno} />}
+    </span>
+  </div>
+  <div class="relative isolate grid h-72 place-items-center overflow-hidden bg-chocolate px-3" style={c ? `background-color:${c.fondo}` : undefined}>
+    {imagen && <img src={imagen.src} srcset={imagen.srcset} sizes="320px" alt="" loading="lazy" decoding="async" class="absolute inset-0 -z-20 size-full object-cover" />}
+    <div class:list={['absolute inset-0 -z-10', !c && 'bg-chocolate/65']} style={c ? `background:${cssVelo(c.velo)}` : undefined}></div>
+    {tema && <Decoracion decoraciones={tema.definicion.decoraciones} id={`vista-${tema.clave}`} escala={0.55} densidad={0.5} clase="-z-10" />}
+    <div class:list={['flex max-w-[17rem] flex-col items-center gap-1.5 wrap-anywhere', !c && 'text-cream']} style={c ? `color:${c.texto}` : undefined}>
+      <p class="font-script text-base" style={c ? `color:${c.acento}` : undefined}>{tema?.textos.frase ?? 'Nueva temporada'}</p>
+      <p class="font-serif text-xl font-bold italic leading-tight">{titulo}</p>
+      {tema && <p class="text-xs">{tema.textos.bajada}</p>}
+      <span
+        class:list={['mt-1 rounded-md px-3 py-1.5 text-xs font-semibold', !c && 'bg-cream text-chocolate']}
+        style={c ? `background-color:${c.boton};color:${c.botonTexto}` : undefined}
+      >
+        {tema?.textos.boton ?? normal.boton}
+      </span>
+    </div>
+  </div>
+  {franja && (
+    <div class:list={['truncate px-2 py-1.5 text-[11px] font-semibold', !c && 'bg-cream text-chocolate']} style={c ? `background-color:${c.franja};color:${c.franjaTexto}` : undefined}>
+      {franja}
+    </div>
+  )}
+</div>

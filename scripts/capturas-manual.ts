@@ -416,6 +416,11 @@ async function recorrer(browser: Browser) {
   }
   await capturar('24-config-pagos', page.locator('[data-seccion-config="pagos"]'));
 
+  // --- 6. Temas -------------------------------------------------------------------------------
+  await page.goto('/admin/temas');
+  await capturar('25-temas', page);
+  await capturar('26-tema-tarjeta', page.locator('[data-tema-tarjeta="navidad-bordo"]'));
+
   await context.close();
 }
 

@@ -133,6 +133,8 @@ test('banner con imagen: se comprime y sube al bucket de contenido y se ve en el
   await expect(banner).toBeVisible();
   const img = banner.locator('img');
   await expect(img).toHaveAttribute('src', new RegExp(`/storage/v1/object/public/contenido/${fila!.imagen_desktop}-960\\.webp$`));
+  // Es diferida (loading="lazy") y queda bien abajo del inicio: se carga al llegar.
+  await img.scrollIntoViewIfNeeded();
   await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(banner.getByRole('link', { name: 'Ver promos' })).toHaveAttribute('href', '/promo');
 

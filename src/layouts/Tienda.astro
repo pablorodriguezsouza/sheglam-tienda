@@ -9,6 +9,7 @@ import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import { brand } from '../config/brand';
 import { site } from '../config/site';
 import { whatsappTienda } from '../lib/catalogo/whatsapp-tienda';
+import { temaVigente } from '../lib/temas/tienda';
 import { siteKeyTurnstile } from '../lib/clientas/servidor';
 import { configAnalitica } from '../lib/analitica-servidor';
 import { ESTILO_AVISO_SIN_JS, requiereConsentimiento, scriptAvisoEnLinea } from '../lib/consentimiento';
@@ -56,12 +57,13 @@ const og = {
   tamano: ogPropia ? imagenOgTamano : { ancho: OG_POR_DEFECTO.ancho, alto: OG_POR_DEFECTO.alto },
 };
 const whatsapp = await whatsappTienda();
+const tema = await temaVigente();
 const turnstileSiteKey = siteKeyTurnstile();
 const analitica = configAnalitica();
 const pedirConsentimiento = requiereConsentimiento(analitica);
 ---
 <!doctype html>
-<html lang="es-UY" data-meta-pixel={analitica.metaPixelId ?? undefined} data-ga4={analitica.ga4Id ?? undefined}>
+<html lang="es-UY" data-tema={tema?.clave} data-meta-pixel={analitica.metaPixelId ?? undefined} data-ga4={analitica.ga4Id ?? undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -69,7 +71,7 @@ const pedirConsentimiento = requiereConsentimiento(analitica);
     <meta name="description" content={descripcion} />
     <link rel="canonical" href={canonical} />
     {noIndexar && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content={brand.colores.chocolate} />
+    <meta name="theme-color" content={tema?.definicion.colores.barra ?? brand.colores.chocolate} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <Fuentes />
     <!-- Aviso de privacidad: se oculta antes del primer pintado si ya se respondió (src/lib/consentimiento.ts). -->

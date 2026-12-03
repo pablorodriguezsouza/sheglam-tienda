@@ -13,7 +13,7 @@ import Toasts from '../components/admin/Toasts.astro';
 import { brand } from '../config/brand';
 import { avisoDe, type Aviso } from '../lib/admin/formularios';
 
-export type SeccionAdmin = 'resumen' | 'pedidos' | 'productos' | 'mas' | 'contenido' | 'configuracion' | 'clientas';
+export type SeccionAdmin = 'resumen' | 'pedidos' | 'productos' | 'mas' | 'contenido' | 'temas' | 'configuracion' | 'clientas';
 
 interface Props {
   titulo: string;
@@ -37,9 +37,10 @@ const principales = [
 const secundarias = [
   { id: 'clientas', href: '/admin/clientas', texto: 'Clientas', icono: 'corazon' },
   { id: 'contenido', href: '/admin/contenido', texto: 'Contenido', icono: 'imagen' },
+  { id: 'temas', href: '/admin/temas', texto: 'Temas', icono: 'temas' },
   { id: 'configuracion', href: '/admin/configuracion', texto: 'Configuración', icono: 'ajustes' },
 ] as const;
-const enMas = seccion === 'mas' || seccion === 'contenido' || seccion === 'configuracion' || seccion === 'clientas';
+const enMas = seccion === 'mas' || seccion === 'contenido' || seccion === 'temas' || seccion === 'configuracion' || seccion === 'clientas';
 ---
 <!doctype html>
 <html lang="es-UY">

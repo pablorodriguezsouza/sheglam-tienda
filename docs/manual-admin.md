@@ -12,7 +12,8 @@ Las capturas son de una tienda de prueba: los productos, los pedidos y las clien
 4. [Pedidos con Mercado Pago](#4-pedidos-con-mercado-pago)
 5. [Cambiar el banner de la portada](#5-cambiar-el-banner-de-la-portada)
 6. [Configuración: horas de reserva y otros datos](#6-configuración-horas-de-reserva-y-otros-datos)
-7. [Si algo no anda](#7-si-algo-no-anda)
+7. [Temas: Navidad, San Valentín y otras fechas](#7-temas-navidad-san-valentín-y-otras-fechas)
+8. [Si algo no anda](#8-si-algo-no-anda)
 
 ---
 
@@ -25,9 +26,9 @@ Las capturas son de una tienda de prueba: los productos, los pedidos y las clien
 
 La sesión queda guardada: la próxima vez entrás directo. Te conviene agregar la página a la pantalla de inicio del celular, así la abrís como si fuera una app.
 
-Abajo de todo tenés siempre cuatro botones: **Resumen**, **Pedidos**, **Productos** y **Más**. En _Más_ están Contenido, Configuración, Clientas, _Ver la tienda_ y **Cerrar sesión**.
+Abajo de todo tenés siempre cuatro botones: **Resumen**, **Pedidos**, **Productos** y **Más**. En _Más_ están Clientas, Contenido, Temas, Configuración, _Ver la tienda_ y **Cerrar sesión**.
 
-<img src="img/manual/02-resumen.png" alt="Resumen con las ventas de hoy, la semana y el mes" width="300"> <img src="img/manual/04-mas.png" alt="Menú Más con Clientas, Contenido, Configuración, Ver la tienda y Cerrar sesión" width="300">
+<img src="img/manual/02-resumen.png" alt="Resumen con las ventas de hoy, la semana y el mes" width="300"> <img src="img/manual/04-mas.png" alt="Menú Más con Clientas, Contenido, Temas, Configuración, Ver la tienda y Cerrar sesión" width="300">
 
 ### ¿Te olvidaste la contraseña?
 
@@ -61,7 +62,7 @@ El formulario tiene cinco partes, una abajo de la otra. Mientras cargás, todo s
 - **Descripción**: podés poner palabras en **negrita** escribiéndolas entre dos asteriscos (`**así**`). Tocá _Ver cómo queda_ para ver el resultado.
 - **Composición** y **Cuidados**: opcionales.
 - **Modelo** (con frunce, sin frunce, tiro alto, con soporte): marcá los que correspondan. Son los filtros que usan las clientas en la tienda.
-- **Destacado** y **Nuevo**: lo resaltan en la tienda.
+- **Destacado** y **Nuevo**: lo resaltan en la tienda. Los marcados como **Nuevo** salen primero en la fila **Lo nuevo** del inicio y en la página **Nuevo**. Si hay menos de 8 con stock, la tienda completa sola con lo último que publicaste.
 
 <img src="img/manual/06-producto-datos.png" alt="Parte Datos del formulario de producto" width="300">
 
@@ -220,6 +221,8 @@ Para dejar un banner preparado para una fecha (por ejemplo, un drop), completá 
 
 > **El orden** (el panel también te lo recuerda arriba de la lista): en la portada se muestra **el primero activo de la lista**. Un banner nuevo creado con **Nuevo banner** queda **primero**, así que se ve enseguida. Para volver a mostrar uno anterior, subilo con **↑ Subir** o tocá **Desactivar** en los de arriba.
 
+> Con un [tema](#7-temas-navidad-san-valentín-y-otras-fechas) puesto, se usa **la foto** de tu banner pero las frases y el botón son los del tema.
+
 En **Contenido** también están la barra de anuncios de arriba, las colecciones, los cupones, las promos y las guías de talles. Funcionan todos igual: **Editar**, **Subir / Bajar**, **Activar / Desactivar** y **Borrar**.
 
 <img src="img/manual/20-contenido.png" alt="Pantalla Contenido con todas las secciones" width="300">
@@ -265,14 +268,65 @@ Si Mercado Pago te sube la comisión y querés seguir cobrando lo mismo, usá **
 ### Otras partes
 
 - **Datos bancarios**: los ve la clienta cuando elige transferencia. Revisalos bien.
-- **WhatsApp de la tienda**: el número que usa toda la tienda. Escribilo como quieras (`099 123 456`).
+- **WhatsApp de la tienda**: el número que usa toda la tienda. Escribilo como quieras (`099 123 456`). También es el del bloque **¿No sabés qué talle sos?** del inicio (sin un número cargado, ese bloque no aparece).
 - **Envíos**: retiro en Salinas, entrega en Montevideo, agencias del interior y desde qué monto el envío es gratis.
+
+La franja que está debajo de la foto del inicio (**envío gratis**, **cuotas sin interés**, **descuento por transferencia** y **retiro en Salinas**) se arma sola con lo que cargás acá. Si algo no aplica (por ejemplo, no hay retiro), no se muestra. El envío gratis aparece solo si cargaste el monto y tenés algún envío con precio (entrega en Montevideo o agencia a precio fijo).
 
 ---
 
-## 7. Si algo no anda
+## 7. Temas: Navidad, San Valentín y otras fechas
+
+Los temas visten la tienda para fechas especiales. Andá a **Más** → **Temas**.
+
+Un tema cambia:
+
+- el **anuncio** de la barra de arriba (el del tema sale primero y los tuyos siguen);
+- la **portada**: tu misma foto con un color encima, dibujos y frases nuevas (el botón lleva a todos los productos);
+- un **adorno en el logo** (gorro, corazón, orejas…);
+- los **colores de la franja** de abajo de la foto.
+
+Tus productos, precios y promos no cambian. Hay estos temas: **Navidad bordó y dorado** (con luces), **Navidad rojo con moño**, **Año Nuevo**, **San Valentín** y **Pascua**. De cada uno ves una muestra chiquita antes de ponerlo.
+
+<img src="img/manual/25-temas.png" alt="Pantalla Temas: qué se ve ahora en la tienda y cómo funciona" width="300"> <img src="img/manual/26-tema-tarjeta.png" alt="Un tema con su muestra, el botón Activar y las fechas" width="300">
+
+Arriba de todo, **En la tienda ahora** te dice qué están viendo las clientas y por qué.
+
+### Ponerlo ya
+
+Tocá **Activar** en el tema que quieras. Listo. Queda puesto **hasta que lo cambies**, aunque haya fechas cargadas.
+
+### Sacarlo
+
+Tocá **Volver al diseño normal** (arriba de todo). La tienda vuelve como siempre y **ningún tema se prende solo**, aunque tenga fechas para hoy.
+
+### Que se prenda y se apague solo
+
+1. En el tema, completá **Desde** y **Hasta** y tocá **Guardar fechas**. Los dos días cuentan: si ponés del 8 al 25, el 25 todavía se ve.
+2. Arriba de todo tiene que decir **Automático según fechas**. Si dice _Activado a mano_ o _Diseño normal fijo_, tocá el botón **Automático según fechas**.
+
+A tener en cuenta:
+
+- **Dos temas no pueden tener días en común.** Si se pisan, no se guardan y te dice con cuál.
+- Las fechas son para esa vez: **para el año que viene hay que cargarlas de nuevo**.
+- Para borrarlas, tocá **Quitar fechas**.
+
+### Cambiar las frases
+
+1. En el tema, tocá **Cambiar las frases**.
+2. Escribí lo que quieras en cada renglón y tocá **Guardar frases**. Si dejás un renglón vacío, vuelve la frase original.
+3. Para volver a todas las originales, tocá **Restaurar las originales**.
+
+En Navidad bordó se suman solas las **cuotas sin interés** y en San Valentín las **promos 2x** (solo si tenés una activa). Salen de tu configuración, así nunca quedan viejas: **no hace falta que las escribas**. Si no querés que aparezcan, destildá la casilla.
+
+Cualquier cambio tarda **menos de medio minuto** en verse en la tienda.
+
+---
+
+## 8. Si algo no anda
 
 - **Un cartel rojo en el Resumen que dice "Las tareas automáticas no están funcionando"**: las reservas vencidas no se están liberando solas. No es algo que puedas arreglar desde el panel: avisale a quien te armó la tienda. Si te pide más datos, tocá **Detalle técnico** en el mismo cartel y mandale una captura.
 - **"Probá de nuevo en un rato"** o un error al guardar: esperá un minuto y volvé a intentar. Si sigue, sacale una captura y mandala.
 - **Algo que guardaste no aparece en la tienda**: esperá medio minuto y recargá.
+- **En Temas dice que falta actualizar la base de datos**: la tienda sigue andando con el diseño normal. Avisale a quien te armó la tienda.
 - **Te pide que recargues la página en Configuración**: es porque guardaste lo mismo desde otra pestaña o dispositivo. Recargá y volvé a hacer el cambio.

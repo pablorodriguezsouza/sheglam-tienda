@@ -1,0 +1,30 @@
+---
+/**
+ * Franja de ventajas debajo de la portada: envío gratis, cuotas, descuento por transferencia y retiro, según la
+ * configuración (src/lib/catalogo/ventajas.ts). Sin ninguna, no se muestra. Con un tema, sus colores.
+ */
+import type { Ventaja } from '../../lib/catalogo/ventajas';
+import type { ColoresTema } from '../../lib/temas/definiciones';
+
+interface Props {
+  ventajas: readonly Ventaja[];
+  colores?: Pick<ColoresTema, 'franja' | 'franjaTexto'> | undefined;
+}
+const { ventajas, colores } = Astro.props;
+---
+{ventajas.length > 0 && (
+  <section
+    class:list={[colores ? undefined : 'bg-cream text-chocolate']}
+    style={colores ? `background-color:${colores.franja};color:${colores.franjaTexto}` : undefined}
+    aria-label="Beneficios"
+    data-franja
+  >
+    <ul class="mx-auto flex max-w-7xl flex-wrap items-center justify-center px-2 py-3 text-center text-xs font-semibold sm:text-sm md:px-8">
+      {ventajas.map((v) => (
+        <li class="basis-1/2 px-0.5 py-1.5 text-balance lg:basis-1/4" data-ventaja={v.id}>
+          <span aria-hidden="true">{v.emoji}</span> {v.texto}
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

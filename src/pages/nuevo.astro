@@ -1,0 +1,24 @@
+---
+/** "Lo nuevo": los productos marcados como Nuevo, completando con los últimos publicados (ver novedades()). */
+import Tienda from '../layouts/Tienda.astro';
+import Listado from '../components/listado/Listado.astro';
+import Migas from '../components/ui/Migas.astro';
+import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import { accesosVerTodo, filtrosDesdeUrl, hayFiltrosActivos, novedades } from '../lib/catalogo/consultas';
+
+const catalogo = await obtenerCatalogo();
+const filtros = filtrosDesdeUrl(Astro.url.searchParams);
+---
+<Tienda
+  titulo="Lo nuevo"
+  descripcion="Lo último que entró a SHE GLAM: conjuntos, tops, calzas y shorts nuevos. Envíos a todo Uruguay."
+  noIndexar={hayFiltrosActivos(filtros)}
+  pagina={filtros.pagina}
+>
+  <div class="contenedor py-6 md:py-10">
+    <Migas items={[{ nombre: 'Lo nuevo' }]} />
+    <h1 class="mb-4 mt-3 text-4xl">Lo nuevo ✨</h1>
+    <!-- Sin elegir otro orden, se respeta el de novedades(): lo último primero. -->
+    <Listado catalogo={catalogo} productos={novedades(catalogo.productos)} tabs={accesosVerTodo(catalogo, 'nuevo')} etiquetaTabs="Categorías" porRelevancia ordenPorDefecto="Lo último primero" />
+  </div>
+</Tienda>

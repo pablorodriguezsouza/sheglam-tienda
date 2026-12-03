@@ -206,7 +206,7 @@ test('panel: login, resumen, producto nuevo con foto, pedidos, contenido y confi
   // La miniatura viene de Supabase Storage (img-src).
   await expect.poll(() => page.locator('[data-foto="1"] img').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
 
-  for (const ruta of ['/admin/productos', '/admin/pedidos', '/admin/clientas', '/admin/contenido', '/admin/configuracion', '/admin/mas']) {
+  for (const ruta of ['/admin/productos', '/admin/pedidos', '/admin/clientas', '/admin/contenido', '/admin/temas', '/admin/configuracion', '/admin/mas']) {
     await visitar(page, ruta, { admin: true });
   }
 

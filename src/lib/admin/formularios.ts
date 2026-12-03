@@ -129,6 +129,24 @@ export const AVISOS: Readonly<Record<string, Aviso>> = {
   'clientas-ajustes-guardados': { tipo: 'exito', texto: 'Listo: guardamos los topes de emails y avisos.' },
   'clientas-version': { tipo: 'error', texto: 'La configuración cambió mientras tanto (otra pestaña). Fijate los valores y guardá de nuevo.' },
   'clientas-error': { tipo: 'error', texto: 'No pudimos hacerlo ahora. Probá de nuevo en un rato.' },
+  // Temas: src/lib/temas/admin.ts
+  'tema-activado': { tipo: 'exito', texto: 'Listo: activaste el tema. En la tienda se ve en menos de medio minuto.' },
+  'tema-normal': { tipo: 'exito', texto: 'Listo: la tienda vuelve al diseño normal (en menos de medio minuto).' },
+  'tema-automatico': { tipo: 'exito', texto: 'Listo: ahora los temas se prenden y se apagan solos según sus fechas.' },
+  'tema-sin-cambios': { tipo: 'info', texto: 'Ya estaba así: no cambió nada.' },
+  'tema-fechas-guardadas': { tipo: 'exito', texto: 'Guardamos las fechas: el tema se prende y se apaga solo.' },
+  'tema-fechas-guardadas-sin-auto': { tipo: 'info', texto: 'Guardamos las fechas, pero ahora no se aplican: tocá «Automático según fechas».' },
+  'tema-fechas-pasadas': { tipo: 'info', texto: 'Guardamos las fechas, pero ya pasaron: con esas fechas el tema no se va a prender.' },
+  'tema-fechas-quitadas': { tipo: 'exito', texto: 'Listo: le sacamos las fechas a ese tema.' },
+  'tema-fechas-pisadas': { tipo: 'error', texto: 'No guardamos las fechas: se pisan con las de otro tema.' },
+  'tema-fechas-incompletas': { tipo: 'error', texto: 'Completá la fecha de inicio y la de fin.' },
+  'tema-fechas-orden': { tipo: 'error', texto: 'La fecha de fin no puede ser anterior a la de inicio.' },
+  'tema-fechas-invalidas': { tipo: 'error', texto: 'Revisá las fechas: alguna no es válida.' },
+  'tema-frases-guardadas': { tipo: 'exito', texto: 'Listo: guardamos las frases. En la tienda se ven en menos de medio minuto.' },
+  'tema-frases-restauradas': { tipo: 'exito', texto: 'Listo: volvimos a las frases originales.' },
+  'tema-frases-invalidas': { tipo: 'error', texto: 'No guardamos: alguna frase es demasiado larga.' },
+  'temas-sin-base': { tipo: 'error', texto: 'Falta actualizar la base de datos para usar los temas. Avisale a quien te armó la tienda.' },
+  'temas-error': { tipo: 'error', texto: 'No pudimos hacerlo ahora. Probá de nuevo en un rato.' },
 };
 
 export function avisoDe(codigo: string | null | undefined): Aviso | undefined {

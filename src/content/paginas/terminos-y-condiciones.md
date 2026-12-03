@@ -1,6 +1,6 @@
 ---
 titulo: Términos y condiciones
-descripcion: Condiciones de compra en la tienda online de SHE GLAM: precios, pagos, reservas, envíos, cambios y derecho de arrepentimiento.
+descripcion: Condiciones de compra en la tienda online de SHE GLAM: precios, pagos, reservas, envíos, cambios y devoluciones.
 ---
 Estos términos regulan las compras en la tienda online de SHE GLAM. Al hacer un pedido aceptás estas condiciones, así que te pedimos que las leas con atención.
 
@@ -31,9 +31,9 @@ Al hacer el pedido reservamos las prendas mientras se acredita el pago: {{reserv
 
 Las opciones, costos y plazos están en [Envíos y entregas](/envios). {{envio_gratis}}
 
-## Cambios, devoluciones y derecho de arrepentimiento
+## Cambios y devoluciones
 
-Tenés derecho a arrepentirte de la compra en los términos de la **Ley 17.250 de Defensa del Consumidor**. Las condiciones de cambio y arrepentimiento están en [Cambios y devoluciones](/cambios-y-devoluciones).
+Las condiciones están en [Cambios y devoluciones](/cambios-y-devoluciones).
 
 ## Cupones y promociones
 

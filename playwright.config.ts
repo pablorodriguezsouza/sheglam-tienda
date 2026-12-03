@@ -18,6 +18,8 @@ const CRON_SECRET_E2E = 'e2e-cron-secret-solo-para-pruebas-0123456789';
 
 /** Tests que cambian la configuración global (proyectos config-*). */
 const CONFIG_GLOBAL = /admin-configuracion\.spec\.ts/;
+/** Tests que cambian el tema de toda la tienda (proyectos temas-*). */
+const TEMAS_GLOBAL = /[\\/]temas\.spec\.ts/;
 
 /** El sitio corre contra un "Supabase" local (PGlite + RPC + storage) sin Docker. */
 const ENTORNO_LOCAL = {
@@ -59,12 +61,15 @@ export default defineConfig({
     storageState: { cookies: [], origins: [{ origin: `http://localhost:${PUERTO}`, localStorage: [{ name: AVISO_PRIVACIDAD, value: 'visto' }] }] },
   },
   projects: [
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: CONFIG_GLOBAL },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testIgnore: CONFIG_GLOBAL },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: [CONFIG_GLOBAL, TEMAS_GLOBAL] },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testIgnore: [CONFIG_GLOBAL, TEMAS_GLOBAL] },
     // Cambian la configuración GLOBAL de la tienda (WhatsApp, comisiones, precios de lista): corren al final,
     // solas y una detrás de la otra, para no cambiarle los precios ni el WhatsApp a los demás tests.
     { name: 'config-mobile', use: { ...devices['Pixel 7'] }, testMatch: CONFIG_GLOBAL, dependencies: ['mobile', 'desktop'] },
     { name: 'config-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testMatch: CONFIG_GLOBAL, dependencies: ['config-mobile'] },
+    // Cambian el TEMA de toda la tienda (portada, barra, logo): igual, al final y de a uno.
+    { name: 'temas-mobile', use: { ...devices['Pixel 7'] }, testMatch: TEMAS_GLOBAL, dependencies: ['config-desktop'] },
+    { name: 'temas-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } }, testMatch: TEMAS_GLOBAL, dependencies: ['temas-mobile'] },
   ],
   // reuseExistingServer: false en los dos: un `npm run dev` o un Supabase local que ya estén corriendo
   // pueden apuntar a otra base (o no tener /__test/*), y los tests escribirían ahí. Si el puerto está

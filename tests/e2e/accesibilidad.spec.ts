@@ -28,6 +28,8 @@ function sinSerias(serias: Violacion[], contexto: string) {
 /** Todas las páginas públicas (con y sin datos). */
 const PUBLICAS = [
   '/',
+  '/productos',
+  '/nuevo',
   '/categoria/calzas',
   '/categoria/calzas/largas',
   '/categoria/tops?talle=M',
@@ -107,6 +109,7 @@ test.describe('axe en el panel', () => {
       '/admin/productos/nuevo',
       '/admin/clientas',
       '/admin/contenido',
+      '/admin/temas',
       '/admin/configuracion',
       '/admin/mas',
     ]) {

@@ -1,16 +1,20 @@
 ---
 import Icono from '../ui/Icono.astro';
 import Logo from '../ui/Logo.astro';
+import AdornoLogo from '../temas/AdornoLogo.astro';
 import BarraAnuncios from './BarraAnuncios.astro';
 import { anunciosPorDefecto, menuPrincipal as menuFijo, type ItemMenu } from '../../config/site';
-import { obtenerCatalogo } from '../../lib/catalogo/fuente';
+import { obtenerDatosTienda } from '../../lib/catalogo/fuente';
 import { categoriasRaiz, hijasDe, productosEnPromo, urlCategoria } from '../../lib/catalogo/consultas';
+import { contextoTema, resolverTema, type TemaResuelto } from '../../lib/temas/resolver';
 
-// Menú y anuncios salen del catálogo; si la base no responde, se usa el menú fijo.
+// Menú y anuncios salen del catálogo; si la base no responde, se usa el menú fijo y el diseño normal.
 let menuPrincipal: readonly ItemMenu[] = menuFijo;
 let anuncios: readonly { texto: string; href?: string | undefined }[] = anunciosPorDefecto;
+let tema: TemaResuelto | null = null;
 try {
-  const catalogo = await obtenerCatalogo();
+  const { catalogo, tema: temaPublico } = await obtenerDatosTienda();
+  tema = resolverTema(temaPublico, contextoTema(catalogo));
   menuPrincipal = [
     { nombre: 'Ver todo', href: '/productos' },
     ...categoriasRaiz(catalogo).map((c) => {
@@ -28,17 +32,27 @@ try {
   console.error('Header: usando menú fijo', error);
 }
 
+// Con un tema, su anuncio va primero y los de la dueña siguen rotando después.
+if (tema) anuncios = [{ texto: tema.anuncio }, ...anuncios];
+// Las orejas y el gorro de fiesta asoman bastante arriba del logo: un poco más de aire.
+const adornoAlto = tema?.definicion.adorno === 'orejas' || tema?.definicion.adorno === 'gorro-fiesta';
+
 const rutaActual = Astro.url.pathname;
 const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(`${href}/`);
 ---
-<BarraAnuncios anuncios={anuncios} />
+<BarraAnuncios anuncios={anuncios} colores={tema?.definicion.colores} />
 
 <header
   class="group/header sticky top-0 z-40 border-b border-sand/60 bg-blanco/95 backdrop-blur"
   data-header
   data-compacto="false"
 >
-  <div class="contenedor flex items-center justify-between gap-2 py-3 transition-[padding] duration-200 group-data-[compacto=true]/header:py-1.5">
+  <div
+    class:list={[
+      'contenedor flex items-center justify-between gap-2 transition-[padding] duration-200',
+      adornoAlto ? 'pb-3 pt-5 group-data-[compacto=true]/header:pb-1.5 group-data-[compacto=true]/header:pt-4' : 'py-3 group-data-[compacto=true]/header:py-1.5',
+    ]}
+  >
     <button
       type="button"
       class="grid size-11 place-items-center rounded-full hover:bg-cream lg:hidden"
@@ -51,10 +65,14 @@ const esActual = (href: string) => rutaActual === href || rutaActual.startsWith(
     </button>
 
     <a href="/" class="shrink-0" aria-label="SHE GLAM, ir al inicio">
-      <Logo
-        tamano={56}
-        clase="size-14 transition-[width,height] duration-200 group-data-[compacto=true]/header:size-11"
-      />
+      <span class="relative block">
+        <Logo
+          tamano={56}
+          clase="block size-14 transition-[width,height] duration-200 group-data-[compacto=true]/header:size-11"
+          estilo={tema ? `box-shadow:0 0 0 2px ${tema.definicion.colores.acento}` : undefined}
+        />
+        {tema && <AdornoLogo adorno={tema.definicion.adorno} />}
+      </span>
     </a>
 
     <nav aria-label="Principal" class="hidden flex-1 lg:block">

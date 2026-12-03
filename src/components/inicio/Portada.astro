@@ -1,0 +1,85 @@
+---
+/**
+ * La portada del inicio: la foto del banner "Portada" (panel → Contenido) oscurecida y el texto centrado.
+ * Con un tema de temporada: la misma foto con el velo del tema, sus frases, sus dibujos y el botón a "Ver
+ * todo". La foto se carga igual en los dos casos (es el LCP): los dibujos son SVG dentro del HTML.
+ * Colores del tema por atributos style= (la CSP los permite; sin <style> en línea).
+ */
+import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
+import Decoracion from '../temas/Decoracion.astro';
+import { fuenteImagen } from '../../lib/catalogo/imagenes';
+import type { Catalogo } from '../../lib/catalogo/tipos';
+import { cssVelo } from '../../lib/temas/definiciones';
+import type { TemaResuelto } from '../../lib/temas/resolver';
+
+interface Props {
+  banner: Catalogo['banners'][number] | undefined;
+  /** Mostrar "Promos 2x" en el diseño normal. */
+  hayPromos: boolean;
+  tema: TemaResuelto | null;
+}
+const { banner: hero, hayPromos, tema } = Astro.props;
+const contenido = (path: string) => fuenteImagen(path, PUBLIC_SUPABASE_URL, 'contenido');
+const heroDesktop = hero?.imagen_desktop ? contenido(hero.imagen_desktop) : null;
+const heroMobile = hero?.imagen_mobile ? contenido(hero.imagen_mobile) : null;
+const c = tema?.definicion.colores;
+---
+<!-- Portada: la foto de fondo con un velo y el texto con los botones centrados encima. -->
+<section
+  class:list={[
+    'relative isolate grid min-h-[70svh] place-items-center overflow-hidden px-4 text-center md:min-h-[min(78svh,45rem)]',
+    tema ? 'py-28' : 'bg-chocolate py-16',
+  ]}
+  style={c ? `background-color:${c.fondo};--tema-foco:${c.acento}` : undefined}
+  data-portada
+  data-tema-portada={tema?.clave}
+  data-zona-tema={tema ? '' : undefined}
+>
+  {heroDesktop && (
+    <picture class="absolute inset-0 -z-20" data-hero-imagen>
+      {heroMobile && <source media="(max-width: 767px)" srcset={heroMobile.srcset ?? heroMobile.src} sizes="100vw" width="400" height="500" />}
+      <img
+        src={heroDesktop.src}
+        srcset={heroDesktop.srcset}
+        sizes="100vw"
+        alt=""
+        width="1600"
+        height="900"
+        fetchpriority="high"
+        class="size-full object-cover"
+      />
+    </picture>
+  )}
+  {tema && c ? (
+    <>
+      <div class="absolute inset-0 -z-10" style={`background:${cssVelo(c.velo)}`} aria-hidden="true" />
+      <Decoracion decoraciones={tema.definicion.decoraciones} id="deco-portada" clase="-z-10" />
+      <div class="flex max-w-3xl flex-col items-center gap-4 wrap-anywhere" style={`color:${c.texto}`}>
+        <p class="font-script text-3xl md:text-4xl" style={`color:${c.acento}`} data-tema-frase>{tema.textos.frase}</p>
+        <h1 class="text-4xl text-balance md:text-6xl" style={`color:${c.texto}`}>{tema.textos.titulo}</h1>
+        <p class="max-w-md text-lg" data-tema-bajada>{tema.textos.bajada}</p>
+        <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+          <a href="/productos" class="btn min-w-48 hover:underline" style={`background-color:${c.boton};color:${c.botonTexto}`} data-tema-boton>
+            {tema.textos.boton}
+          </a>
+          {tema.hayPromos2x && (
+            <a href="/promo" class="btn min-w-48 border-[1.5px] hover:underline" style={`border-color:${c.texto};color:${c.texto}`}>Promos 2x</a>
+          )}
+        </div>
+      </div>
+    </>
+  ) : (
+    <>
+      <div class="absolute inset-0 -z-10 bg-chocolate/65" aria-hidden="true" />
+      <div class="flex max-w-3xl flex-col items-center gap-5 text-cream">
+        <p class="font-script text-2xl">Nueva temporada</p>
+        <h1 class="text-4xl text-blanco drop-shadow-lg md:text-6xl">{hero?.titulo ?? 'Tu ropa deportiva favorita'}</h1>
+        {hero?.subtitulo && <p class="max-w-md text-lg">{hero.subtitulo}</p>}
+        <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+          <a href={hero?.cta_url ?? '/productos'} class="btn min-w-44 bg-cream text-chocolate hover:bg-blanco">{hero?.cta_texto ?? 'Ver productos'}</a>
+          {hayPromos && <a href="/promo" class="btn min-w-44 border-[1.5px] border-blanco text-blanco hover:bg-blanco/15">Promos 2x</a>}
+        </div>
+      </div>
+    </>
+  )}
+</section>

@@ -1,12 +1,12 @@
 /**
  * sitemap.xml y robots.txt (los sirven src/pages/sitemap.xml.ts y src/pages/robots.txt.ts).
  *
- * El sitemap lista solo lo indexable: home, categorías, colecciones, promo (si hay), productos publicados (el
+ * El sitemap lista solo lo indexable: home, "Ver todo", lo nuevo y promo (si hay), categorías, colecciones, productos publicados (el
  * catálogo público ya trae solo esos) y páginas de contenido. Nada del panel, checkout, pedidos, pagos,
  * seguimiento, favoritos, newsletter ni avisos de stock (esas rutas, además, las bloquea robots.txt).
  */
 import type { Catalogo } from '../catalogo/tipos';
-import { productosEnPromo, urlCategoria } from '../catalogo/consultas';
+import { novedades, productosEnPromo, urlCategoria } from '../catalogo/consultas';
 
 /** Rutas que los buscadores no tienen que recorrer (prefijos). */
 export const RUTAS_BLOQUEADAS = [
@@ -26,6 +26,7 @@ export function rutasDelSitemap(catalogo: Catalogo, paginasContenido: readonly s
   const rutas = [
     '/',
     '/productos',
+    ...(novedades(catalogo.productos).length > 0 ? ['/nuevo'] : []),
     ...catalogo.categorias.map((c) => urlCategoria(catalogo, c)),
     ...catalogo.colecciones.map((c) => `/coleccion/${c.slug}`),
     ...(productosEnPromo(catalogo).length > 0 ? ['/promo'] : []),

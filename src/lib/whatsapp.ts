@@ -27,6 +27,9 @@ export function numeroWhatsappTienda(entrada: { settings: string | null | undefi
   return entrada.produccion ? null : entrada.respaldo;
 }
 
+/** Mensaje ya escrito del bloque "¿No sabés qué talle sos?" del inicio. */
+export const MENSAJE_CONSULTA_TALLE = '¡Hola SHEGLAM! No sé qué talle soy, ¿me ayudan a elegir? 🤎';
+
 /** Link de WhatsApp (con el mensaje ya escrito, si hay). */
 export function urlWhatsApp(numero: string, mensaje?: string): string {
   const base = `https://wa.me/${numero}`;

@@ -36,6 +36,8 @@
 @keyframes entrar-abajo { from { transform: translateY(100%); } to { transform: translateY(0); } }
 
 @layer components {
+  /* Temas de temporada: sobre sus fondos, el contorno del foco usa un color que contrasta (--tema-foco). */
+  [data-zona-tema] :focus-visible { outline-color: var(--tema-foco, currentColor); }
   /* Aviso de privacidad ya respondido: lo marca el script en línea del <head> antes de pintar. */
   html[data-aviso-cerrado] [data-aviso-privacidad] { display: none; }
   .carrito-drawer[open] { animation: entrar-derecha var(--duracion-lenta) ease-out; }

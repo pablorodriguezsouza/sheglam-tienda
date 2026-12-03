@@ -281,3 +281,27 @@ Arreglos cosméticos para antes de mostrarle la tienda a la dueña (van por el a
 - Textos de envíos, cambios y arrepentimiento, pagos y "Sobre SHEGLAM"; sin mail en el sitio; sin cartel de borrador ni notas [COMPLETAR]/[VERIFICAR]; sin razón social/RUT/domicilio (no tiene empresa). A pedido suyo se sacaron las secciones de garantía y precios de Cambios, y quién paga la devolución / no reintegro del envío en arrepentimiento. Los legales siguen sin revisión profesional.
 - Portada con foto de fondo oscurecida, "Ver productos" → `/productos` ("Ver todo"), logo real.
 - Revisión de pagos con Cron Triggers confirmada en producción (status 200).
+
+## Temas de temporada y mejoras del inicio (2026-12-02)
+
+### Falta publicar
+- Aplicar la migración `20261202000001_temas.sql` (`npx supabase@2 db push --linked --dry-run` tiene que listar solo esa; después sin `--dry-run`) y `npm run publicar`. El orden no importa: el código sin la migración muestra el diseño normal (y *Temas* avisa que falta actualizar la base) y la base nueva con el código anterior no cambia nada.
+- Después de publicar: mirar el inicio en el celular de ella (franja, *Lo nuevo*, bloque de talles), activar un tema, volver al normal, y medir el inicio con PageSpeed Insights.
+
+### Decisiones (para revisar si hiciera falta)
+- **Programaciones que se pisan: se impiden** (no hay regla de prioridad que explicar).
+- **Fechas concretas, no anuales**: cada año se cargan de nuevo (el panel avisa cuando ya pasaron).
+- **La franja reemplaza a la sección de beneficios** que estaba más abajo (decían lo mismo).
+- **"Envío gratis"** en la franja solo si algún envío habilitado lo cobra la tienda (con retiro o "paga al recibir" el monto mínimo no cambia nada). La ficha del producto y *Envíos* siguen mostrándolo con solo tener el monto cargado.
+- **Lo nuevo** completa hasta 8 con los publicados más recientes.
+- **Maquetas**: se hicieron los dos temas de Navidad elegidos (bordó y rojo); rosa y crema, no. En San Valentín el velo quedó apenas más opaco arriba (0,82 en vez de 0,78) para que el texto cumpla AA con cualquier foto.
+
+### Para revisar (baja)
+- Si no hay **ningún** anuncio cargado, la barra usa los de respaldo de `src/config/site.ts`, que tienen un *"10% off"* escrito a mano (con o sin tema). Conviene que salga de la configuración o sacarlo.
+- La vista previa de *Temas* usa el catálogo público (en producción, hasta 30 s viejo) y la foto de la portada.
+- Los dibujos se probaron con la foto de ejemplo: mirarlos una vez con la foto real de la portada.
+
+## Aviso de arrepentimiento (2026-12-02)
+
+- **Decisión de la dueña (2026-12-02): sin aviso de arrepentimiento. Legalmente se exige informarlo (art. 16 Ley 17.250; si no, la clienta puede ejercerlo en cualquier momento) y la Ley 20.531 pide "Botón de arrepentimiento" y 10 días desde el 1/1/2027.**
+- Se sacó de la ficha de producto, las preguntas frecuentes, Cambios y devoluciones (la sección entera) y Términos. No se agregó ningún texto que niegue el derecho. Los puntos de arrepentimiento de *Fase 6a — Revisar con un profesional* quedan sin texto publicado: repasarlos con el profesional.

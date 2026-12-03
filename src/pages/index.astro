@@ -1,15 +1,19 @@
 ---
 import Tienda from '../layouts/Tienda.astro';
-import Icono from '../components/ui/Icono.astro';
 import Carrusel from '../components/ui/Carrusel.astro';
 import CuentaRegresiva from '../components/ui/CuentaRegresiva.astro';
 import TarjetaProducto from '../components/producto/TarjetaProducto.astro';
 import ImagenProducto from '../components/producto/ImagenProducto.astro';
 import ComprarVarios from '../components/producto/ComprarVarios.astro';
-import { obtenerCatalogo } from '../lib/catalogo/fuente';
+import Portada from '../components/inicio/Portada.astro';
+import FranjaVentajas from '../components/inicio/FranjaVentajas.astro';
+import BloqueTalle from '../components/inicio/BloqueTalle.astro';
+import { obtenerDatosTienda } from '../lib/catalogo/fuente';
 import {
+  MAX_LO_NUEVO,
   categoriasRaiz,
   estaAgotado,
+  novedades,
   ordenar,
   productosDeCategoria,
   productosEnPromo,
@@ -17,8 +21,10 @@ import {
   textoPromo,
   urlCategoria,
 } from '../lib/catalogo/consultas';
-import { calcularPrecios } from '../lib/precios/calcularPrecios';
-import { formatearPorcentaje, formatearPrecio } from '../lib/formato/moneda';
+import { ventajasDe } from '../lib/catalogo/ventajas';
+import { formatearPrecio } from '../lib/formato/moneda';
+import { contextoTema, resolverTema } from '../lib/temas/resolver';
+import { numeroWhatsappTienda } from '../lib/whatsapp';
 import { site } from '../config/site';
 import { PUBLIC_SUPABASE_URL } from 'astro:env/client';
 import BannerContenido from '../components/layout/BannerContenido.astro';
@@ -28,15 +34,17 @@ import { fuenteImagen } from '../lib/catalogo/imagenes';
 import { jsonLdOrganizacion, jsonLdSitioWeb, serializarJsonLd } from '../lib/seo/jsonld';
 import { urlAbsoluta } from '../lib/seo/urls';
 
-const catalogo = await obtenerCatalogo();
-const { config } = catalogo;
+const { catalogo, tema: temaPublico } = await obtenerDatosTienda();
+const tema = resolverTema(temaPublico, contextoTema(catalogo));
 
 const hero = catalogo.banners.find((b) => b.ubicacion === 'hero');
 const secundarios = catalogo.banners.filter((b) => b.ubicacion === 'secundario');
 // Imágenes del contenido (panel → Contenido): bucket "contenido" en 480/960/1600; los placeholders "/..." tal cual.
 const contenido = (path: string) => fuenteImagen(path, PUBLIC_SUPABASE_URL, 'contenido');
-const heroDesktop = hero?.imagen_desktop ? contenido(hero.imagen_desktop) : null;
-const heroMobile = hero?.imagen_mobile ? contenido(hero.imagen_mobile) : null;
+const ventajas = ventajasDe(catalogo.config);
+const loNuevo = novedades(catalogo.productos).filter((p) => !estaAgotado(p)).slice(0, MAX_LO_NUEVO);
+// El mismo WhatsApp de toda la tienda (settings.whatsapp, ya viene en el catálogo).
+const whatsapp = numeroWhatsappTienda({ settings: catalogo.config.whatsapp, produccion: import.meta.env.PROD, respaldo: site.whatsapp });
 
 // Tiles: categorías raíz con la foto de su primer producto + Promo
 const tiles = [
@@ -71,22 +79,6 @@ const conjuntos = catalogo.conjuntos
 const look = catalogo.looks[0] ?? null;
 const productosLook = look ? productosPorIds(catalogo, look.hotspots.map((h) => h.product_id)) : [];
 
-const ejemplo = calcularPrecios(2490, config);
-const beneficios = [
-  { icono: 'camion', titulo: 'Envíos a todo el país', texto: 'Retiro en Salinas y entregas en Montevideo' },
-  { icono: 'tarjeta', titulo: `Hasta ${config.cuotas_sin_interes_max} cuotas sin interés`, texto: 'Con Mercado Pago' },
-  {
-    icono: 'banco',
-    titulo: ejemplo.ahorroPct > 0 ? `${formatearPorcentaje(ejemplo.ahorroPct, 2)} off con transferencia` : 'Pagá con transferencia',
-    texto: 'También pagando en efectivo',
-  },
-  {
-    icono: 'cambio',
-    titulo: config.envio_gratis_umbral ? `Envío gratis desde ${formatearPrecio(config.envio_gratis_umbral)}` : 'Cambios fáciles',
-    texto: 'Te ayudamos por WhatsApp',
-  },
-] as const;
-
 // Datos estructurados de la home: la marca (logo, Instagram) y el sitio con su buscador (/buscar?q=).
 const sitio = Astro.site ?? Astro.url.origin;
 const inicio = urlAbsoluta('/', sitio);
@@ -96,34 +88,23 @@ const sitioWeb = jsonLdSitioWeb({ nombre: site.nombre, url: inicio, idioma: site
 <Tienda>
   <script slot="head" type="application/ld+json" set:html={serializarJsonLd(organizacion)} />
   <script slot="head" type="application/ld+json" set:html={serializarJsonLd(sitioWeb)} />
-  <!-- Hero: la foto de fondo oscurecida y el texto con los botones centrados encima. -->
-  <section class="relative isolate grid min-h-[70svh] place-items-center overflow-hidden bg-chocolate px-4 py-16 text-center md:min-h-[min(78svh,45rem)]">
-    {heroDesktop && (
-      <picture class="absolute inset-0 -z-20" data-hero-imagen>
-        {heroMobile && <source media="(max-width: 767px)" srcset={heroMobile.srcset ?? heroMobile.src} sizes="100vw" width="400" height="500" />}
-        <img
-          src={heroDesktop.src}
-          srcset={heroDesktop.srcset}
-          sizes="100vw"
-          alt=""
-          width="1600"
-          height="900"
-          fetchpriority="high"
-          class="size-full object-cover"
-        />
-      </picture>
-    )}
-    <div class="absolute inset-0 -z-10 bg-chocolate/65" aria-hidden="true"></div>
-    <div class="flex max-w-3xl flex-col items-center gap-5 text-cream">
-      <p class="font-script text-2xl">Nueva temporada</p>
-      <h1 class="text-4xl text-blanco drop-shadow-lg md:text-6xl">{hero?.titulo ?? 'Tu ropa deportiva favorita'}</h1>
-      {hero?.subtitulo && <p class="max-w-md text-lg">{hero.subtitulo}</p>}
-      <div class="mt-2 flex flex-col gap-3 sm:flex-row">
-        <a href={hero?.cta_url ?? '/productos'} class="btn min-w-44 bg-cream text-chocolate hover:bg-blanco">{hero?.cta_texto ?? 'Ver productos'}</a>
-        {promos2x.length > 0 && <a href="/promo" class="btn min-w-44 border-[1.5px] border-blanco text-blanco hover:bg-blanco/15">Promos 2x</a>}
+  <Portada banner={hero} hayPromos={promos2x.length > 0} tema={tema} />
+  <FranjaVentajas ventajas={ventajas} colores={tema?.definicion.colores} />
+
+  <!-- Lo nuevo -->
+  {loNuevo.length > 0 && (
+    <section class="contenedor pt-10 md:pt-12" aria-labelledby="titulo-nuevo" data-lo-nuevo>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id="titulo-nuevo" class="text-3xl">Lo nuevo ✨</h2>
+        <a href="/nuevo" class="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Ver todo lo nuevo</a>
       </div>
-    </div>
-  </section>
+      <Carrusel etiqueta="Lo nuevo">
+        {loNuevo.map((p) => (
+          <li class="w-[46%] sm:w-[31%] lg:w-[23%]"><TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 1024px) 23vw, 46vw" /></li>
+        ))}
+      </Carrusel>
+    </section>
+  )}
 
   <!-- Categorías -->
   <section class="contenedor py-12" aria-labelledby="titulo-categorias">
@@ -187,14 +168,16 @@ const sitioWeb = jsonLdSitioWeb({ nombre: site.nombre, url: inicio, idioma: site
     <div class="contenedor">
       <h2 id="titulo-destacados" class="mb-6 text-3xl">Las más elegidas 🤎</h2>
       <Carrusel etiqueta="Productos más elegidos">
-        {destacados.map((p, i) => (
-          <li class="w-[46%] sm:w-[31%] lg:w-[23%]"><TarjetaProducto producto={p} catalogo={catalogo} prioridad={i < 2 && !drop} sizes="(min-width: 1024px) 23vw, 46vw" /></li>
+        {destacados.map((p) => (
+          <li class="w-[46%] sm:w-[31%] lg:w-[23%]"><TarjetaProducto producto={p} catalogo={catalogo} sizes="(min-width: 1024px) 23vw, 46vw" /></li>
         ))}
       </Carrusel>
     </div>
   </section>
 
   {secundarios.map((b) => <BannerContenido banner={b} />)}
+
+  <BloqueTalle whatsapp={whatsapp} />
 
   <!-- Conjuntos -->
   {conjuntos.length > 0 && (
@@ -260,21 +243,6 @@ const sitioWeb = jsonLdSitioWeb({ nombre: site.nombre, url: inicio, idioma: site
       </div>
     </section>
   )}
-
-  <!-- Beneficios -->
-  <section class="border-y border-sand/60" aria-label="Beneficios">
-    <ul class="contenedor grid grid-cols-2 gap-6 py-10 lg:grid-cols-4">
-      {beneficios.map((b) => (
-        <li class="flex items-start gap-3">
-          <span class="grid size-11 shrink-0 place-items-center rounded-full bg-cream"><Icono nombre={b.icono} /></span>
-          <span>
-            <span class="block font-semibold">{b.titulo}</span>
-            <span class="text-sm text-gris">{b.texto}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  </section>
 
   <!-- Ustedes 🤎 -->
   {catalogo.fotos_clientas.length > 0 && (

@@ -103,6 +103,21 @@ describe('páginas de src/content/paginas', () => {
     expect(pagina.cuerpo).not.toMatch(/\[(COMPLETAR|VERIFICAR)/);
   });
 
+  // Decisión de la dueña (docs/pendientes.md): el sitio no publica el aviso de arrepentimiento. Tampoco se
+  // agrega ningún texto que lo niegue; los cambios y el link a su página siguen.
+  it('ningún texto del sitio menciona el arrepentimiento; los cambios y su link siguen', () => {
+    const src = join(__dirname, '../../src');
+    const archivosSrc = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.(md|astro|tsx?|json)$/.test(f));
+    expect(archivosSrc.length).toBeGreaterThan(100);
+    const conMencion = archivosSrc.filter((f) => /arrepent|17\.250/i.test(readFileSync(join(src, f), 'utf8')));
+    expect(conMencion).toEqual([]);
+    const leer = (ruta: string) => readFileSync(join(src, ruta), 'utf8');
+    expect(leer('pages/producto/[slug].astro')).toContain('lo cambiamos. <a href="/cambios-y-devoluciones" class="underline">Ver política completa</a>');
+    expect(leer('content/paginas/cambios-y-devoluciones.md')).toContain('## Cambios de talle o modelo');
+    expect(leer('content/paginas/cambios-y-devoluciones.md')).not.toMatch(/no (hay|hacemos|aceptamos) devoluciones/i);
+    expect(leer('content/paginas/terminos-y-condiciones.md')).toMatch(/## Cambios y devoluciones\r?\n\r?\nLas condiciones están en \[Cambios y devoluciones\]\(\/cambios-y-devoluciones\)\./);
+  });
+
   it('la FAQ tiene el ancla de "Seguí tu pedido"', () => {
     const faq = parsearPagina(readFileSync(join(DIR, 'preguntas-frecuentes.md'), 'utf8'));
     expect(faqAHtml(interpolar(faq.cuerpo, { ...valoresTienda(CONFIG), ...EXTRAS }))).toContain('id="como-sigo-mi-pedido"');

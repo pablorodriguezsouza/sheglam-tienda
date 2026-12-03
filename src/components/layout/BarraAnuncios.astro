@@ -1,16 +1,24 @@
 ---
 import Icono from '../ui/Icono.astro';
+import type { ColoresTema } from '../../lib/temas/definiciones';
 
 interface Props {
   anuncios: readonly { texto: string; href?: string | undefined }[];
+  /** Con un tema de temporada, sus colores. */
+  colores?: Pick<ColoresTema, 'barra' | 'barraTexto'> | undefined;
 }
-const { anuncios } = Astro.props;
+const { anuncios, colores } = Astro.props;
 const rota = anuncios.length > 1;
 ---
 {anuncios.length > 0 && (
-  <div class="bg-chocolate text-cream text-sm" data-barra-anuncios>
+  <div
+    class:list={['text-sm', colores ? undefined : 'bg-chocolate text-cream']}
+    style={colores ? `background-color:${colores.barra};color:${colores.barraTexto};--tema-foco:${colores.barraTexto}` : undefined}
+    data-zona-tema={colores ? '' : undefined}
+    data-barra-anuncios
+  >
     <div class="contenedor flex min-h-9 items-center justify-center gap-2">
-      <ul class="grid flex-1 text-center" aria-label="Anuncios">
+      <ul class="grid min-w-0 flex-1 text-center wrap-anywhere" aria-label="Anuncios">
         {anuncios.map((a, i) => (
           <li class="col-start-1 row-start-1 py-2" data-anuncio hidden={i > 0}>
             {a.href ? <a href={a.href} class="underline-offset-2 hover:underline">{a.texto}</a> : a.texto}
@@ -20,7 +28,7 @@ const rota = anuncios.length > 1;
       {rota && (
         <button
           type="button"
-          class="grid size-8 shrink-0 place-items-center rounded-full hover:bg-chocolate-claro"
+          class:list={['grid size-8 shrink-0 place-items-center rounded-full', colores ? 'hover:bg-white/20' : 'hover:bg-chocolate-claro']}
           data-pausar
           aria-pressed="false"
         >

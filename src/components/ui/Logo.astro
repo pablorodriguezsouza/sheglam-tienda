@@ -3,7 +3,9 @@
 interface Props {
   tamano?: number;
   clase?: string;
+  /** Atributo style= (el aro de un tema de temporada). */
+  estilo?: string | undefined;
 }
-const { tamano = 56, clase = '' } = Astro.props;
+const { tamano = 56, clase = '', estilo } = Astro.props;
 ---
-<img src="/logo.jpg" alt="SHE GLAM" width={tamano} height={tamano} class:list={['shrink-0 rounded-full object-cover ring-1 ring-cream/40', clase]} />
+<img src="/logo.jpg" alt="SHE GLAM" width={tamano} height={tamano} class:list={['shrink-0 rounded-full object-cover ring-1 ring-cream/40', clase]} style={estilo} />

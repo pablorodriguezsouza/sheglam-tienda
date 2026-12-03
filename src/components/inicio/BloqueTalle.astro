@@ -1,0 +1,26 @@
+---
+/** "¿No sabés qué talle sos?": consulta por WhatsApp con el mensaje ya escrito. Sin WhatsApp cargado, no está. */
+import Icono from '../ui/Icono.astro';
+import { MENSAJE_CONSULTA_TALLE, urlWhatsApp } from '../../lib/whatsapp';
+
+interface Props {
+  /** El de settings ya resuelto (numeroWhatsappTienda); null = no se muestra. */
+  whatsapp: string | null;
+}
+const { whatsapp } = Astro.props;
+---
+{whatsapp && (
+  <section class="contenedor py-6 md:py-8" aria-labelledby="titulo-talle" data-bloque-talle>
+    <div class="flex flex-col items-center gap-4 rounded-lg bg-cream px-5 py-8 text-center md:flex-row md:justify-between md:px-10 md:text-left">
+      <div>
+        <h2 id="titulo-talle" class="text-3xl">¿No sabés qué talle sos?</h2>
+        <p class="mt-1">Escribinos y te ayudamos a elegir el tuyo 🤎</p>
+      </div>
+      <a href={urlWhatsApp(whatsapp, MENSAJE_CONSULTA_TALLE)} class="btn btn-primario shrink-0" rel="noopener" target="_blank">
+        <Icono nombre="whatsapp" tamano={22} />
+        Preguntar por WhatsApp
+        <span class="solo-lectores">(abre en una pestaña nueva)</span>
+      </a>
+    </div>
+  </section>
+)}

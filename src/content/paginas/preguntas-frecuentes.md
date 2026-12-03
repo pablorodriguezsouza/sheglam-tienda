@@ -50,7 +50,3 @@ Entrá a [Seguí tu pedido](/seguimiento) con tu **número de pedido** (por ejem
 ### ¿Puedo cambiar una prenda?
 
 Sí. Mirá las condiciones y plazos en [Cambios y devoluciones](/cambios-y-devoluciones).
-
-### ¿Y si me arrepiento de la compra?
-
-Por ser una compra a distancia tenés derecho a arrepentirte: te contamos cómo en [Cambios y devoluciones](/cambios-y-devoluciones).

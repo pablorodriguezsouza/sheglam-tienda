@@ -1,0 +1,24 @@
+---
+/** Los dibujos de un tema sobre su portada (o la vista previa del panel). Decorativo, no recibe toques. */
+import { marcasDecoracion } from '../../lib/temas/decoraciones';
+import type { Decoracion } from '../../lib/temas/definiciones';
+
+interface Props {
+  decoraciones: readonly Decoracion[];
+  /** Prefijo único de los ids dentro de la página. */
+  id: string;
+  escala?: number;
+  densidad?: number;
+  clase?: string;
+}
+const { decoraciones, id, escala = 1, densidad = 1, clase = '' } = Astro.props;
+---
+<svg
+  class:list={['pointer-events-none absolute inset-0 size-full overflow-hidden', clase]}
+  width="100%"
+  height="100%"
+  aria-hidden="true"
+  focusable="false"
+  data-decoracion={decoraciones.join(' ')}
+  set:html={marcasDecoracion(decoraciones, { id, escala, densidad })}
+/>

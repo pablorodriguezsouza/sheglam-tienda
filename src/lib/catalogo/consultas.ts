@@ -213,6 +213,36 @@ export function relacionados(catalogo: Catalogo, p: Producto, limite = 4) {
 }
 
 // ---------------------------------------------------------------------------
+// Lo nuevo
+// ---------------------------------------------------------------------------
+
+export const MAX_LO_NUEVO = 8;
+
+/**
+ * "Lo nuevo": los marcados como Nuevo y, si con stock no llegan a `completarHasta`, se completa con los
+ * publicados más recientes que tengan stock. Cada grupo del más nuevo al más viejo; los nuevos agotados, al
+ * final. La fila del inicio muestra los primeros con stock; la página /nuevo, todos.
+ */
+export function novedades(productos: readonly Producto[], completarHasta = MAX_LO_NUEVO): Producto[] {
+  const alta = (p: Producto) => (p.published_at ? Date.parse(p.published_at) : 0);
+  const recientes = [...productos].sort((a, b) => alta(b) - alta(a) || a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es'));
+  const nuevos = recientes.filter((p) => p.es_nuevo);
+  const conStock = nuevos.filter((p) => !estaAgotado(p));
+  const relleno = recientes.filter((p) => !p.es_nuevo && !estaAgotado(p)).slice(0, Math.max(0, completarHasta - conStock.length));
+  return [...conStock, ...relleno, ...nuevos.filter(estaAgotado)];
+}
+
+/** Los accesos rápidos de "Ver todo" (y de /nuevo): Todo, Nuevo, las categorías y Promo (si hay). */
+export function accesosVerTodo(catalogo: Catalogo, actual: 'todo' | 'nuevo'): { nombre: string; href: string; actual: boolean }[] {
+  return [
+    { nombre: 'Todo', href: '/productos', actual: actual === 'todo' },
+    ...(novedades(catalogo.productos).length > 0 ? [{ nombre: 'Nuevo ✨', href: '/nuevo', actual: actual === 'nuevo' }] : []),
+    ...categoriasRaiz(catalogo).map((c) => ({ nombre: c.nombre, href: urlCategoria(catalogo, c), actual: false })),
+    ...(productosEnPromo(catalogo).length > 0 ? [{ nombre: 'Promo 💘', href: '/promo', actual: false }] : []),
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // Filtros
 // ---------------------------------------------------------------------------
 
